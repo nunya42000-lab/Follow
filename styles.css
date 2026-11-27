@@ -1022,3 +1022,15 @@ body.practice-split-active #practice-machine-panel { align-self: center; }
   body.practice-split-active #practice-machine-panel { grid-column: 1; grid-row: 2; margin: 0 auto; }
   body.practice-split-active #practice-controls-panel { grid-column: 2; grid-row: 2; align-self: center; }
 }
+
+
+/* Manual: use the available phone viewport rather than the narrow generic modal width. */
+#help-modal { padding: max(.5rem, env(safe-area-inset-top)) .5rem max(.5rem, env(safe-area-inset-bottom)); box-sizing: border-box; }
+#help-modal .settings-modal-bg { width: 96vw !important; max-width: 96vw !important; max-height: 94dvh !important; height: 94dvh !important; margin: 0 auto !important; }
+#help-modal .help-tab-bar { grid-template-columns: repeat(3, minmax(0, 1fr)); flex-shrink: 0; }
+#help-modal .help-tab-bar .tab-btn { min-width: 0; padding: .65rem .25rem; text-align: center; }
+#help-modal > .settings-modal-bg > .overflow-y-auto { overscroll-behavior: contain; }
+@media (orientation: landscape) {
+  #help-modal .settings-modal-bg { width: 96vw !important; max-width: 96vw !important; height: 92dvh !important; max-height: 92dvh !important; }
+  #help-modal .help-tab-bar { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+}

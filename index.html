@@ -743,12 +743,6 @@ alert("Promise Error: " + event.reason);
                                 <div class="flex items-center justify-between p-3 rounded-lg border border-custom settings-input">
                                     <span class="font-bold text-sm">Advanced A/V Input ⚖️</span>
                                     <input type="checkbox" id="hybridAVToggle" class="h-5 w-5 accent-indigo-500"></div>
-                                <div class="p-3 rounded-lg border border-custom settings-input">
-                                    <div class="flex justify-between text-xs font-bold mb-2"><span>A/V Source Weighting</span><span id="av-weight-value">50% Visual / 50% Audio</span></div>
-                                    <input id="av-weight-slider" type="range" min="0" max="100" step="5" value="50" class="w-full accent-indigo-500">
-                                    <p class="text-[10px] text-gray-400 mt-1">Weights the confidence scores when audio and camera disagree. A strong single source can serve as fallback.</p>
-                                    <div id="hybrid-live-diagnostic" class="text-[10px] text-violet-300 mt-2">No hybrid decision yet.</div>
-                                </div>
                                 <div class="flex justify-between items-center p-3 rounded-lg border border-custom settings-input">
 									<span class="font-bold text-sm">Touch Gesture</span>
 									<input type="checkbox" id="touchToggle" class="h-5 w-5 accent-indigo-500"></div>
@@ -1011,6 +1005,12 @@ alert("Promise Error: " + event.reason);
 									<input type="range" id="visual-pulse-slider" min="10" max="40" step="1" value="20" class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer">
 									<p class="text-[10px] text-gray-400 mt-1">How large a brightness increase is needed to count as a button flash. Lower = more sensitive, but may pick up reflections or ambient changes. Higher = stricter.</p>
 								</div>
+                                <div class="sensitivity-slider mt-4 p-3 rounded-lg border border-custom settings-input">
+                                    <div class="flex justify-between text-xs font-bold mb-2"><label for="av-weight-slider">A/V Confidence Weighting</label><span id="av-weight-value">50% Visual / 50% Audio</span></div>
+                                    <input id="av-weight-slider" type="range" min="0" max="100" step="5" value="50" class="w-full accent-indigo-500">
+                                    <p class="text-[10px] text-gray-400 mt-1">Balances the confidence scores when audio and camera disagree. This changes source weighting, not either source's detection sensitivity.</p>
+                                    <div id="hybrid-live-diagnostic" class="text-[10px] text-violet-300 mt-2">No hybrid decision yet.</div>
+                                </div>
 							</div>
 						</details>
 						<details class="group rounded-lg border border-custom bg-black bg-opacity-30 open:bg-opacity-50">
@@ -1583,6 +1583,7 @@ alert("Promise Error: " + event.reason);
 <div class="tab-btn" data-tab="help-gestures">Touch</div>
 <div class="tab-btn" data-tab="help-voice">Voice</div>
 <div class="tab-btn" data-tab="help-tone">Tone</div>
+<div class="tab-btn" data-tab="help-visual">Visual</div>
 <div class="tab-btn" data-tab="help-gallery">Gallery</div>
 </div>
 <div class="p-5 overflow-y-auto leading-relaxed space-y-4 text-sm flex-grow min-h-0" style="touch-action: pan-y;">
@@ -1765,7 +1766,7 @@ alert("Promise Error: " + event.reason);
 <div><strong>Voice Commands:</strong> Say your trigger word then "play", "stop", "clear", or "delete" - needs Voice Input on too.</div>
 <div><strong>Tone Cadence Mode 🎵:</strong> Hum or whistle notes (C D E F G A B C D) to enter 1-9. 9-Key input only for now; requires microphone access.</div>
 <div><strong>Visual Input 📷:</strong> Uses the rear camera to read the machine’s 3×3 button lights. First open Advanced → Test &amp; Practice → Visual, start the camera, and drag around the keypad once to save its position. Then enable Visual Input in General and tap the 📷 header button during play. Keep the keypad inside the camera view; if it moves too far, stop and recalibrate. 9-Key input only. Camera permission and HTTPS are required.</div>
-<div><strong>Advanced A/V Input ⚖️:</strong> Listens for the machine tones and watches its keypad lights together. When both sources agree, it combines their confidence; when they disagree, it favors the stronger weighted source only when the difference is clear, otherwise it waits. If one source is unavailable, a strong detection from the other can be used. Adjust A/V Source Weighting in General Settings. Audio sensitivity is the General → Volume Threshold (dB) control; camera sensitivity is Visual Pulse Sensitivity. Use Advanced → Test &amp; Practice → A/V to run isolated agreement, disagreement, and fallback simulations that never enter a real game. 9-Key input only.</div>
+<div><strong>Advanced A/V Input ⚖️:</strong> Listens for the machine tones and watches its keypad lights together. When both sources agree, it combines their confidence; when they disagree, it favors the stronger weighted source only when the difference is clear, otherwise it waits. If one source is unavailable, a strong detection from the other can be used. Adjust A/V Confidence Weighting in Settings → Advanced → Sensitivity → Visual. Audio sensitivity is the General → Volume Threshold (dB) control; camera sensitivity is Visual Pulse Sensitivity in Advanced → Sensitivity. Use Advanced → Test &amp; Practice → A/V to run isolated agreement, disagreement, and fallback simulations that never enter a real game. 9-Key input only.</div>
 <div><strong>Vol. Gesture:</strong> 3-finger twist adjusts volume.</div>
 <div><strong>Speed Gesture:</strong> 2-finger twist adjusts speed.</div>
 <div><strong>Auto Hide Header 👻:</strong> Hides header buttons until you touch the header area, or wave your hand near the top of the phone (proximity sensor, where supported) - they drop in, then float away again after 5 seconds of no activity there.</div>
@@ -1850,7 +1851,7 @@ alert("Promise Error: " + event.reason);
 <p><strong>Header 🔀:</strong> Sets the left-to-right order of header buttons using ▲/▼ next to each one. Only reorders - whether a button shows at all is still its own toggle in General.</p>
 <p><strong>General Toggle Order 🔀:</strong> Sets the order every toggle appears in on the General tab, and can hide ones you never touch using the 👁️/🚫 button - a hidden toggle's setting stays exactly as it was, it's just not shown until you un-hide it here.</p>
 <p><strong>Voice Settings 🗣️:</strong> Text-to-speech voice, Pitch/Speed/Volume, and saved voice profiles - moved here from General.</p>
-<p><strong>Sensitivity 🎛️:</strong> Fine-tuning controls are grouped by input method. Tone Cadence Volume Threshold adjusts audio pickup; Visual Pulse Sensitivity adjusts how strong a keypad light change must be; A/V Source Weighting controls the relative influence of audio versus camera evidence (0% visual means audio-weighted, 100% visual means camera-weighted). Touch, Hand, and Voice have their own thresholds too. "Restore Defaults" resets the sensitivity values together (unavailable while sliders are locked).</p>
+<p><strong>Sensitivity 🎛️:</strong> Fine-tuning controls are grouped by input method. Tone Cadence Volume Threshold adjusts audio pickup; Visual Pulse Sensitivity adjusts how strong a keypad light change must be; A/V Confidence Weighting controls the relative influence of audio versus camera evidence (0% visual means audio-weighted, 100% visual means camera-weighted). Touch, Hand, and Voice have their own thresholds too. "Restore Defaults" resets the sensitivity values together (unavailable while sliders are locked).</p>
 <p><strong>Populate Hand/Touch Gesture Menus:</strong> Two separate filter groups. Hand controls which pose/motion categories (Static Poses, Pinches, Finger Counts, Combos, Advanced Vision Shapes, Directional Swipes, Motion Transitions) show up in the Hand tab's dropdowns; Touch controls which touch categories (Taps, Swipes, Boomerangs, Chords, etc.) show up in the Touch tab's dropdowns.</p>
 <p><strong>Backup / Restore 💾:</strong> One shared code box - Export fills it with your entire current configuration and copies it to your clipboard right away; paste someone else's code into the same box and tap Import to load it instead.</p>
 <p><strong>Settings Presets 🎯:</strong> A dropdown of ready-made configurations, right below Backup / Restore. Pick one and tap Load to apply it immediately - no copying or pasting needed.</p>
@@ -2026,19 +2027,41 @@ alert("Promise Error: " + event.reason);
 <p><strong>💡 Tips:</strong></p>
 <ul class="list-disc pl-4 space-y-1">
 <li>Needs microphone permission, and picks up any sound source loud enough - humming, whistling, or a played note all work.</li>
-<li>The Volume Threshold (dB) control is in Settings → General. Tone, Visual, Hand, Touch, and Voice sensitivity controls are in Settings → Advanced → Sensitivity.</li>
+<li>The Volume Threshold (dB) control is in Settings → General. Tone, Visual, Hand, Touch, and Voice sensitivity controls are in Settings → Advanced → Sensitivity. A/V Confidence Weighting is in the Visual tab of Advanced Sensitivity.</li>
 <li>Open Settings → Advanced → Test &amp; Practice → Tone. Start the mic test, then use Speaker Test Sequence to play a sequence through the phone speaker. Heard History shows which notes the microphone detected; the test never enters your live game.</li>
 <li>The current nine-button mapping is fixed: 1=C4 (261.63 Hz), 2=D4 (293.66 Hz), 3=E4 (329.63 Hz), 4=F4 (349.23 Hz), 5=G4 (392.00 Hz), 6=A4 (440 Hz), 7=B4 (493.88 Hz), 8=C5 (523.25 Hz), and 9=D5 (587.33 Hz).</li>
 </ul>
 </div>
 </div>
-<div class="text-xs space-y-2 opacity-90 bg-black/20 p-3 rounded">
-<p><strong>📷 Visual Input and ⚖️ Hybrid A/V</strong></p>
-<p>Visual Input uses the rear camera to detect pulses from the nine keypad lights. Before gameplay, open Settings → Advanced → Test &amp; Practice → Visual, start the camera, and drag over the keypad to calibrate its 3×3 area. Keep the whole keypad in view and avoid glare; recalibrate if the camera or machine moves significantly.</p>
-<p>Hybrid A/V listens for the machine tones and watches the keypad lights at the same time. The A/V Source Weighting slider controls which source has more influence; it is not the same as either source's sensitivity slider. If the sources disagree without a clear winner, Hybrid waits rather than guessing. Its A/V test buttons are simulations of the decision logic, not live hardware tests.</p>
-<p>Visual and Hybrid require the 9-Key layout, camera permission, and a secure HTTPS page. Hybrid also requests microphone permission; if either source is unavailable, a strong detection from the remaining source may still be used. Tone Cadence requires microphone permission. Actual microphone and camera performance depends on the device, browser, lighting, and machine.</p>
-</div>
+
 </div>  
+</div>
+<div id="tab-help-visual" class="tab-content space-y-4">
+<div class="bg-cyan-900/30 p-3 rounded-lg border border-cyan-500/30">
+<strong class="text-cyan-300 block mb-1">📷 Visual Keypad Input</strong>
+<p class="text-xs opacity-90">Visual Input uses the rear camera to read the machine’s nine keypad lights. It is designed for the 9-Key layout.</p>
+</div>
+<div class="text-xs space-y-2">
+<strong class="block text-white">Calibration</strong>
+<ol class="list-decimal pl-4 space-y-1">
+<li>Open Settings → Advanced → Test &amp; Practice → Visual.</li>
+<li>Start the Visual Camera test and aim the rear camera at the machine keypad.</li>
+<li>Drag the calibration outline around the full 3×3 keypad area. Keep the camera steady and the keypad in view.</li>
+<li>Use the test readout to check that button-light changes are being detected. The calibration is saved on this device.</li>
+<li>Enable Visual Input in General Settings, then tap the 📷 header button during play.</li>
+</ol>
+<p>Keep the keypad inside the camera view. If the camera or machine moves significantly, stop and recalibrate. Avoid glare and large lighting changes. The player should aim the camera so the keypad remains clearly inside the outlined area.</p>
+</div>
+<div class="text-xs space-y-2 bg-black/20 p-3 rounded">
+<strong>⚖️ Hybrid Audio + Visual</strong>
+<p>Hybrid A/V listens for the machine tones and watches the keypad lights together. When both sources agree, their confidence is combined. When they disagree, Hybrid accepts a winner only when its weighted lead is clear; otherwise it waits rather than guessing. A strong detection from one source can be used if the other source is unavailable.</p>
+<p><strong>A/V Confidence Weighting</strong> is in Settings → Advanced → Sensitivity. It changes the relative influence of audio and camera confidence; it does not change either input’s sensitivity. Visual Pulse Sensitivity, directly above it, controls how large a keypad brightness increase must be to count as a flash.</p>
+<p>Use Settings → Advanced → Test &amp; Practice → A/V to run the isolated agreement, source-strength, conflict, and single-source fallback simulations. These tests do not use the live camera or microphone and never enter a game.</p>
+</div>
+<div class="text-xs opacity-80 bg-black/20 p-3 rounded">
+<strong>Requirements and limits</strong>
+<p>Visual and Hybrid require the 9-Key layout, camera permission, and a secure HTTPS page. Hybrid also requires microphone permission. The detector uses the calibrated keypad region and is intended to tolerate small camera shifts, not major repositioning or perspective changes. Actual performance depends on the device, browser, lighting, and machine; physical machine testing is still required.</p>
+</div>
 </div>
 <div id="tab-help-gallery" class="tab-content space-y-4">
     <div class="bg-blue-900/30 p-3 rounded-lg border border-blue-500/30 mb-4 shrink-0">

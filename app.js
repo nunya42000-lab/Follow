@@ -2,7 +2,7 @@
 // modal's live iframe, ?vpPreview=1&vpBucket=split66 (etc) forces detectViewportBucket() to
 // report that bucket regardless of the real device's screen/window ratio, so the preview can
 // show any bucket without physically resizing the browser window.
-window.__fmBuildMarker = 'v163-ratio-cancellation-verified';
+window.__fmBuildMarker = 'v164-tone-round-buffer';
 (function() {
 	try {
 		const params = new URLSearchParams(location.search);
@@ -459,7 +459,7 @@ const CRAYONS = [
 ];
 const DEFAULT_HEADER_BTN_ORDER = [
     'headertimerbtn', 'headercounterbtn','headervoicebtn',
-    'headertonebtn', 'headertouchbtn', 'headerhandbtn',
+    'headertonebtn', 'headervisualbtn', 'headerhybridbtn', 'headertouchbtn', 'headerhandbtn',
     'headerarcambtn', 'headerbiggerbtn', 'headerfullscreenbtn',
     'headerpinnedbtn', 'headerdndbtn', 'headerupsidedownbtn',
     'headerportraitlockbtn', 'headerlandscapelockbtn', 'headerswapbtn', 'headerplaybtn',
@@ -486,7 +486,7 @@ const DEFAULT_GENERAL_TOGGLE_ORDER = [
 	'fullscreenToggle', 'portraitLockToggle', 'landscapeLockToggle', 'pinnedModeToggle',
 	'biggerToggle', 'positionSwapToggle', 'splitScreenToggle', 'pipToggle',
 	'dndToggle', 'upsidedownToggle', 'arcamToggle', 'arAutoCloseGeneralToggle',
-	'voiceToggle', 'voicecommandsToggle', 'toneToggle', 'touchToggle',
+	'voiceToggle', 'voicecommandsToggle', 'toneToggle', 'visualToggle', 'hybridAVToggle', 'touchToggle',
 	'handToggle', 'handsignalsToggle', 'skeletonDebugToggle', 'handednessFlipToggle'
 ];
 const CONFIG = {
@@ -515,6 +515,8 @@ const DEFAULT_PROFILE_SETTINGS = {
 	simonInterSequenceDelay: 200,
 	isUniqueRoundsAutoClearEnabled: true,
 	isPracticeModeEnabled: false,
+	isRealisticPracticeEnabled: false,
+	isPracticeSplitEnabled: false,
 	isAutoplayEnabled: false,
 	isFlashEnabled: false,
 	isAudioEnabled: false,
@@ -654,6 +656,10 @@ const DEFAULT_APP = {
 	notepadText: '',
 	isVoiceCommandsEnabled: false,
 	isToneCadenceEnabled: false,
+	isVisualInputEnabled: false,
+	isHybridAVEnabled: false,
+	avVisualWeight: 50,
+	visualPulseThreshold: 0.20,
 	isInputRegulatorEnabled: false,
 	isAutoHideHeaderEnabled: false,
 	isHeaderInfiniteScrollEnabled: false,
@@ -1967,7 +1973,13 @@ class SettingsManager {
 			openEditorBtn: document.getElementById('open-theme-editor'),
 			filterToggles: document.querySelectorAll('.gesture-filter-toggle'),
 			toneCadenceToggle: document.getElementById('toneToggle'),
+			visualInputToggle: document.getElementById('visualToggle'),
+			hybridAVToggle: document.getElementById('hybridAVToggle'),		
+			avWeightSlider: document.getElementById('av-weight-slider'),
+			avWeightValue: document.getElementById('av-weight-value'),
+			headerhybridbtn: document.getElementById('headerhybridbtn'),
 			headertonebtn: document.getElementById('headertonebtn'),
+			headervisualbtn: document.getElementById('headervisualbtn'),
 			headerfullscreenbtn: document.getElementById('headerfullscreenbtn'), headerpinnedbtn: document.getElementById('headerpinnedbtn'), headerdndbtn: document.getElementById('headerdndbtn'), headerpipbtn: document.getElementById('headerpipbtn'),
 			headerupsidedownbtn: document.getElementById('headerupsidedownbtn'),
 			headerportraitlockbtn: document.getElementById('headerportraitlockbtn'),
@@ -1981,7 +1993,7 @@ class SettingsManager {
 			voicePitch: document.getElementById('voice-pitch'), voiceRate: document.getElementById('voice-rate'), voiceVolume: document.getElementById('voice-volume'), voiceTestBtn: document.getElementById('test-voice-btn'), voiceNameSelect: document.getElementById('voice-name-select'),
 			settingsModal: document.getElementById('settings-modal'), themeSelect: document.getElementById('theme-select'), themeAdd: document.getElementById('theme-add'), themeRename: document.getElementById('theme-rename'), themeDelete: document.getElementById('theme-delete'), themeSave: document.getElementById('theme-save'), randomThemeToggle: document.getElementById('randomThemeToggle'), autoHideHeaderToggle: document.getElementById('autoHideHeaderToggle'), skeletonDebugToggle: document.getElementById('skeletonDebugToggle'), fontSelect: document.getElementById('font-select'),
 			configSelect: document.getElementById('config-select'), quickConfigSelect: document.getElementById('quick-config-select'), quickPresetSelect: document.getElementById('quick-preset-select'), configAdd: document.getElementById('config-add'), configRename: document.getElementById('config-rename'), configDelete: document.getElementById('config-delete'), configSave: document.getElementById('config-save'),
-			input: document.getElementById('input-select'), mode: document.getElementById('mode-select'), practiceMode: document.getElementById('practice-mode-toggle'), machines: document.getElementById('machines-select'), seqLength: document.getElementById('seq-length-select'),
+			input: document.getElementById('input-select'), mode: document.getElementById('mode-select'), practiceMode: document.getElementById('practice-mode-toggle'), realisticPractice: document.getElementById('realistic-practice-toggle'), practiceSplit: document.getElementById('practice-split-toggle'), machines: document.getElementById('machines-select'), seqLength: document.getElementById('seq-length-select'),
 			autoClear: document.getElementById('autoclear-toggle'), autoplay: document.getElementById('autoplay-toggle'), flash: document.getElementById('flash-toggle'),
 			pause: document.getElementById('pause-select'), audio: document.getElementById('audio-toggle'), hapticMorse: document.getElementById('haptic-morse-toggle'), playbackSpeed: document.getElementById('playback-speed-select'), chunk: document.getElementById('chunk-select'), delay: document.getElementById('delay-select'), haptics: document.getElementById('hapticsToggle'),
 			speedTouchGesturesToggle: document.getElementById('speedToggle'),
@@ -2678,18 +2690,23 @@ class SettingsManager {
 						touch: document.getElementById('test-tab-btn-touch'),
 						voice: document.getElementById('test-tab-btn-voice'),
 						tone: document.getElementById('test-tab-btn-tone'),
+						visual: document.getElementById('test-tab-btn-visual'),
+						hybrid: document.getElementById('test-tab-btn-hybrid'),
 					};
-					const tabColors = { hand: 'emerald', touch: 'blue', voice: 'yellow', tone: 'purple' };
+					const tabColors = { hand: 'emerald', touch: 'blue', voice: 'yellow', tone: 'purple', visual: 'cyan', hybrid: 'violet' };
 					const panels = {
 						hand: document.getElementById('test-panel-hand'),
 						touch: document.getElementById('test-panel-touch'),
 						voice: document.getElementById('test-panel-voice'),
 						tone: document.getElementById('test-panel-tone'),
+						visual: document.getElementById('test-panel-visual'),
+						hybrid: document.getElementById('test-panel-hybrid'),
 					};
 					const stopAllTests = () => {
 						if (window.__testHandStop) window.__testHandStop();
 						if (window.__testVoiceStop) window.__testVoiceStop();
 						if (window.__testToneStop) window.__testToneStop();
+						if (window.__testVisualStop) window.__testVisualStop();
 					};
 					const switchTestTab = (tab) => {
 						if (tab !== activeTestTab) stopAllTests();
@@ -2709,6 +2726,60 @@ class SettingsManager {
 							if (tabButtons[key]) tabButtons[key].onclick = () => switchTestTab(key);
 					});
 					window.__stopAllAdvancedTests = stopAllTests;
+					const visualStartBtn = document.getElementById('test-visual-start-btn');
+					const visualVideo = document.getElementById('test-visual-video');
+					const visualSurface = document.getElementById('test-visual-surface');
+					const visualReadout = document.getElementById('test-visual-readout');
+					let visualEngine = null;
+					const stopVisualTest = () => {
+						if (visualEngine) visualEngine.stop();
+						if (window.__testVisualEngine === visualEngine) window.__testVisualEngine = null;
+						if (visualStartBtn) visualStartBtn.textContent = '▶️ Start Visual Camera';
+					};
+					window.__testVisualStop = stopVisualTest;
+					if (visualStartBtn) visualStartBtn.onclick = async () => {
+						if (window.activeVisualInputEngine) { window.activeVisualInputEngine.stop(); window.activeVisualInputEngine = null; document.getElementById('headervisualbtn')?.classList.remove('ring-2', 'ring-cyan-500'); }
+						if (visualEngine?.active) { stopVisualTest(); return; }
+						if (!window.VisualButtonEngine) { if (visualReadout) visualReadout.textContent = 'Visual engine failed to load'; return; }
+						visualEngine = new window.VisualButtonEngine({
+							onInput: (num, meta) => { if (visualReadout) visualReadout.textContent = `Detected button ${num} (${meta.color}) · ${Math.round(meta.confidence*100)}% signal · ${meta.durationMs}ms`; },
+							onStatus: msg => { if (visualReadout) visualReadout.textContent = msg; },
+						pulseThreshold: appSettings.visualPulseThreshold ?? 0.20
+						});
+						window.__testVisualEngine = visualEngine;
+						try { await visualEngine.start(visualVideo); visualEngine.attachCalibration(visualSurface); visualStartBtn.textContent = '⏹️ Stop Visual Camera'; }
+						catch (err) { if (visualReadout) visualReadout.textContent = `Camera error: ${err.message || err}`; visualEngine = null; }
+					};
+					const hybridTestReadout = document.getElementById('hybrid-test-readout');
+					const hybridTestEngine = window.HybridInputEngine ? new window.HybridInputEngine({
+						getVisualWeight: () => Number(document.getElementById('av-weight-slider')?.value ?? 50),
+						onDiagnostic: info => {
+							if (!hybridTestReadout) return;
+							const audio = info.audio == null ? '—' : `${Math.round(info.audio * 100)}%`;
+							const visual = info.visual == null ? '—' : `${Math.round(info.visual * 100)}%`;
+							const weighted = `weighted A ${info.audioWeighted == null ? '—' : Math.round(info.audioWeighted*100)+'%'} / V ${info.visualWeighted == null ? '—' : Math.round(info.visualWeighted*100)+'%'}`;
+							hybridTestReadout.textContent = `${info.accepted ? `Would accept #${info.number} (${info.source})` : 'Would wait — no input'}\n${info.reason}\nAudio ${audio} · Visual ${visual}\n${weighted}`;
+						},
+						onInput: (num, info) => { if (hybridTestReadout) hybridTestReadout.textContent += `\n\n✓ Isolated test result: #${num} · ${info.source}`; }
+					}) : null;
+					const runHybridScenario = (kind) => {
+						if (!hybridTestEngine || !hybridTestReadout) return;
+						hybridTestEngine.start();
+						const scenarios = {
+							agree: [{ source: 'audio', number: 4, confidence: 0.86 }, { source: 'visual', number: 4, confidence: 0.82 }],
+							visual: [{ source: 'audio', number: 2, confidence: 0.55 }, { source: 'visual', number: 7, confidence: 0.96 }],
+							audio: [{ source: 'audio', number: 6, confidence: 0.96 }, { source: 'visual', number: 3, confidence: 0.52 }],
+							conflict: [{ source: 'audio', number: 1, confidence: 0.62 }, { source: 'visual', number: 9, confidence: 0.60 }],
+							fallback: [{ source: 'audio', number: 5, confidence: 0.88 }]
+						};
+						hybridTestReadout.textContent = 'Comparing simulated candidates…';
+						scenarios[kind].forEach(candidate => hybridTestEngine.submit(candidate.source, candidate.number, candidate.confidence, { simulated: true }));
+						setTimeout(() => hybridTestEngine.stop(), 400);
+					};
+					[['agree','agree'],['visual','visual'],['audio','audio'],['conflict','conflict'],['fallback','fallback']].forEach(([id,kind]) => {
+						const btn = document.getElementById(`hybrid-test-${id}`);
+						if (btn) btn.onclick = () => runHybridScenario(kind);
+					});
 					const handStartBtn = document.getElementById('test-hand-start-btn');
 					const handPlaceholder = document.getElementById('practice-preview-placeholder');
 					const previewVideo = document.getElementById('practice-preview-video');
@@ -2800,7 +2871,10 @@ class SettingsManager {
 							if (!window.toneEngine) { const r = document.getElementById('test-tone-readout'); if (r) r.textContent = 'Tone engine unavailable'; return; }
 							toneTestRunning = true;
 							toneStartBtn.textContent = '⏹️ Stop Mic Test';
-							await window.toneEngine.start();
+							const started = await window.toneEngine.start({ mode: 'test' });
+							const readout = document.getElementById('test-tone-readout');
+							if (started) { if (readout) readout.textContent = 'Listening — play the speaker test sequence.'; }
+							else { toneTestRunning = false; if (toneStartBtn) toneStartBtn.textContent = '▶️ Start Mic Test'; if (readout) readout.textContent = 'Microphone unavailable. Check browser permission and try again.'; }
 						};
 					}
 					const clearToneHistoryBtn = document.getElementById('clear-tone-history-btn');
@@ -3323,6 +3397,50 @@ class SettingsManager {
 					this.updateHeaderVisibility();
 			});
 		}
+		if (this.dom.visualInputToggle) {
+			this.dom.visualInputToggle.checked = !!this.appSettings.isVisualInputEnabled;
+			this.dom.visualInputToggle.addEventListener('change', (e) => {
+				this.appSettings.isVisualInputEnabled = e.target.checked;
+				this.callbacks.onSave();
+				this.updateHeaderVisibility();
+				if (!e.target.checked && this.dom.headervisualbtn?.classList.contains('ring-2')) this.dom.headervisualbtn.click();
+			});
+		}
+		if (this.dom.hybridAVToggle) {
+			this.dom.hybridAVToggle.checked = !!this.appSettings.isHybridAVEnabled;
+			this.dom.hybridAVToggle.addEventListener('change', (e) => {
+				this.appSettings.isHybridAVEnabled = e.target.checked;
+				this.callbacks.onSave(); this.updateHeaderVisibility();
+				if (!e.target.checked && this.dom.headerhybridbtn?.classList.contains('ring-2')) this.dom.headerhybridbtn.click();
+			});
+		}
+		if (this.dom.avWeightSlider) {
+			const syncWeight = () => { const raw = Number(this.dom.avWeightSlider.value); const n = Math.max(0, Math.min(100, Number.isFinite(raw) ? raw : 50)); this.appSettings.avVisualWeight = n; if (this.dom.avWeightValue) this.dom.avWeightValue.textContent = `${n}% Visual / ${100-n}% Audio`; this.callbacks.onSave(); };
+			this.dom.avWeightSlider.value = this.appSettings.avVisualWeight ?? 50;
+			if (this.dom.avWeightValue) this.dom.avWeightValue.textContent = `${this.dom.avWeightSlider.value}% Visual / ${100-Number(this.dom.avWeightSlider.value)}% Audio`;
+			this.dom.avWeightSlider.addEventListener('input', syncWeight);
+		}
+		if (this.dom.headervisualbtn) {
+			this.dom.headervisualbtn.addEventListener('click', async () => {
+				const btn = this.dom.headervisualbtn;
+				if (btn.classList.contains('ring-2')) {
+					window.activeVisualInputEngine?.stop(); window.activeVisualInputEngine = null;
+					btn.classList.remove('ring-2', 'ring-cyan-500');
+					if (typeof showToast === 'function') showToast('Visual input stopped');
+					return;
+				}
+				if ((this.appSettings.runtimeSettings?.currentInput || getProfileSettings().currentInput) !== 'key9') {
+					if (typeof showToast === 'function') showToast('Visual Input currently supports 9-Key input only 📷'); return;
+				}
+				if (!window.VisualButtonEngine) { if (typeof showToast === 'function') showToast('Visual engine unavailable'); return; }
+				window.__testVisualStop?.();
+				const video = document.createElement('video'); video.dataset.visualOwned = '1'; video.style.cssText = 'position:fixed;width:144px;height:81px;right:8px;top:80px;z-index:45;object-fit:cover;border:2px solid #22d3ee;border-radius:8px;opacity:.88;pointer-events:none;background:#000'; document.body.appendChild(video);
+				const engine = new window.VisualButtonEngine({ pulseThreshold: appSettings.visualPulseThreshold ?? 0.20, sequenceMode: true, onInput: (num, meta) => { if (meta?.confidence >= 0.35 && !engine.trackLost) { if (window.hybridInputEngine?.active) window.hybridInputEngine.submit('visual', num, meta.confidence, meta); else addValue(num); } }, onStatus: msg => { if (engine.trackLost && typeof showToast === 'function') showToast(msg); } });
+				if (!engine.roi) { video.remove(); if (typeof showToast === 'function') showToast('Calibrate first: Advanced > Test & Practice > Visual, then drag around the 3×3 keypad.'); return; }
+				try { await engine.start(video); window.activeVisualInputEngine = engine; btn.classList.add('ring-2', 'ring-cyan-500'); if (typeof showToast === 'function') showToast('Visual input active — keep the keypad in view 📷'); }
+				catch (err) { engine.stop(); if (typeof showToast === 'function') showToast(`Camera error: ${err.message || err}`); }
+			});
+		}
 		if (this.dom.headertonebtn) {
 			this.dom.headertonebtn.addEventListener('click', () => {
 					const isActive = this.dom.headertonebtn.classList.contains('ring-2');
@@ -3331,6 +3449,7 @@ class SettingsManager {
 						document.getElementById('tone-debug-indicator')?.classList.add('hidden');
 						if (typeof toneEngine !== 'undefined') toneEngine.stop();
 					} else {
+						if (window.hybridInputEngine?.active) document.getElementById('headerhybridbtn')?.click();
 						const currentInput = this.appSettings.runtimeSettings && this.appSettings.runtimeSettings.currentInput;
 						if (currentInput !== 'key9') {
 							if (typeof showToast === 'function') showToast('Tone Cadence currently supports 9-Key input only 🎵');
@@ -3414,7 +3533,7 @@ class SettingsManager {
 				} else {
 					this.appSettings.runtimeSettings[prop] = val;
 				}
-				if (prop === 'isPracticeModeEnabled') this.callbacks.onUpdate();
+				if (['isPracticeModeEnabled', 'isRealisticPracticeEnabled', 'isPracticeSplitEnabled'].includes(prop)) this.callbacks.onUpdate();
 				if (prop === 'currentInput') renderUI();
 				this.callbacks.onSave();
 				this.generatePrompt();
@@ -3485,6 +3604,8 @@ class SettingsManager {
 		bind(this.dom.autoTimerToggle, 'isAutoTimerEnabled', true);
 		bind(this.dom.autoCounterToggle, 'isAutoCounterEnabled', true);
 		bind(this.dom.practiceMode, 'isPracticeModeEnabled', false);
+		bind(this.dom.realisticPractice, 'isRealisticPracticeEnabled', false);
+		bind(this.dom.practiceSplit, 'isPracticeSplitEnabled', false);
 		if (this.dom.uiScale) this.dom.uiScale.onchange = (e) => { this.appSettings.globalUiScale = parseInt(e.target.value); this.callbacks.onUpdate(); };
 		if (this.dom.headerScale) this.dom.headerScale.onchange = (e) => {
 			this.appSettings.headerIconScale = parseInt(e.target.value);
@@ -3810,6 +3931,8 @@ class SettingsManager {
 		if (this.dom.voiceVolume) this.dom.voiceVolume.value = this.appSettings.runtimeSettings.voiceVolume || 1.0;
 		if (this.dom.voicePresetSelect) this.dom.voicePresetSelect.value = this.appSettings.runtimeSettings.activeVoicePresetId || 'standard';
 		if (this.dom.practiceMode) this.dom.practiceMode.checked = this.appSettings.runtimeSettings.isPracticeModeEnabled;
+		if (this.dom.realisticPractice) this.dom.realisticPractice.checked = !!this.appSettings.runtimeSettings.isRealisticPracticeEnabled;
+		if (this.dom.practiceSplit) this.dom.practiceSplit.checked = !!this.appSettings.runtimeSettings.isPracticeSplitEnabled;
 		if (this.dom.biggerToggle) this.dom.biggerToggle.checked = this.appSettings.showBiggerBtn;
 		if (this.dom.arcamToggle) this.dom.arcamToggle.checked = !!this.appSettings.isArModeEnabled;
 		if (this.dom.voiceToggle) this.dom.voiceToggle.checked = !!this.appSettings.isVoiceInputEnabled;
@@ -3862,6 +3985,10 @@ class SettingsManager {
 		// import), since nothing ever told the checkbox to catch up with a value that changed
 		// through any path other than someone directly clicking it.
 		if (this.dom.toneCadenceToggle) this.dom.toneCadenceToggle.checked = !!this.appSettings.isToneCadenceEnabled;
+		if (this.dom.visualInputToggle) this.dom.visualInputToggle.checked = !!this.appSettings.isVisualInputEnabled;
+		if (this.dom.hybridAVToggle) this.dom.hybridAVToggle.checked = !!this.appSettings.isHybridAVEnabled;
+		if (this.dom.avWeightSlider) this.dom.avWeightSlider.value = this.appSettings.avVisualWeight ?? 50;
+		if (this.dom.avWeightValue && this.dom.avWeightSlider) this.dom.avWeightValue.textContent = `${this.dom.avWeightSlider.value}% Visual / ${100-Number(this.dom.avWeightSlider.value)}% Audio`;
 		if (this.dom.handsignalsToggle) this.dom.handsignalsToggle.checked = !!this.appSettings.isHandSignalsEnabled;
 		if (this.dom.handednessFlipToggle) this.dom.handednessFlipToggle.checked = !!this.appSettings.handednessFlip;
 		if (this.dom.voicecommandsToggle) this.dom.voicecommandsToggle.checked = !!this.appSettings.isVoiceCommandsEnabled;
@@ -4002,8 +4129,10 @@ class SettingsManager {
 		if (this.dom.headertonebtn) {
 			this.dom.headertonebtn.classList.toggle('hidden', !this.appSettings.isToneCadenceEnabled);
 		}
+		if (this.dom.headervisualbtn) this.dom.headervisualbtn.classList.toggle('hidden', !this.appSettings.isVisualInputEnabled);
+		if (this.dom.headerhybridbtn) this.dom.headerhybridbtn.classList.toggle('hidden', !this.appSettings.isHybridAVEnabled);
 		const anyNewBtnShown = this.appSettings.showHeaderPlayBtn || this.appSettings.showHeaderDeleteBtn || this.appSettings.showHeaderUndoBtn || this.appSettings.showHeaderSettingsBtn || this.appSettings.showHeaderRedeemBtn || this.appSettings.showHeaderShareBtn || this.appSettings.showHeaderThemeCycleBtn || this.appSettings.showHeaderAddMachineBtn || this.appSettings.showHeaderCycleLayoutBtn || this.appSettings.showHeaderAutoFitBtn || this.appSettings.showHeaderZoomBtn || this.appSettings.showHeaderShrinkBtn || this.appSettings.showHeaderUiSizeBtns || this.appSettings.showHeaderSeqSizeBtns || this.appSettings.showHeaderVolumeBtns || this.appSettings.showHeaderSpeedBtns || this.appSettings.showHeaderCycleInputBtn || this.appSettings.showHeaderNotepadBtn || this.appSettings.showHeaderHelpBtn || this.appSettings.showHeaderModeSwitchBtn || this.appSettings.showFullscreenBtn || this.appSettings.showUpsideDownBtn || this.appSettings.showPortraitLockBtn || this.appSettings.showHeaderLandscapeLockBtn || this.appSettings.showPinnedBtn || this.appSettings.showDndBtn || this.appSettings.showPipBtn;
-		if (!showTimer && !showCounter && !showMic && !showCam && !showTouchGesture && !showBigger && !showHand && !showSwap && !showSplitScreen && !this.appSettings.isToneCadenceEnabled && !anyNewBtnShown) {
+		if (!showTimer && !showCounter && !showMic && !showCam && !showTouchGesture && !showBigger && !showHand && !showSwap && !showSplitScreen && !this.appSettings.isToneCadenceEnabled && !this.appSettings.isVisualInputEnabled && !this.appSettings.isHybridAVEnabled && !anyNewBtnShown) {
 			header.classList.add('header-hidden');
 		} else {
 			header.classList.remove('header-hidden');
@@ -4031,7 +4160,7 @@ class SettingsManager {
 		return [...row.children].filter(el => el.id && !el.dataset.cloneId).map(el => el.id);
 	}
 	_headerBtnLabels() {
-		return { headertimerbtn: '⏱️ Timer', headercounterbtn: '# Counter', headervoicebtn: '🎤 Mic', headertonebtn: '🎵 Tone Cadence', headertouchbtn: '🗒️ Gesture Pad', headerhandbtn: '🖐️ Hand Tracking', headerarcambtn: '📷 AR Mode', headerbiggerbtn: '⌨️ Bigger Buttons', headerfullscreenbtn: '🔲 Full Screen', headerpinnedbtn: '📌 Pinned Mode', headerdndbtn: '🔕 Do Not Disturb', headerpipbtn: '🪟 Picture in Picture', headerupsidedownbtn: '🙃 Upside Down', headerportraitlockbtn: '🔒 Portrait Lock', headerlandscapelockbtn: '🔐 Landscape Lock', headerswapbtn: '🔄 Position Swap', headersplitscreenbtn: '🖥️ Split Screen', headerplaybtn: '▶️ Play', headerdeletebtn: '⌫ Delete', headerundobtn: '↩️ Undo', headersettingsbtn: '⚙️ Settings', headerhelpbtn: '📚 Help', headermodeswitchbtn: '🎮 Mode Switch', headerredeembtn: '🆔 Redeem', headersharebtn: '📤 Share', headerthemecyclebtn: '🎨 Theme Cycle', headeraddmachinebtn: '➕ Add Machine', headerautofitbtn: '📐 Auto Fit', headerzoombtn: '🔬 Zoom', headershrinkbtn: '🤏 Shrink', headercyclelayoutbtn: '🔲 Cycle Layout', headeruiupbtn: '🔍+ UI Size Up', headeruidownbtn: '🔍- UI Size Down', headersequpbtn: '🔢+ Sequence Size Up', headerseqdownbtn: '🔢- Sequence Size Down', headervolupbtn: '🔊+ Volume Up', headervoldownbtn: '🔊- Volume Down', headerspeedupbtn: '🐇+ Speed Up', headerspeeddownbtn: '🐇- Speed Down', headercycleinputbtn: '🔀 Cycle Input', headernotepadbtn: '📝 Notepad' };
+		return { headertimerbtn: '⏱️ Timer', headercounterbtn: '# Counter', headervoicebtn: '🎤 Mic', headertonebtn: '🎵 Tone Cadence', headervisualbtn: '📷 Visual Input', headertouchbtn: '🗒️ Gesture Pad', headerhandbtn: '🖐️ Hand Tracking', headerarcambtn: '📷 AR Mode', headerbiggerbtn: '⌨️ Bigger Buttons', headerfullscreenbtn: '🔲 Full Screen', headerpinnedbtn: '📌 Pinned Mode', headerdndbtn: '🔕 Do Not Disturb', headerpipbtn: '🪟 Picture in Picture', headerupsidedownbtn: '🙃 Upside Down', headerportraitlockbtn: '🔒 Portrait Lock', headerlandscapelockbtn: '🔐 Landscape Lock', headerswapbtn: '🔄 Position Swap', headersplitscreenbtn: '🖥️ Split Screen', headerplaybtn: '▶️ Play', headerdeletebtn: '⌫ Delete', headerundobtn: '↩️ Undo', headersettingsbtn: '⚙️ Settings', headerhelpbtn: '📚 Help', headermodeswitchbtn: '🎮 Mode Switch', headerredeembtn: '🆔 Redeem', headersharebtn: '📤 Share', headerthemecyclebtn: '🎨 Theme Cycle', headeraddmachinebtn: '➕ Add Machine', headerautofitbtn: '📐 Auto Fit', headerzoombtn: '🔬 Zoom', headershrinkbtn: '🤏 Shrink', headercyclelayoutbtn: '🔲 Cycle Layout', headeruiupbtn: '🔍+ UI Size Up', headeruidownbtn: '🔍- UI Size Down', headersequpbtn: '🔢+ Sequence Size Up', headerseqdownbtn: '🔢- Sequence Size Down', headervolupbtn: '🔊+ Volume Up', headervoldownbtn: '🔊- Volume Down', headerspeedupbtn: '🐇+ Speed Up', headerspeeddownbtn: '🐇- Speed Down', headercycleinputbtn: '🔀 Cycle Input', headernotepadbtn: '📝 Notepad' };
 	}
 	_moveHeaderBtn(id, direction) {
 		const row = document.getElementById('header-btn-row');
@@ -4203,7 +4332,7 @@ class SettingsManager {
 		}).filter(Boolean);
 	}
 	_generalToggleLabels() {
-		return { 'autoplay-toggle': 'Autoplay', 'flash-toggle': 'Flash 👀', 'audio-toggle': 'Audio 👂', 'haptic-morse-toggle': 'Morse ✋', autoBrightToggle: 'Auto Bright ☀️', autoDarkToggle: 'Auto Dark 🌙', randomThemeToggle: 'Random Theme 🎲', headerThemeCycleToggle: 'Theme Cycle 🎨', headerCycleInputToggle: 'Cycle Input 🔀', headerModeSwitchToggle: 'Mode Switch 🎮', headerAddMachineToggle: 'Add Machine ➕', bossToggle: 'Boss Mode 🌑', headerAutoFitToggle: 'Auto Fit 📐', headerZoomToggle: 'Zoom 🔬', headerShrinkToggle: 'Shrink 🤏', headerCycleLayoutToggle: 'Cycle Layout 🔲', headerUiSizeToggle: 'UI Size 🔍±', headerSeqSizeToggle: 'Sequence Size 🔢±', headerVolumeToggle: 'Volume 🔊±', headerSpeedToggle: 'Speed 🐇±', autoHideHeaderToggle: 'Auto Hide Header 👻', headerInfiniteScrollToggle: 'Infinite Header Scroll ♾️',flickHeaderToggle: 'Flick Header Buttons 💨', restoreHeaderToggle: 'Restore Header Gesture 🪄', headerPlayToggle: 'Play ▶️', headerDeleteToggle: 'Delete ⌫', headerSettingsToggle: 'Settings ⚙️', headerHelpToggle: 'Help 📚', headerRedeemToggle: 'Redeem 🆔', headerShareToggle: 'Share 📤', hideIntroToggle: 'Hide Intro', headerUndoToggle: 'Undo ↩️', timerToggle: 'Timer ⏱️', autotimerToggle: 'Auto Timer 🚀', counterToggle: 'Counter #', autocounterToggle: 'Auto Counter ➕', headerNotepadToggle: 'Notepad 📝', inputRegulatorToggle: 'Input Regulator 🚦', hapticsToggle: 'Haptics 📳', upsidedownToggle: 'Upside Down 🙃', portraitLockToggle: 'Portrait Lock 🔒', landscapeLockToggle: 'Landscape Lock 🔐', fullscreenToggle: 'Full Screen 🔲', biggerToggle: 'Bigger Buttons', ecoToggle: 'Eco Mode 🔋', wakelockToggle: 'Wake Lock 💡', positionSwapToggle: 'Position Swap 🔄', splitScreenToggle: 'Split Screen 🖥️', landscapeInputResizeToggle: 'Adjust Input Area ↔️', pipToggle: 'Picture in Picture 🪟', dndToggle: 'Do Not Disturb 🔕', pinnedModeToggle: 'Pinned Mode 📌', arcamToggle: 'AR Mode 📸', arAutoCloseGeneralToggle: 'AR Auto Close 🚪', voiceToggle: 'Voice Input 🎤', voicecommandsToggle: 'Voice Commands', toneToggle: 'Tone Cadence Mode 🎵', touchToggle: 'Touch Gesture', handToggle: 'Hand Gestures 🖐️', skeletonDebugToggle: 'Hand Skeleton Overlay 🦴', handsignalsToggle: 'Hand Signals 🖐️', handednessFlipToggle: 'Swap Left/Right Hands 🔄', volgesToggle: 'Vol. Gesture 🔊', speedToggle: 'Speed Gesture ⚡', };
+		return { 'autoplay-toggle': 'Autoplay', 'flash-toggle': 'Flash 👀', 'audio-toggle': 'Audio 👂', 'haptic-morse-toggle': 'Morse ✋', autoBrightToggle: 'Auto Bright ☀️', autoDarkToggle: 'Auto Dark 🌙', randomThemeToggle: 'Random Theme 🎲', headerThemeCycleToggle: 'Theme Cycle 🎨', headerCycleInputToggle: 'Cycle Input 🔀', headerModeSwitchToggle: 'Mode Switch 🎮', headerAddMachineToggle: 'Add Machine ➕', bossToggle: 'Boss Mode 🌑', headerAutoFitToggle: 'Auto Fit 📐', headerZoomToggle: 'Zoom 🔬', headerShrinkToggle: 'Shrink 🤏', headerCycleLayoutToggle: 'Cycle Layout 🔲', headerUiSizeToggle: 'UI Size 🔍±', headerSeqSizeToggle: 'Sequence Size 🔢±', headerVolumeToggle: 'Volume 🔊±', headerSpeedToggle: 'Speed 🐇±', autoHideHeaderToggle: 'Auto Hide Header 👻', headerInfiniteScrollToggle: 'Infinite Header Scroll ♾️',flickHeaderToggle: 'Flick Header Buttons 💨', restoreHeaderToggle: 'Restore Header Gesture 🪄', headerPlayToggle: 'Play ▶️', headerDeleteToggle: 'Delete ⌫', headerSettingsToggle: 'Settings ⚙️', headerHelpToggle: 'Help 📚', headerRedeemToggle: 'Redeem 🆔', headerShareToggle: 'Share 📤', hideIntroToggle: 'Hide Intro', headerUndoToggle: 'Undo ↩️', timerToggle: 'Timer ⏱️', autotimerToggle: 'Auto Timer 🚀', counterToggle: 'Counter #', autocounterToggle: 'Auto Counter ➕', headerNotepadToggle: 'Notepad 📝', inputRegulatorToggle: 'Input Regulator 🚦', hapticsToggle: 'Haptics 📳', upsidedownToggle: 'Upside Down 🙃', portraitLockToggle: 'Portrait Lock 🔒', landscapeLockToggle: 'Landscape Lock 🔐', fullscreenToggle: 'Full Screen 🔲', biggerToggle: 'Bigger Buttons', ecoToggle: 'Eco Mode 🔋', wakelockToggle: 'Wake Lock 💡', positionSwapToggle: 'Position Swap 🔄', splitScreenToggle: 'Split Screen 🖥️', landscapeInputResizeToggle: 'Adjust Input Area ↔️', pipToggle: 'Picture in Picture 🪟', dndToggle: 'Do Not Disturb 🔕', pinnedModeToggle: 'Pinned Mode 📌', arcamToggle: 'AR Mode 📸', arAutoCloseGeneralToggle: 'AR Auto Close 🚪', voiceToggle: 'Voice Input 🎤', voicecommandsToggle: 'Voice Commands', toneToggle: 'Tone Cadence Mode 🎵', visualToggle: 'Visual Input 📷', touchToggle: 'Touch Gesture', handToggle: 'Hand Gestures 🖐️', skeletonDebugToggle: 'Hand Skeleton Overlay 🦴', handsignalsToggle: 'Hand Signals 🖐️', handednessFlipToggle: 'Swap Left/Right Hands 🔄', volgesToggle: 'Vol. Gesture 🔊', speedToggle: 'Speed Gesture ⚡', };
 	}
 	_moveGeneralToggle(id, direction) {
 		const grid = document.getElementById('general-toggle-grid');
@@ -4725,23 +4854,27 @@ class SettingsManager {
 				{ id: 'gesture-handhold-slider', valId: 'gesture-handhold-val', prop: 'handHoldFrames', unit: '', def: 4 },
 				{ id: 'voice-confidence-slider', valId: 'voice-confidence-val', prop: 'voiceConfidenceThreshold', unit: '%', def: 50 },
 				{ id: 'tone-threshold-slider', valId: 'tone-threshold-val', prop: 'toneVolumeThreshold', unit: 'dB', def: -70 },
+				{ id: 'visual-pulse-slider', valId: 'visual-pulse-val', prop: 'visualPulseThreshold', unit: '%', def: 0.20, scale: 100 },
 				{ id: 'gesture-anchordist-slider', valId: 'gesture-anchordist-val', prop: 'touchAnchorStillDistance', unit: 'px', def: 15 },
 				{ id: 'gesture-anchorhold-slider', valId: 'gesture-anchorhold-val', prop: 'touchAnchorMinHoldTime', unit: 'ms', def: 150 },
 				{ id: 'gesture-chordwindow-slider', valId: 'gesture-chordwindow-val', prop: 'touchChordSimultaneityWindow', unit: 'ms', def: 50 },
 				{ id: 'gesture-handmotion-slider', valId: 'gesture-handmotion-val', prop: 'handMotionMinDistance', unit: '%', def: 12 },
 				{ id: 'gesture-pinchprecision-slider', valId: 'gesture-pinchprecision-val', prop: 'handPinchThreshold', unit: '%', def: 6 },
 			];
-			moreSliders.forEach(({ id, valId, prop, unit, def }) => {
+			moreSliders.forEach(({ id, valId, prop, unit, def, scale = 1 }) => {
 					const slider = document.getElementById(id);
 					const valEl = document.getElementById(valId);
 					if (!slider) return;
 					const current = (this.appSettings[prop] !== undefined && this.appSettings[prop] !== null) ? this.appSettings[prop] : def;
-					slider.value = current;
-					if (valEl) valEl.textContent = current + unit;
+					slider.value = current * scale;
+					if (valEl) valEl.textContent = Math.round(current * scale) + unit;
 					slider.oninput = (e) => {
-						const val = parseInt(e.target.value);
+						const val = Number(e.target.value) / scale;
 						this.appSettings[prop] = val;
-						if (valEl) valEl.textContent = val + unit;
+						if (valEl) valEl.textContent = Math.round(Number(e.target.value)) + unit;
+						if (prop === 'visualPulseThreshold') {
+							[window.activeVisualInputEngine, window.activeHybridVisualEngine, window.__testVisualEngine].forEach(engine => { if (engine) engine.pulseThreshold = val; });
+						}
 						this.callbacks.onSave();
 					};
 			});
@@ -4775,7 +4908,7 @@ class SettingsManager {
 			'touchGestureSpatialThreshold', 'touchGestureLongSwipeThreshold', 'touchGestureMultiSwipeThreshold',
 			'handGestureCooldown', 'handHoldFrames', 'voiceConfidenceThreshold', 'toneVolumeThreshold',
 			'touchAnchorStillDistance', 'touchAnchorMinHoldTime', 'touchChordSimultaneityWindow',
-			'handMotionMinDistance', 'handPinchThreshold'
+			'handMotionMinDistance', 'handPinchThreshold', 'visualPulseThreshold'
 		].forEach(p => delete this.appSettings[p]);
 		this.populateMappingUI();
 		this.callbacks.onSave();
@@ -4928,10 +5061,12 @@ class SettingsManager {
 		applyHandPreset('piano_hand_default');
 	}
 }
+const clampAudioConfidence = n => Math.max(0, Math.min(1, Number(n) || 0));
 class ToneEngine {
-	constructor(onInputCallback, onDebug) {
+	constructor(onInputCallback, onDebug, onTestTone) {
 		this.onInput = onInputCallback;
 		this.onDebug = onDebug || null;
+		this.onTestTone = onTestTone || null;
 		this.audioCtx = null;
 		this.analyser = null;
 		this.micSrc = null;
@@ -4942,51 +5077,71 @@ class ToneEngine {
 		this.currentTone = null;
 		this.toneStartTime = 0;
 		this.lastToneEndTime = 0;
+		this.mode = 'gameplay';
+		this.roundTones = [];
+		this.roundValid = true;
+		this.previousRound = null;
+		this.roundBoundaryMs = 1350;
+		this.currentToneConfidence = 0.7;
 	}
-	async start() {
-		if (this.isActive) return;
+	async start(options = {}) {
+		const requestedMode = options.mode === 'test' ? 'test' : 'gameplay';
+		if (this.isActive && this.mode === requestedMode) return true;
+		if (this.isActive) this.stop();
+		this.mode = requestedMode;
+		this.currentTone = null;
+		this.toneStartTime = 0;
+		this.lastToneEndTime = 0;
+		this.roundTones = [];
+		this.roundValid = true;
+		this.previousRound = null;
 		try {
-			this.audioCtx = new(window.AudioContext || window.webkitAudioContext)();
+			this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+			if (this.audioCtx.state === 'suspended') await this.audioCtx.resume();
 			this.analyser = this.audioCtx.createAnalyser();
 			this.analyser.fftSize = 4096;
+			this.analyser.smoothingTimeConstant = 0;
 			const stream = await navigator.mediaDevices.getUserMedia({
-					audio: getEcoAudioConstraints({
-						echoCancellation: false,
-						noiseSuppression: false,
-						autoGainControl: false
-					})
+				audio: getEcoAudioConstraints({ echoCancellation: false, noiseSuppression: false, autoGainControl: false })
 			});
 			this.micSrc = this.audioCtx.createMediaStreamSource(stream);
 			this.micSrc.connect(this.analyser);
 			this.isActive = true;
-			this.lastToneEndTime = 0;
-			this.currentTone = null;
 			this.loop();
+			return true;
 		} catch (e) {
-			console.error("Tone Engine failed to get microphone access:", e);
-			if (this.onDebug) this.onDebug({
-					error: e.name || 'Unknown'
-			});
+			console.error('Tone Engine failed to get microphone access:', e);
+			if (this.onDebug) this.onDebug({ error: e.name || 'Unknown' });
+			this.stop();
+			return false;
 		}
 	}
 	stop() {
 		this.isActive = false;
 		if (this.loopId) cancelAnimationFrame(this.loopId);
-		if (this.audioCtx && this.audioCtx.state === 'running') {
-			this.audioCtx.suspend();
-		}
+		this.loopId = null;
 		if (this.micSrc) {
-			this.micSrc.mediaStream.getTracks().forEach(t => t.stop());
-			this.micSrc.disconnect();
+			try { this.micSrc.mediaStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+			try { this.micSrc.disconnect(); } catch (e) {}
 		}
+		this.micSrc = null;
+		if (this.audioCtx) {
+			try { this.audioCtx.close(); } catch (e) {}
+		}
+		this.audioCtx = null;
+		this.analyser = null;
 		this.currentTone = null;
+		this.toneStartTime = 0;
+		// Do not flush an unfinished round on stop: partial playback must never become input.
+		this.roundTones = [];
+		this.roundValid = true;
 	}
 	_detectPitch(buffer, sampleRate) {
 		const SIZE = buffer.length;
 		let rms = 0;
 		for (let i = 0; i < SIZE; i++) rms += buffer[i] * buffer[i];
 		rms = Math.sqrt(rms / SIZE);
-		if (rms < 0.01) return -1;
+		if (rms < 0.006) return -1;
 		const minLag = Math.floor(sampleRate / 950);
 		const maxLag = Math.ceil(sampleRate / 180);
 		const usableSize = SIZE - maxLag;
@@ -4997,89 +5152,126 @@ class ToneEngine {
 			for (let i = 0; i < usableSize; i++) c += buffer[i] * buffer[i + lag];
 			corr[lag] = c;
 		}
-		let bestLag = -1,
-		bestCorr = -1;
+		let bestLag = -1, bestCorr = -1;
 		for (let lag = minLag; lag <= maxLag; lag++) {
-			if (corr[lag] > bestCorr) {
-				bestCorr = corr[lag];
-				bestLag = lag;
-			}
+			if (corr[lag] > bestCorr) { bestCorr = corr[lag]; bestLag = lag; }
 		}
-		if (bestLag <= 0) return -1;
+		if (bestLag <= 0 || bestCorr <= 0) return -1;
 		const strongThreshold = bestCorr * 0.85;
 		for (let lag = minLag; lag < bestLag; lag++) {
-			if (corr[lag] >= strongThreshold) {
-				bestLag = lag;
-				bestCorr = corr[lag];
-				break;
-			}
+			if (corr[lag] >= strongThreshold) { bestLag = lag; bestCorr = corr[lag]; break; }
 		}
 		let refinedLag = bestLag;
 		if (bestLag > minLag && bestLag < maxLag) {
-			const c0 = corr[bestLag - 1],
-			c1 = bestCorr,
-			c2 = corr[bestLag + 1];
+			const c0 = corr[bestLag - 1], c1 = bestCorr, c2 = corr[bestLag + 1];
 			const denom = c0 - 2 * c1 + c2;
 			if (denom !== 0) refinedLag = bestLag + 0.5 * (c0 - c2) / denom;
 		}
 		return refinedLag > 0 ? sampleRate / refinedLag : -1;
 	}
 	_matchNearestTone(freq) {
-		let best = null,
-		bestDist = Infinity;
+		let best = null, bestDist = Infinity;
 		for (const t of this.TONES) {
 			const dist = Math.abs(t.f - freq);
-			if (dist < bestDist) {
-				bestDist = dist;
-				best = t;
-			}
+			if (dist < bestDist) { bestDist = dist; best = t; }
 		}
-		return (best && bestDist < best.f * 0.04) ? best : null;
+		return best && bestDist <= best.f * 0.035 ? best : null;
+	}
+	_finishTone(endTime) {
+		if (!this.currentTone) return;
+		const duration = endTime - this.toneStartTime;
+		const note = this.currentTone;
+		const startTime = this.toneStartTime;
+		const toneConfidence = this.currentToneConfidence || 0.7;
+		this.currentTone = null;
+		this.toneStartTime = 0;
+		this.currentToneConfidence = 0.7;
+		this.lastToneEndTime = endTime;
+		if (duration < 90 || duration > 420) {
+			if (this.mode === 'gameplay') this.roundValid = false;
+			if (this.onDebug) this.onDebug({ event: 'rejected-duration', duration: Math.round(duration), pending: this.roundTones.length });
+			return;
+		}
+		if (this.mode === 'test') {
+			if (this.onTestTone) this.onTestTone(note, { duration: Math.round(duration), at: endTime });
+			return;
+		}
+		const previous = this.roundTones[this.roundTones.length - 1];
+		if (previous) {
+			const gap = startTime - previous.endTime;
+			if (gap < 500 || gap > 1250) this.roundValid = false;
+		}
+		this.roundTones.push({ note, startTime, endTime, confidence: toneConfidence });
+		if (this.onDebug) this.onDebug({ event: 'tone-buffered', note, duration: Math.round(duration), pending: this.roundTones.length });
+	}
+	_finishRound() {
+		if (!this.roundTones.length) { this.roundValid = true; return; }
+		const sequence = this.roundTones.map(x => x.note);
+		const validTiming = this.roundValid;
+		const finalConfidence = this.roundTones[this.roundTones.length - 1]?.confidence ?? 0.7;
+		this.roundTones = [];
+		this.roundValid = true;
+		if (!validTiming) {
+			if (this.onDebug) this.onDebug({ event: 'round-rejected', sequence, reason: 'timing' });
+			return;
+		}
+		let accepted = false, newValue = null, newConfidence = 0.7;
+		if (!this.previousRound) {
+			this.previousRound = sequence.slice();
+			// A one-note opening round is a complete, unambiguous first input.
+			if (sequence.length === 1) { accepted = true; newValue = sequence[0]; newConfidence = finalConfidence; }
+		} else if (sequence.length === this.previousRound.length + 1 &&
+			this.previousRound.every((n, i) => sequence[i] === n)) {
+			accepted = true;
+			newValue = sequence[sequence.length - 1];
+			newConfidence = finalConfidence;
+			this.previousRound = sequence.slice();
+		} else if (sequence.length === 1) {
+			// A fresh one-note round indicates a new game/reset, not a continuation.
+			accepted = true;
+			newValue = sequence[0];
+			newConfidence = finalConfidence;
+			this.previousRound = sequence.slice();
+		}
+		if (this.onDebug) this.onDebug({ event: accepted ? 'round-accepted' : 'round-ignored', sequence, newValue, expectedLength: this.previousRound ? this.previousRound.length : 0 });
+		if (accepted && newValue != null && this.onInput) this.onInput(newValue, { source: 'audio', confidence: newConfidence });
 	}
 	loop() {
-		if (!this.isActive) return;
+		if (!this.isActive || !this.analyser || !this.audioCtx) return;
 		const timeData = new Float32Array(this.analyser.fftSize);
 		this.analyser.getFloatTimeDomainData(timeData);
 		const freqData = new Float32Array(this.analyser.frequencyBinCount);
 		this.analyser.getFloatFrequencyData(freqData);
 		let maxVal = -Infinity;
-		for (let i = 0; i < freqData.length; i++)
-		if (freqData[i] > maxVal) maxVal = freqData[i];
-		const now = Date.now();
-		if (maxVal > (appSettings.toneVolumeThreshold || this.audioThresh)) {
+		for (let i = 0; i < freqData.length; i++) if (freqData[i] > maxVal) maxVal = freqData[i];
+		const now = performance.now();
+		const threshold = Number.isFinite(Number(appSettings.toneVolumeThreshold)) ? Number(appSettings.toneVolumeThreshold) : this.audioThresh;
+		if (maxVal > threshold) {
 			const freq = this._detectPitch(timeData, this.audioCtx.sampleRate);
 			const match = freq > 0 ? this._matchNearestTone(freq) : null;
-			if (this.onDebug) this.onDebug({
-					freq: freq > 0 ? Math.round(freq) : null,
-					note: match ? match.n : null,
-					db: Math.round(maxVal)
-			});
+			if (this.onDebug) this.onDebug({ freq: freq > 0 ? Math.round(freq) : null, note: match ? match.n : null, db: Math.round(maxVal), pending: this.roundTones.length, mode: this.mode });
 			if (match) {
 				if (!this.currentTone) {
+					if (this.mode === 'gameplay' && this.lastToneEndTime && now - this.lastToneEndTime > this.roundBoundaryMs) this._finishRound();
 					this.currentTone = match.n;
+					const relErr = Math.abs(match.f - freq) / match.f;
+					this.currentToneConfidence = clampAudioConfidence(0.55 + 0.35 * (1 - relErr / 0.035) + 0.10 * Math.max(0, Math.min(1, (maxVal - threshold) / 24)));
 					this.toneStartTime = now;
 				} else if (this.currentTone !== match.n) {
+					this._finishTone(now);
 					this.currentTone = match.n;
+					const relErr = Math.abs(match.f - freq) / match.f;
+					this.currentToneConfidence = clampAudioConfidence(0.55 + 0.35 * (1 - relErr / 0.035) + 0.10 * Math.max(0, Math.min(1, (maxVal - threshold) / 24)));
 					this.toneStartTime = now;
 				}
 			}
 		} else {
-			if (this.onDebug) this.onDebug({
-					freq: null,
-					note: null,
-					db: Math.round(maxVal)
-			});
-			if (this.currentTone) {
-				const toneDuration = now - this.toneStartTime;
-				const silenceDuration = this.toneStartTime - this.lastToneEndTime;
-				const isToneValid = toneDuration >= 100 && toneDuration <= 350;
-				const isSilenceValid = this.lastToneEndTime === 0 || silenceDuration >= 600 && silenceDuration <= 1100;
-				if (isToneValid && isSilenceValid) {
-					this.onInput(this.currentTone);
-				}
-				this.lastToneEndTime = now;
-				this.currentTone = null;
-			}
+			if (this.currentTone) this._finishTone(now);
+			if (this.onDebug) this.onDebug({ freq: null, note: null, db: Math.round(maxVal), pending: this.roundTones.length, mode: this.mode });
+		}
+		if (this.mode === 'gameplay' && !this.currentTone && this.lastToneEndTime && now - this.lastToneEndTime > this.roundBoundaryMs) {
+			this._finishRound();
+			this.lastToneEndTime = 0;
 		}
 		this.loopId = requestAnimationFrame(() => this.loop());
 	}
@@ -6569,6 +6761,11 @@ function practiceOverride(key) {
 function isFlashOn()    { return practiceOverride('isFlashEnabled'); }
 function isAutoplayOn() { return practiceOverride('isAutoplayEnabled'); }
 function playPracticeSequence() {
+	const practiceSettings = getProfileSettings();
+	if (appSettings.runtimeSettings.isRealisticPracticeEnabled && practiceSettings.currentInput === 'key9') {
+		playPracticeSequenceRealistic();
+		return;
+	}
 	if (appSettings.isToneCadenceEnabled && window.toneSequenceTester) {
 		playPracticeSequenceViaTone();
 		return;
@@ -6584,6 +6781,8 @@ function playPracticeSequence() {
 		const val = practiceSequence[i];
 		const settings = getProfileSettings();
 		const key = document.querySelector(`#pad-${settings.currentInput} button[data-value="${val}"]`);
+		const practiceDot = document.querySelector(`#practice-machine-panel [data-practice-value="${val}"]`);
+		if (practiceDot) { practiceDot.classList.add('practice-dot-lit'); setTimeout(() => practiceDot.classList.remove('practice-dot-lit'), 250 / speed); }
 		if (key && isFlashOn()) {
 			key.classList.add('flash-active');
 			setTimeout(() => key.classList.remove('flash-active'), 250 / speed);
@@ -6594,6 +6793,33 @@ function playPracticeSequence() {
 	}
 	next();
 }
+async function playPracticeSequenceRealistic() {
+	const panel = document.getElementById('practice-machine-panel');
+	const buttons = panel ? Array.from(panel.querySelectorAll('[data-practice-value]')) : [];
+	const tester = window.toneSequenceTester;
+	disableInput(true);
+	if (panel) panel.classList.add('practice-machine-playing');
+	const toneWasActive = !!(window.toneEngine && window.toneEngine.isActive);
+	if (toneWasActive) window.toneEngine.stop();
+	if (tester && typeof tester.stop === 'function') tester.stop();
+	for (let i = 0; i < practiceSequence.length; i++) {
+		const value = practiceSequence[i];
+		const dot = buttons.find(button => String(button.dataset.practiceValue) === String(value));
+		if (dot) dot.classList.add('practice-dot-lit');
+		// Match the machine cadence: 200 ms tone/light, followed by an 800 ms pause.
+		if (tester && tester.TONES && tester.TONES[value]) {
+			try { await tester.playTone(tester.TONES[value], 200); } catch (e) { await new Promise(resolve => setTimeout(resolve, 200)); }
+		} else {
+			await new Promise(resolve => setTimeout(resolve, 200));
+		}
+		if (dot) dot.classList.remove('practice-dot-lit');
+		if (i < practiceSequence.length - 1) await new Promise(resolve => setTimeout(resolve, 800));
+	}
+	if (panel) panel.classList.remove('practice-machine-playing');
+	disableInput(false);
+	if (toneWasActive && window.toneEngine && !window.toneEngine.isActive) window.toneEngine.start();
+}
+
 async function playPracticeSequenceViaTone() {
 	disableInput(true);
 	const tester = window.toneSequenceTester;
@@ -6618,12 +6844,16 @@ function addValue(value) {
 		if (practiceSequence.length === 0) return;
 		if (value == practiceSequence[practiceInputIndex]) {
 			practiceInputIndex++;
+			const progress = document.getElementById('practice-progress-readout');
+			if (progress) progress.textContent = `Repeat the sequence · ${practiceInputIndex} / ${practiceSequence.length}`;
 			if (practiceInputIndex >= practiceSequence.length) {
 				speak("Correct");
 				state.currentRound++;
 				setTimeout(startPracticeRound, 1500);
 			}
 		} else {
+			const progress = document.getElementById('practice-progress-readout');
+			if (progress) progress.textContent = `Not quite · replaying ${practiceSequence.length} numbers`;
 			speak("Wrong");
 			hapticPulse(500);
 			setTimeout(() => playPracticeSequence(), 1500);
@@ -7095,11 +7325,57 @@ function renderUI() {
 		setTimeout(() => applyPositionSwapOffsets(true), 0);
 	}
 	if (appSettings.runtimeSettings.isPracticeModeEnabled) {
+		const realisticPractice = !!appSettings.runtimeSettings.isRealisticPracticeEnabled && settings.currentInput === 'key9';
+		const practiceSplit = !!appSettings.runtimeSettings.isPracticeSplitEnabled;
+		document.body.classList.toggle('practice-split-active', practiceSplit);
+		document.body.classList.toggle('practice-realistic-active', realisticPractice);
 		const header = document.createElement('h2');
-		header.className = "text-2xl font-bold text-center w-full mt-4 mb-4";
+		header.className = "text-2xl font-bold text-center w-full mt-4 mb-4 practice-status-heading";
 		header.style.color = "var(--text-main)";
 		header.innerHTML = `Practice Mode (${settings.currentMode === CONFIG.MODES.SIMON ? 'Simon' : 'Unique'})<br><span class=\"text-sm opacity-70\">Round ${state.currentRound}</span>`;
 		container.appendChild(header);
+		if (realisticPractice || practiceSplit) {
+			const machine = document.createElement('section');
+			machine.id = 'practice-machine-panel';
+			machine.className = 'practice-machine-panel';
+			machine.setAttribute('aria-label', settings.currentInput === 'key12' ? 'Simulated twelve-button machine' : settings.currentInput === 'piano' ? 'Simulated piano keypad' : 'Simulated nine-button machine');
+			const caption = document.createElement('div');
+			caption.className = 'text-xs font-bold opacity-70 text-center mb-3';
+			caption.textContent = realisticPractice ? 'SIMULATED MACHINE · REALISTIC PLAYBACK' : 'SIMULATED MACHINE';
+			machine.appendChild(caption);
+			const grid = document.createElement('div');
+			grid.className = `practice-machine-grid practice-machine-grid-${settings.currentInput}`;
+			const practiceKeys = settings.currentInput === 'key12'
+				? Array.from({ length: 12 }, (_, i) => i + 1)
+				: settings.currentInput === 'piano'
+					? ['C', 'D', 'E', 'F', 'G', 'A', 'B', '1', '2', '3', '4', '5']
+					: Array.from({ length: 9 }, (_, i) => i + 1);
+			const practiceLabels = settings.currentInput === 'piano'
+				? ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'C♯', 'D♯', 'F♯', 'G♯', 'A♯']
+				: practiceKeys.map(String);
+			const colors = ['#8b5cf6','#2563eb','#ef4444','#eab308','#22c55e','#06b6d4','#9ca3af','#ec4899','#7f1d1d','#0d9488','#d97706','#64748b'];
+			practiceKeys.forEach((value, index) => {
+				const dot = document.createElement('button');
+				dot.type = 'button';
+				dot.className = 'practice-machine-dot';
+				dot.dataset.practiceValue = String(value);
+				dot.textContent = practiceLabels[index];
+				dot.style.setProperty('--practice-dot-color', colors[index % colors.length]);
+				dot.setAttribute('aria-label', `Practice button ${practiceLabels[index]}`);
+				dot.addEventListener('click', () => { if (!machine.classList.contains('practice-machine-playing')) addValue(value); });
+				grid.appendChild(dot);
+			});
+			machine.appendChild(grid);
+			container.appendChild(machine);
+		}
+		const practiceControls = document.createElement('div');
+		practiceControls.id = 'practice-controls-panel';
+		practiceControls.className = 'practice-controls-panel w-full';
+		const progress = document.createElement('div');
+		progress.id = 'practice-progress-readout';
+		progress.className = 'text-sm font-semibold text-center opacity-80 mb-4';
+		progress.textContent = practiceSequence.length ? `Repeat the sequence · ${practiceInputIndex} / ${practiceSequence.length}` : 'Ready when you are';
+		practiceControls.appendChild(progress);
 		if (practiceSequence.length === 0) {
 			state.currentRound = 1;
 			const btn = document.createElement('button');
@@ -7109,7 +7385,7 @@ function renderUI() {
 				btn.style.display = 'none';
 				startPracticeRound();
 			};
-			container.appendChild(btn);
+			practiceControls.appendChild(btn);
 		} else {
 			const controlsDiv = document.createElement('div');
 			controlsDiv.className = "flex flex-col items-center gap-3 w-full";
@@ -7133,10 +7409,12 @@ function renderUI() {
 			};
 			controlsDiv.appendChild(replayBtn);
 			controlsDiv.appendChild(resetLvlBtn);
-			container.appendChild(controlsDiv);
+			practiceControls.appendChild(controlsDiv);
 		}
+		container.appendChild(practiceControls);
 		return;
 	}
+	document.body.classList.remove('practice-split-active', 'practice-realistic-active');
 	// PiP fixed-machine mode (33%/50h/50v/66%, popup open): Machine 1 lives exclusively in the
 	// PiP popup (see drawPipFrame) - the main sequence area shows Machines 2-4 instead of hiding
 	// outright, so multi-machine games stay fully visible and playable around the popup.
@@ -9584,18 +9862,19 @@ function wireHeaderButtonInteractions() {
 	if (arBtn) {
 		arBtn.addEventListener('click', () => {
 			if (isOn('headerarcambtn')) {
-				['headerpipbtn', 'headervoicebtn', 'headertonebtn', 'headertouchbtn', 'headerhandbtn'].forEach(turnOff);
+				['headerpipbtn', 'headervoicebtn', 'headertonebtn', 'headervisualbtn', 'headertouchbtn', 'headerhandbtn'].forEach(turnOff);
 			}
 		});
 	}
 
 	// Voice, Tone Cadence, Touch Gesture Pad, and Hand Tracking are all mutually exclusive input
 	// assist modes - only one can be active at a time, so activating one turns the others off.
-	const exclusiveInputBtns = ['headervoicebtn', 'headertonebtn', 'headertouchbtn', 'headerhandbtn'];
+	const exclusiveInputBtns = ['headervoicebtn', 'headertonebtn', 'headervisualbtn', 'headerhybridbtn', 'headertouchbtn', 'headerhandbtn'];
 	exclusiveInputBtns.forEach(selfId => {
 		const btn = $(selfId);
 		if (!btn) return;
 		btn.addEventListener('click', () => {
+			if (selfId !== 'headerhybridbtn' && window.hybridInputEngine?.active) { window.hybridInputEngine.stop(); window.toneEngine?.stop(); window.activeHybridVisualEngine?.stop(); window.activeHybridVisualEngine=null; $('headerhybridbtn')?.classList.remove('ring-2','ring-violet-500'); }
 			if (isOn(selfId)) {
 				exclusiveInputBtns.filter(id => id !== selfId).forEach(turnOff);
 			}
@@ -10361,7 +10640,8 @@ const startApp = async () => {
 	}
 	const toneSequenceTester = new ToneSequenceTester();
 	window.toneSequenceTester = toneSequenceTester;
-	const toneEngine = new ToneEngine(val => {
+	const toneEngine = new ToneEngine((val, meta) => {
+			if (window.hybridInputEngine?.active) return window.hybridInputEngine.submit('audio', val, meta?.confidence ?? 0.7, meta);
 			addValue(val);
 			showToast(`🎵 Tone: ${val}`);
 			const advancedTab = document.getElementById('tab-advanced');
@@ -10385,9 +10665,46 @@ const startApp = async () => {
 				text = `🎵 listening...`;
 			}
 			if (el) el.textContent = text;
-			if (testEl) testEl.textContent = text;
+			if (testEl && toneEngine.mode !== 'test') testEl.textContent = text;
+	}, (note, info) => {
+		const historyEl = document.getElementById('tone-test-history');
+		if (historyEl) historyEl.textContent += (historyEl.textContent ? ', ' : '') + note;
+		const testEl = document.getElementById('test-tone-readout');
+		if (testEl) testEl.textContent = `✓ Heard tone ${note} (${Math.round(info.duration)} ms)`;
 	});
 	window.toneEngine = toneEngine;
+	window.hybridInputEngine = new window.HybridInputEngine({
+		getVisualWeight: () => Number(appSettings.avVisualWeight ?? 50),
+		onDiagnostic: info => { const el = document.getElementById('hybrid-live-diagnostic'); if (el) el.textContent = `${info.accepted ? `Accepted #${info.number}` : 'Waiting'} · ${info.reason} · audio ${info.audio == null ? '—' : Math.round(info.audio*100)+'%'} · visual ${info.visual == null ? '—' : Math.round(info.visual*100)+'%'}`; },
+		onInput: (num, meta) => { addValue(num); showToast(`⚖️ A/V ${num} · ${meta.source} · ${Math.round(meta.confidence*100)}%`); }
+	});
+	const hybridBtn = document.getElementById('headerhybridbtn');
+	if (hybridBtn) hybridBtn.addEventListener('click', async () => {
+		if (hybridBtn.classList.contains('ring-2')) {
+			window.hybridInputEngine.stop(); toneEngine.stop();
+			window.activeHybridVisualEngine?.stop(); window.activeHybridVisualEngine = null;
+			hybridBtn.classList.remove('ring-2','ring-violet-500');
+			return;
+		}
+		if ((appSettings.runtimeSettings?.currentInput || getProfileSettings().currentInput) !== 'key9') { showToast('Advanced A/V currently supports 9-Key input only ⚖️'); return; }
+		['headervoicebtn','headertonebtn','headervisualbtn','headertouchbtn','headerhandbtn'].forEach(id => { const other=document.getElementById(id); if (other?.classList.contains('ring-2')) other.click(); });
+		if (!window.VisualButtonEngine || !window.HybridInputEngine) { showToast('Hybrid engine unavailable'); return; }
+		window.__testVisualStop?.();
+		const video = document.createElement('video'); video.dataset.visualOwned='1';
+		video.style.cssText='position:fixed;width:144px;height:81px;right:8px;top:80px;z-index:45;object-fit:cover;border:2px solid #a78bfa;border-radius:8px;opacity:.9;pointer-events:none;background:#000'; document.body.appendChild(video);
+		const visual = new window.VisualButtonEngine({ pulseThreshold: appSettings.visualPulseThreshold ?? 0.20, sequenceMode: true, onInput:(num,meta)=>{ if(meta?.confidence>=.35 && !visual.trackLost) window.hybridInputEngine.submit('visual',num,meta.confidence,meta); }, onStatus:msg=>{ if(visual.trackLost) showToast(msg); } });
+		if (!visual.roi) { video.remove(); showToast('Calibrate first: Advanced > Test & Practice > Visual, then outline the keypad.'); return; }
+		let audioStarted = false, visualStarted = false;
+		window.hybridInputEngine.start();
+		try { audioStarted = await toneEngine.start(); } catch (_) { audioStarted = false; }
+		try { await visual.start(video); visualStarted = true; window.activeHybridVisualEngine = visual; }
+		catch (err) { visual.stop(); video.remove(); }
+		if (!audioStarted && !visualStarted) { window.hybridInputEngine.stop(); toneEngine.stop(); showToast('Could not start microphone or camera. Check permissions and try again.'); return; }
+		hybridBtn.classList.add('ring-2','ring-violet-500');
+		if (!audioStarted) showToast('Hybrid active — microphone unavailable, using visual fallback');
+		else if (!visualStarted) showToast('Hybrid active — camera unavailable, using audio fallback');
+		else showToast(`Advanced A/V active · ${appSettings.avVisualWeight ?? 50}% visual / ${100-(appSettings.avVisualWeight ?? 50)}% audio`);
+	});
 	let handGestureCooldownUntil = 0;
 	if (typeof VisionEngine !== 'function') {
 		console.warn('VisionEngine unavailable (wasm/vision_bundle.js not found) - hand tracking disabled.');
@@ -10635,3 +10952,301 @@ if (_lightboxModal) {
 		if (e.target === this) window.closeLightbox();
 	});
 }
+
+
+/* ===== Consolidated Visual Button Engine (formerly visual-engine.js) ===== */
+/* Follow Me Visual Button Engine — isolated visual detector.
+ * Calibrate by dragging a rectangle around the 3x3 keypad in the live preview.
+ * Detection uses per-cell luminance change + color plausibility + pulse timing.
+ */
+(function (global) {
+  'use strict';
+  const COLORS = [
+    { id: 1, name: 'Purple', hue: [255, 315], sat: 0.22 },
+    { id: 2, name: 'Blue', hue: [190, 255], sat: 0.22 },
+    { id: 3, name: 'Red', hue: [345, 360], sat: 0.20, hue2: [0, 18] },
+    { id: 4, name: 'Yellow', hue: [38, 75], sat: 0.25 },
+    { id: 5, name: 'Green', hue: [76, 165], sat: 0.20 },
+    { id: 6, name: 'Cyan', hue: [166, 205], sat: 0.20 },
+    { id: 7, name: 'Grey', hue: null, sat: 0 },
+    { id: 8, name: 'Pink', hue: [300, 350], sat: 0.16 },
+    { id: 9, name: 'Maroon', hue: [330, 360], sat: 0.22, hue2: [0, 12] }
+  ];
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  function rgbToHsv(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    let h = 0;
+    if (d) {
+      if (max === r) h = 60 * (((g - b) / d) % 6);
+      else if (max === g) h = 60 * ((b - r) / d + 2);
+      else h = 60 * ((r - g) / d + 4);
+    }
+    if (h < 0) h += 360;
+    return { h, s: max ? d / max : 0, v: max };
+  }
+  class VisualButtonEngine {
+    constructor(options = {}) {
+      this.onInput = options.onInput || (() => {});
+      this.onStatus = options.onStatus || (() => {});
+      this.video = null; this.stream = null; this.canvas = null; this.ctx = null; this.patchCanvas = document.createElement('canvas'); this.patchCanvas.width = 18; this.patchCanvas.height = 18; this.patchCtx = this.patchCanvas.getContext('2d', { willReadFrequently: true });
+      this.active = false; this.raf = 0; this.roi = null; this.calibrating = false;
+      try { const saved = JSON.parse(localStorage.getItem('followMeVisualKeypadROI') || 'null'); if (saved && saved.w > .12 && saved.h > .12) this.roi = saved; } catch (_) {}
+      this.samples = Array.from({ length: 9 }, () => ({ base: 0, last: 0, pulseAt: 0, above: false, frames: 0 }));
+      this.lastAcceptedAt = 0; this.cooldownMs = 430; this.pulseThreshold = Number.isFinite(Number(options.pulseThreshold)) ? clamp(Number(options.pulseThreshold), 0.10, 0.40) : 0.20;
+      this.lastFrameAt = 0; this.frameCount = 0; this.trackTemplate = null; this.trackLost = false; this.lastTrackScore = 0;
+      this.sequenceMode = options.sequenceMode === true; this.visualRound = []; this.previousVisualRound = null; this.roundTimer = null; this.roundBoundaryMs = 1350;
+    }
+    async start(videoElement) {
+      if (this.active) return true;
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera access requires HTTPS and a supported browser.');
+      this.video = videoElement || document.createElement('video');
+      this.video.autoplay = true; this.video.playsInline = true; this.video.muted = true;
+      this.stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } }
+      });
+      this.video.srcObject = this.stream;
+      if (!this.video.isConnected) document.body.appendChild(this.video);
+      this.video.style.display = 'block';
+      await this.video.play();
+      this.canvas = document.createElement('canvas'); this.canvas.width = 640; this.canvas.height = 360;
+      this.ctx = this.canvas.getContext('2d', { willReadFrequently: true });
+      this.active = true; this.onStatus(this.roi ? 'Camera ready — saved keypad calibration loaded' : 'Calibration needed — open Advanced > Test & Practice > Visual and outline the keypad');
+      this._loop(); return true;
+    }
+    stop() {
+      this.active = false; if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0;
+      if (this.roundTimer) clearTimeout(this.roundTimer); this.roundTimer = null; this.visualRound = [];
+      if (this.stream) this.stream.getTracks().forEach(t => t.stop());
+      this.stream = null;
+      if (this.video) { this.video.pause?.(); this.video.srcObject = null; if (this.video.dataset.visualOwned === '1') this.video.remove(); }
+      this.onStatus('Visual input stopped');
+    }
+    attachCalibration(surface) {
+      if (!surface || surface.dataset.visualCalibrationBound === '1') return;
+      surface.dataset.visualCalibrationBound = '1';
+      let start = null, overlay = surface.querySelector('.visual-calibration-rect');
+      if (!overlay) { overlay = document.createElement('div'); overlay.className = 'visual-calibration-rect'; Object.assign(overlay.style, { position:'absolute', border:'2px dashed #22d3ee', background:'rgba(34,211,238,.12)', pointerEvents:'none', display:'none', zIndex:5 }); surface.appendChild(overlay); }
+      surface.style.position = 'relative';
+      surface.addEventListener('pointerdown', e => {
+        if (!this.active) return;
+        const r = surface.getBoundingClientRect(); start = { x: clamp((e.clientX-r.left)/r.width,0,1), y: clamp((e.clientY-r.top)/r.height,0,1) };
+        overlay.style.display = 'block'; surface.setPointerCapture?.(e.pointerId);
+      });
+      surface.addEventListener('pointermove', e => {
+        if (!start) return; const r = surface.getBoundingClientRect();
+        const x = clamp((e.clientX-r.left)/r.width,0,1), y = clamp((e.clientY-r.top)/r.height,0,1);
+        const l=Math.min(start.x,x), t=Math.min(start.y,y), w=Math.abs(x-start.x), h=Math.abs(y-start.y);
+        Object.assign(overlay.style,{left:(l*100)+'%',top:(t*100)+'%',width:(w*100)+'%',height:(h*100)+'%'});
+      });
+      const finish = e => {
+        if (!start) return; const r = surface.getBoundingClientRect();
+        const x=clamp((e.clientX-r.left)/r.width,0,1), y=clamp((e.clientY-r.top)/r.height,0,1);
+        const roi={x:Math.min(start.x,x),y:Math.min(start.y,y),w:Math.abs(x-start.x),h:Math.abs(y-start.y)};
+        start=null;
+        if (roi.w > .12 && roi.h > .12) { this.setROI(roi); this.onStatus('Keypad area calibrated — watching for button pulses'); }
+      };
+      surface.addEventListener('pointerup', finish); surface.addEventListener('pointercancel', () => { start=null; });
+    }
+    setROI(roi) {
+      this.roi = { x:clamp(roi.x,0,1), y:clamp(roi.y,0,1), w:clamp(roi.w,0,1), h:clamp(roi.h,0,1) };
+      try { localStorage.setItem('followMeVisualKeypadROI', JSON.stringify(this.roi)); } catch (_) {}
+      this.samples = Array.from({length:9},()=>({base:0,last:0,pulseAt:0,above:false,frames:0}));
+      this.trackTemplate = null; this.trackLost = false; this.lastTrackScore = 0;
+    }
+    // Track the calibrated keypad patch between frames. Normalized correlation
+    // tolerates overall brightness changes; bounded search avoids jumping to
+    // unrelated areas of the machine. This is translation tracking, not full
+    // perspective/homography correction.
+    _grayPatch(x, y, w, h, size = 18) {
+      this.patchCtx.clearRect(0,0,size,size);
+      this.patchCtx.drawImage(this.canvas, x, y, w, h, 0, 0, size, size);
+      const d=this.patchCtx.getImageData(0,0,size,size).data, out=new Float32Array(size*size);
+      for(let i=0,j=0;i<d.length;i+=4,j++) out[j]=.299*d[i]+.587*d[i+1]+.114*d[i+2];
+      let mean=0; for(const v of out) mean+=v; mean/=out.length;
+      let norm=0; for(let i=0;i<out.length;i++){out[i]-=mean;norm+=out[i]*out[i];}
+      norm=Math.sqrt(norm)||1; for(let i=0;i<out.length;i++) out[i]/=norm;
+      return out;
+    }
+    _trackROI() {
+      if(!this.roi) return;
+      const r=this.roi, x=r.x*this.canvas.width, y=r.y*this.canvas.height, w=r.w*this.canvas.width, h=r.h*this.canvas.height;
+      if(!this.trackTemplate) { this.trackTemplate=this._grayPatch(x,y,w,h); this.trackLost=false; return; }
+      // Search every 8th frame to keep the camera loop responsive.
+      if(this.frameCount%8!==0) return;
+      const radius=24, step=6; let best=-1, bx=x, by=y;
+      for(let dy=-radius;dy<=radius;dy+=step) for(let dx=-radius;dx<=radius;dx+=step) {
+        const cx=x+dx, cy=y+dy;
+        if(cx<0||cy<0||cx+w>this.canvas.width||cy+h>this.canvas.height) continue;
+        const candidate=this._grayPatch(cx,cy,w,h), t=this.trackTemplate;
+        let score=0; for(let i=0;i<t.length;i++) score+=t[i]*candidate[i];
+        if(score>best){best=score;bx=cx;by=cy;}
+      }
+      this.lastTrackScore=best;
+      if(best<.48) { if(!this.trackLost) this.onStatus('Keypad tracking weak — hold steady or recalibrate'); this.trackLost=true; return; }
+      const dx=bx-x, dy=by-y;
+      if(Math.abs(dx)>0.5||Math.abs(dy)>0.5) {
+        this.roi.x=clamp((x+dx)/this.canvas.width,0,1);
+        this.roi.y=clamp((y+dy)/this.canvas.height,0,1);
+      }
+      this.trackLost=false;
+      // Slowly refresh the reference only when correlation is strong.
+      if(best>.78 && this.frameCount%48===0) this.trackTemplate=this._grayPatch(bx,by,w,h);
+    }
+    _sampleCell(id) {
+      const c=id-1, col=c%3, row=Math.floor(c/3), r=this.roi;
+      const x0=Math.round((r.x+(col+.30)*r.w/3)*this.canvas.width), x1=Math.round((r.x+(col+.70)*r.w/3)*this.canvas.width);
+      const y0=Math.round((r.y+(row+.30)*r.h/3)*this.canvas.height), y1=Math.round((r.y+(row+.70)*r.h/3)*this.canvas.height);
+      const data=this.ctx.getImageData(x0,y0,Math.max(1,x1-x0),Math.max(1,y1-y0)).data;
+      let lum=0,sat=0,hues={},n=0;
+      for(let i=0;i<data.length;i+=16){const hsv=rgbToHsv(data[i],data[i+1],data[i+2]);lum+=hsv.v;sat+=hsv.s;const bucket=Math.round(hsv.h/10)*10;hues[bucket]=(hues[bucket]||0)+1;n++;}
+      let hue=0,best=0;for(const k in hues)if(hues[k]>best){best=hues[k];hue=+k;}
+      return {lum:lum/Math.max(1,n),sat:sat/Math.max(1,n),hue};
+    }
+    _colorPlausible(id, s) {
+      const spec=COLORS[id-1];
+      if (id===7) return s.sat < .30;
+      const inRange=(a)=>a && s.hue>=a[0] && s.hue<=a[1];
+      return s.sat>=spec.sat && (inRange(spec.hue)||inRange(spec.hue2));
+    }
+    _emitDetectedPulse(id, meta) {
+      if (!this.sequenceMode) { this.onInput(id, meta); return; }
+      this.visualRound.push({ number: id, confidence: meta.confidence, metadata: meta });
+      if (this.roundTimer) clearTimeout(this.roundTimer);
+      this.roundTimer = setTimeout(() => {
+        this.roundTimer = null;
+        const round = this.visualRound; this.visualRound = [];
+        if (!round.length) return;
+        const sequence = round.map(x => x.number);
+        let accepted = false;
+        if (!this.previousVisualRound) {
+          this.previousVisualRound = sequence.slice();
+          if (sequence.length === 1) accepted = true;
+        } else if (sequence.length === this.previousVisualRound.length + 1 &&
+          this.previousVisualRound.every((n, i) => sequence[i] === n)) {
+          accepted = true; this.previousVisualRound = sequence.slice();
+        } else if (sequence.length === 1) {
+          // A new one-button round is the machine's reset/new-game signal.
+          accepted = true; this.previousVisualRound = sequence.slice();
+        }
+        if (accepted) {
+          const last = round[round.length - 1];
+          this.onStatus(`Visual round accepted · new button ${last.number}`);
+          this.onInput(last.number, { ...last.metadata, source: 'visual', confidence: last.confidence, roundLength: sequence.length });
+        } else {
+          this.onStatus(`Visual round ignored · sequence length ${sequence.length}`);
+        }
+      }, this.roundBoundaryMs);
+    }
+    _loop() {
+      if (!this.active) return;
+      if (this.video?.readyState >= 2 && this.roi) {
+        this.ctx.drawImage(this.video,0,0,this.canvas.width,this.canvas.height);
+        const now=performance.now(); this.frameCount++;
+        this._trackROI();
+        for(let id=1;id<=9;id++){
+          const s=this._sampleCell(id), st=this.samples[id-1];
+          if (!st.base) st.base=s.lum;
+          const rise=s.lum-st.base, threshold=Math.max(.02,st.base*this.pulseThreshold);
+          const isBright=rise>threshold && (this._colorPlausible(id,s) || s.lum>.78);
+          if(isBright && !this.trackLost){st.frames++; if(!st.above && st.frames>=2){st.above=true;st.pulseAt=now;}}
+          else {st.frames=0; if(st.above){const duration=now-st.pulseAt;st.above=false;
+            if(!this.trackLost && duration>=65 && duration<=850 && now-this.lastAcceptedAt>=this.cooldownMs){
+              this.lastAcceptedAt=now; this.onStatus(`Visual detected: ${id} (${COLORS[id-1].name}) · track ${Math.round(this.lastTrackScore*100)}%`); this._emitDetectedPulse(id,{source:'visual',confidence:clamp(Math.min(rise/(threshold*2),this.lastTrackScore),0,1),trackingScore:this.lastTrackScore,color:COLORS[id-1].name,durationMs:Math.round(duration)});
+            }
+          }}
+          // Slow baseline adaptation while the button is not lit; do not chase a pulse.
+          if(!st.above) st.base=st.base*.985+s.lum*.015;
+          st.last=s.lum;
+        }
+      }
+      this.raf=requestAnimationFrame(()=>this._loop());
+    }
+  }
+  global.VisualButtonEngine = VisualButtonEngine;
+})(window);
+
+
+/* ===== Consolidated Hybrid Input Engine (formerly hybrid-engine.js) ===== */
+/* Follow Me Hybrid Audio/Visual input arbiter.
+ * Collects near-simultaneous audio and visual candidates, applies the user's
+ * source weighting, and submits only a sufficiently supported decision.
+ */
+(function (global) {
+  'use strict';
+  const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+  class HybridInputEngine {
+    constructor(options = {}) {
+      this.onInput = options.onInput || (() => {});
+      this.onDiagnostic = options.onDiagnostic || (() => {});
+      this.getVisualWeight = options.getVisualWeight || (() => 50);
+      this.windowMs = 280;
+      this.active = false;
+      this.pending = null;
+      this.timer = null;
+      this.lastCommittedAt = -Infinity;
+      this.minimumConfidence = 0.58;
+    }
+    start() { this.active = true; this.reset(); }
+    stop() { this.active = false; if (this.timer) clearTimeout(this.timer); this.timer = null; this.pending = null; }
+    reset() { if (this.timer) clearTimeout(this.timer); this.timer = null; this.pending = null; }
+    submit(source, number, confidence, metadata = {}) {
+      if (!this.active || (source !== 'audio' && source !== 'visual')) return;
+      const c = clamp(Number(confidence) || 0, 0, 1);
+      if (!this.pending) this.pending = { audio: null, visual: null, createdAt: performance.now() };
+      const candidate = { number: Number(number), confidence: c, metadata };
+      const old = this.pending[source];
+      if (!old || candidate.confidence > old.confidence) this.pending[source] = candidate;
+      if (this.timer) clearTimeout(this.timer);
+      this.timer = setTimeout(() => this._resolve(), this.windowMs);
+    }
+    _resolve() {
+      this.timer = null;
+      const batch = this.pending; this.pending = null;
+      if (!this.active || !batch) return;
+      const a = batch.audio, v = batch.visual;
+      const visualWeight = clamp(Number(this.getVisualWeight()) || 0, 0, 100) / 100;
+      const aScore = a ? a.confidence * (1 - visualWeight) : null;
+      const vScore = v ? v.confidence * visualWeight : null;
+      let chosen = null, reason = '';
+      if (a && v) {
+        if (a.number === v.number) {
+          // Agreement combines both confidence values using the user's source weighting.
+          const agreementScore = a.confidence * (1 - visualWeight) + v.confidence * visualWeight;
+          if (agreementScore >= 0.35) {
+            chosen = { ...(aScore >= vScore ? a : v), confidence: agreementScore, source: 'both' };
+            reason = 'audio and visual agree';
+          }
+        } else {
+          const margin = Math.abs(aScore - vScore);
+          const winner = aScore > vScore ? { ...a, confidence: aScore, source: 'audio' } : { ...v, confidence: vScore, source: 'visual' };
+          if (winner.confidence >= 0.38 && margin >= 0.12) { chosen = winner; reason = 'weighted confidence winner'; }
+        }
+      } else {
+        const only = a || v;
+        if (only && only.confidence >= this.minimumConfidence) {
+          // If only one source reports a candidate in this window, treat the
+          // other as unavailable for this event and allow a strong fallback.
+          chosen = { ...only, source: a ? 'audio-fallback' : 'visual-fallback' };
+          reason = 'single-source fallback';
+        }
+      }
+      const diagnostic = {
+        accepted: !!chosen, number: chosen?.number ?? null, source: chosen?.source ?? 'none',
+        confidence: chosen?.confidence ?? 0, reason: reason || 'insufficient confidence or unresolved disagreement',
+        audio: a?.confidence ?? null, visual: v?.confidence ?? null,
+        audioNumber: a?.number ?? null, visualNumber: v?.number ?? null,
+        audioWeighted: a ? aScore : null, visualWeighted: v ? vScore : null,
+        visualWeight: Math.round(visualWeight * 100)
+      };
+      this.onDiagnostic(diagnostic);
+      if (!chosen || !Number.isFinite(chosen.number) || chosen.number < 1 || chosen.number > 9) return;
+      const now = performance.now();
+      if (now - this.lastCommittedAt < 180) return;
+      this.lastCommittedAt = now;
+      this.onInput(chosen.number, { ...diagnostic, source: chosen.source, confidence: chosen.confidence, reason });
+    }
+  }
+  global.HybridInputEngine = HybridInputEngine;
+})(window);

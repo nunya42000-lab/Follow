@@ -38,8 +38,6 @@ alert("Promise Error: " + event.reason);
 <button id="headercounterbtn" class="hidden w-12 h-12 rounded-full bg-gray-800 border border-gray-600 text-white font-bold flex items-center justify-center shadow-lg active:scale-95 transition-transform">#</button>
 <button id="headervoicebtn" class="hidden w-12 h-12 rounded-full bg-gray-800 border border-gray-600 text-white font-bold flex items-center justify-center shadow-lg active:scale-95 transition-transform">🎤</button>
 <button id="headertonebtn"class="hidden w-12 h-12 rounded-full bg-gray-800 border border-gray-600 text-white font-bold flex items-center justify-center shadow-lg active:scale-95 transition-transform">🎵</button>
-<button id="headervisualbtn" class="hidden w-12 h-12 rounded-full bg-gray-800 border border-gray-600 text-white font-bold flex items-center justify-center shadow-lg active:scale-95 transition-transform" title="Visual keypad input">📷</button>
-<button id="headerhybridbtn" class="hidden w-12 h-12 rounded-full bg-gray-800 border border-gray-600 text-white font-bold flex items-center justify-center shadow-lg active:scale-95 transition-transform" title="Advanced audio + visual input">⚖️</button>
 <button id="headertouchbtn" class="hidden w-12 h-12 rounded-full bg-gray-800 border border-gray-600 text-white font-bold flex items-center justify-center shadow-lg active:scale-95 transition-transform"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:1em;height:1em;display:inline-block;vertical-align:-0.125em"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M12 11V4.5a1.5 1.5 0 0 1 3 0V11"/><path d="M15 11V6.5a1.5 1.5 0 0 1 3 0V13"/><path d="M9 11V9a1.5 1.5 0 0 0-3 0v6a7 7 0 0 0 7 7h1a7 7 0 0 0 7-7v-2"/></svg></button>
 <button id="headerhandbtn" class="hidden w-12 h-12 rounded-full bg-gray-800 border border-gray-600 text-white font-bold flex items-center justify-center shadow-lg active:scale-95 transition-transform">🖐️</button>
 <button id="headerarcambtn" class="hidden w-12 h-12 rounded-full bg-gray-800 border border-gray-600 text-white font-bold flex items-center justify-center shadow-lg active:scale-95 transition-transform">📷</button>
@@ -520,22 +518,10 @@ alert("Promise Error: " + event.reason);
 
 						</div>
 						<div class="grid grid-cols-2 gap-3 mb-4">
-							<label class="flex items-center justify-between gap-2 p-2 rounded-lg border border-custom settings-input">
-								<span class="font-bold text-sm">Auto-Advance (Unique)</span>
-								<input type="checkbox" id="autoclear-toggle" class="h-5 w-5 accent-indigo-500">
-							</label>
-							<label class="flex items-center justify-between gap-2 p-2 rounded-lg border border-custom settings-input">
-								<span class="font-bold text-sm">Practice Mode 🎓</span>
-								<input type="checkbox" id="practice-mode-toggle" class="h-5 w-5 accent-blue-500">
-							</label>
-							<label class="flex items-center justify-between gap-2 p-2 rounded-lg border border-custom settings-input">
-								<span class="font-bold text-sm">Realistic Practice</span>
-								<input type="checkbox" id="realistic-practice-toggle" class="h-5 w-5 accent-indigo-500">
-							</label>
-							<label class="flex items-center justify-between gap-2 p-2 rounded-lg border border-custom settings-input">
-								<span class="font-bold text-sm">Practice Split</span>
-								<input type="checkbox" id="practice-split-toggle" class="h-5 w-5 accent-blue-500">
-							</label>
+							<span class="font-bold text-sm">Auto-Advance (Unique)</span>
+							<input type="checkbox" id="autoclear-toggle" class="h-5 w-5 accent-indigo-500">
+								<span class="font-bold text-sm block">Practice Mode 🎓</span>
+							<input type="checkbox" id="practice-mode-toggle" class="h-5 w-5 accent-blue-500">
 						</div>
 					</div>
 					<div id="tab-general" class="tab-content">
@@ -737,12 +723,6 @@ alert("Promise Error: " + event.reason);
                                 <div class="flex items-center justify-between p-3 rounded-lg border border-custom settings-input">
 									<span class="font-bold text-sm">Tone Cadence Mode 🎵</span>
 									<input type="checkbox" id="toneToggle" class="h-5 w-5 accent-indigo-500"></div>
-                                <div class="flex items-center justify-between p-3 rounded-lg border border-custom settings-input">
-                                    <span class="font-bold text-sm">Visual Input 📷</span>
-                                    <input type="checkbox" id="visualToggle" class="h-5 w-5 accent-indigo-500"></div>
-                                <div class="flex items-center justify-between p-3 rounded-lg border border-custom settings-input">
-                                    <span class="font-bold text-sm">Advanced A/V Input ⚖️</span>
-                                    <input type="checkbox" id="hybridAVToggle" class="h-5 w-5 accent-indigo-500"></div>
                                 <div class="flex justify-between items-center p-3 rounded-lg border border-custom settings-input">
 									<span class="font-bold text-sm">Touch Gesture</span>
 									<input type="checkbox" id="touchToggle" class="h-5 w-5 accent-indigo-500"></div>
@@ -772,34 +752,11 @@ alert("Promise Error: " + event.reason);
 							</summary>
 							<div class="p-3 border-t border-gray-700">
 								<p class="text-[10px] text-gray-400 mb-3">Fully independent of your real settings - starting a test here never changes what's on/off for actual gameplay, and stops itself when you leave the tab.</p>
-								<div class="grid grid-cols-6 gap-1 mb-3">
+								<div class="grid grid-cols-4 gap-1 mb-3">
 									<button type="button" id="test-tab-btn-hand" class="test-tab-btn py-2 rounded-lg text-[10px] font-bold bg-emerald-600 text-white">🖐️ Hand</button>
 									<button type="button" id="test-tab-btn-touch" class="test-tab-btn py-2 rounded-lg text-[10px] font-bold bg-gray-700 text-gray-300">👆 Touch</button>
 									<button type="button" id="test-tab-btn-voice" class="test-tab-btn py-2 rounded-lg text-[10px] font-bold bg-gray-700 text-gray-300">🎤 Voice</button>
 									<button type="button" id="test-tab-btn-tone" class="test-tab-btn py-2 rounded-lg text-[10px] font-bold bg-gray-700 text-gray-300">🎵 Tone</button>
-								<button type="button" id="test-tab-btn-visual" class="test-tab-btn py-2 rounded-lg text-[10px] font-bold bg-gray-700 text-gray-300">📷 Visual</button>
-									<button type="button" id="test-tab-btn-hybrid" class="test-tab-btn py-2 rounded-lg text-[10px] font-bold bg-gray-700 text-gray-300">⚖️ A/V</button>
-								</div>
-								<div id="test-panel-visual" class="test-panel hidden">
-									<p class="text-[11px] text-gray-300 mb-2">Point the rear camera at the machine's 3×3 keypad. Drag across the keypad in the preview to calibrate its bounds. The detector watches for a button's light pulse.</p>
-									<button type="button" id="test-visual-start-btn" class="w-full py-2 mb-2 rounded-lg text-xs font-bold bg-cyan-700 hover:bg-cyan-600 text-white">▶️ Start Visual Camera</button>
-									<div id="test-visual-surface" class="relative w-full overflow-hidden rounded-lg border border-gray-700 bg-black" style="aspect-ratio:16/9;touch-action:none"><video id="test-visual-video" class="w-full h-full object-cover" autoplay playsinline muted></video></div>
-									<div id="test-visual-readout" class="font-mono text-xs text-cyan-300 mt-2">Not testing</div>
-									<div class="text-[10px] text-gray-500 mt-1">Calibration is relative to the camera frame. Keep all nine buttons inside the selected rectangle. For best results, avoid glare and keep the camera roughly facing the keypad.</div>
-								</div>
-								<div id="test-panel-hybrid" class="test-panel hidden">
-									<p class="text-[11px] text-gray-300 mb-2">Safe Hybrid Engine checks. These simulations never enter the live game or change your sequence.</p>
-									<div class="grid grid-cols-2 gap-2 mb-3">
-										<button type="button" id="hybrid-test-agree" class="py-2 rounded bg-emerald-700 text-white text-[10px] font-bold">Both agree</button>
-										<button type="button" id="hybrid-test-visual" class="py-2 rounded bg-cyan-700 text-white text-[10px] font-bold">Visual stronger</button>
-										<button type="button" id="hybrid-test-audio" class="py-2 rounded bg-purple-700 text-white text-[10px] font-bold">Audio stronger</button>
-										<button type="button" id="hybrid-test-conflict" class="py-2 rounded bg-amber-700 text-white text-[10px] font-bold">Unclear conflict</button>
-										<button type="button" id="hybrid-test-fallback" class="py-2 rounded bg-gray-700 text-white text-[10px] font-bold col-span-2">Single-source fallback</button>
-									</div>
-									<div class="rounded border border-gray-700 bg-gray-950 p-3">
-										<div class="text-[10px] uppercase font-bold text-violet-300 mb-1">Simulation result</div>
-										<div id="hybrid-test-readout" class="font-mono text-xs text-gray-200">Choose a scenario above.</div>
-									</div>
 								</div>
 								<div id="test-panel-hand" class="test-panel">
 									<button type="button" id="test-hand-start-btn" class="w-full py-2 mb-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white">▶️ Start Camera Test</button>
@@ -858,7 +815,6 @@ alert("Promise Error: " + event.reason);
 								</div>
 								<div id="test-panel-tone" class="test-panel hidden">
 									<button type="button" id="test-tone-start-btn" class="w-full py-2 mb-2 rounded-lg text-xs font-bold bg-purple-600 hover:bg-purple-500 text-white">▶️ Start Mic Test</button>
-									<p class="text-[10px] text-gray-400 mb-2">This diagnostic listens for individual tones from the speaker test. Detected notes appear in Heard History only — they are never entered into your game.</p>
 									<div class="p-2 rounded bg-gray-950 border border-gray-700 mb-3">
 										<span class="text-[10px] font-bold text-purple-400 uppercase">🎵 Detected Note</span>
 										<div id="test-tone-readout" class="font-mono text-xs text-purple-300 mt-1">Not testing</div>
@@ -870,7 +826,7 @@ alert("Promise Error: " + event.reason);
 									<div id="tone-test-history" class="font-mono text-xs text-purple-300 min-h-[1.5rem] break-words"></div>
 									<div class="p-3 rounded-lg bg-purple-950 bg-opacity-30 border border-purple-500/30 mt-3">
 										<p class="text-[10px] font-bold uppercase text-purple-300 mb-2">🔊 Speaker Test Sequence</p>
-										<p class="text-[10px] text-gray-400 mb-2">Plays the exact 200 ms tones with 800 ms gaps through your speaker. Start the mic test first; compare the played sequence with Heard History below. Keep the phone speaker close to its microphone and use a moderate volume.</p>
+										<p class="text-[10px] text-gray-400 mb-2">Plays your sequence as tones through the speaker so the mic test above can try to pick them up - a repeatable way to test without humming yourself. Start the mic test above first.</p>
 										<label class="text-[10px] font-bold text-gray-400 block mb-1">Sequence (1-9, comma separated)</label>
 										<input type="text" id="tone-test-sequence" value="1,1,1,4,6,2,2,3,6,7,1,7,1,3,2,2,3,8,7,1" class="w-full p-2 mb-2 rounded text-xs font-mono bg-gray-950 border border-gray-600 text-white">
 										<div class="grid grid-cols-2 gap-2 mb-2">
@@ -994,23 +950,11 @@ alert("Promise Error: " + event.reason);
 									<p class="text-[10px] text-gray-400 mt-1">How sure the recognizer must be before accepting a word. Higher = fewer misheard inputs, but may reject unclear speech.</p>
 								</div>
 								<p class="text-[10px] font-bold uppercase text-purple-400 mt-4 mb-1">Tone Cadence</p>
-								<div class="sensitivity-slider mb-4">
+								<div class="sensitivity-slider">
 									<div class="flex justify-between mb-1"><label class="text-xs font-bold">Volume Threshold (dB)</label><span id="tone-threshold-val" class="text-xs font-mono">-70dB</span></div>
 									<input type="range" id="tone-threshold-slider" min="-90" max="-40" step="5" class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer">
 									<p class="text-[10px] text-gray-400 mt-1">How loud a hum/whistle must be to count as a note. Lower (more negative) = picks up quieter sounds, but more background noise too.</p>
 								</div>
-								<p class="text-[10px] font-bold uppercase text-cyan-400 mt-4 mb-1">Visual Input / Hybrid</p>
-								<div class="sensitivity-slider">
-									<div class="flex justify-between mb-1"><label class="text-xs font-bold">Visual Pulse Sensitivity</label><span id="visual-pulse-val" class="text-xs font-mono">20%</span></div>
-									<input type="range" id="visual-pulse-slider" min="10" max="40" step="1" value="20" class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer">
-									<p class="text-[10px] text-gray-400 mt-1">How large a brightness increase is needed to count as a button flash. Lower = more sensitive, but may pick up reflections or ambient changes. Higher = stricter.</p>
-								</div>
-                                <div class="sensitivity-slider mt-4 p-3 rounded-lg border border-custom settings-input">
-                                    <div class="flex justify-between text-xs font-bold mb-2"><label for="av-weight-slider">A/V Confidence Weighting</label><span id="av-weight-value">50% Visual / 50% Audio</span></div>
-                                    <input id="av-weight-slider" type="range" min="0" max="100" step="5" value="50" class="w-full accent-indigo-500">
-                                    <p class="text-[10px] text-gray-400 mt-1">Balances the confidence scores when audio and camera disagree. This changes source weighting, not either source's detection sensitivity.</p>
-                                    <div id="hybrid-live-diagnostic" class="text-[10px] text-violet-300 mt-2">No hybrid decision yet.</div>
-                                </div>
 							</div>
 						</details>
 						<details class="group rounded-lg border border-custom bg-black bg-opacity-30 open:bg-opacity-50">
@@ -1583,7 +1527,6 @@ alert("Promise Error: " + event.reason);
 <div class="tab-btn" data-tab="help-gestures">Touch</div>
 <div class="tab-btn" data-tab="help-voice">Voice</div>
 <div class="tab-btn" data-tab="help-tone">Tone</div>
-<div class="tab-btn" data-tab="help-visual">Visual</div>
 <div class="tab-btn" data-tab="help-gallery">Gallery</div>
 </div>
 <div class="p-5 overflow-y-auto leading-relaxed space-y-4 text-sm flex-grow min-h-0" style="touch-action: pan-y;">
@@ -1644,8 +1587,6 @@ alert("Promise Error: " + event.reason);
 <li class="flex items-center gap-2"><span class="bg-gray-800 p-1.5 rounded border border-gray-600">#</span> <strong>Counter:</strong> Manual tally tracker.</li>
 <li class="flex items-center gap-2"><span class="bg-gray-800 p-1.5 rounded border border-gray-600">🎤</span> <strong>Mic:</strong> Toggle voice command listening.</li>
 <li class="flex items-center gap-2"><span class="bg-gray-800 p-1.5 rounded border border-gray-600">🎵</span> <strong>Tone Cadence:</strong> Toggle hum/whistle note input (9-Key only).</li>
-<li class="flex items-center gap-2"><span class="bg-gray-800 p-1.5 rounded border border-gray-600">📷</span> <strong>Visual Input:</strong> Toggle rear-camera keypad-light input (9-Key only; calibrate first in Advanced → Test &amp; Practice → Visual).</li>
-<li class="flex items-center gap-2"><span class="bg-gray-800 p-1.5 rounded border border-gray-600">⚖️</span> <strong>Advanced A/V Input:</strong> Toggle combined tone and camera input (9-Key only; configure weighting in General).</li>
 <li class="flex items-center gap-2"><span class="bg-gray-800 p-1.5 rounded border border-gray-600">🗒️</span> <strong>Gesture Pad:</strong> Open the touch-swipe input area.</li>
 <li class="flex items-center gap-2"><span class="bg-gray-800 p-1.5 rounded border border-gray-600">🖐️</span> <strong>Hand Tracking:</strong> Activate AI front-camera gesture tracking.</li>
 <li class="flex items-center gap-2"><span class="bg-gray-800 p-1.5 rounded border border-gray-600">📷</span> <strong>AR Mode:</strong> Turn background transparent via rear camera (needs HTTPS).</li>
@@ -1703,9 +1644,7 @@ alert("Promise Error: " + event.reason);
 <p><strong>Machines:</strong> Track up to 4 completely independent sequences simultaneously.</p>
 <p><strong>Length:</strong> Maximum sequence boundary per machine.</p>
 <p><strong>Auto-Advance (Unique):</strong> Automatically clears the sequence for the next round after playback finishes.</p>
-<p><strong>Practice Mode 🎓:</strong> A memory-game practice session using your selected input layout and game mode. In Simon Says, it starts with one random item and adds one item each successful round. In Unique mode, it creates a fresh random sequence for the current round length. Repeat the sequence using the regular input area or another enabled input method. A correct answer advances; a wrong answer replays the same round.</p>
-<p><strong>Realistic Practice:</strong> Works with Practice Mode on the 9-Key layout. Playback lights the matching dot on the simulated 3×3 machine and plays its mapped tone for 200 ms, with an 800 ms gap between notes. Tap the colored dots to repeat the sequence. The dots are the only controls on the simulated machine panel; the normal practice input area remains available below it. On other layouts, Realistic Practice is not applied. With it off, normal Practice Mode playback is used.</p>
-<p><strong>Practice Split:</strong> Creates a true split practice layout on one device. The simulated machine is kept separate from the practice controls and sequence tracker; the tracker shows each step and highlights completed and upcoming inputs. In portrait the machine is above the tracker; in landscape the machine is on the left and the controls plus sequence tracker are on the right. The regular input keypad remains available for entering the sequence. It can be enabled independently of Realistic Practice. When Realistic Practice is off, the usual Practice Mode playback remains in effect.</p>
+<p><strong>Practice Mode 🎓:</strong> A real Simon-Says style test using your current settings - plays a random round, waits for you to repeat it back (through any input method, including Tone Cadence), then grows the sequence by one and replays it from the start. Says "Correct" and advances, or "Wrong" and replays the same round again.</p>
 <p><strong>Touch to pause:</strong> While a sequence is playing back, pressing and holding anywhere on screen pauses it - lift your finger to resume right where it left off. Handy if something interrupts you mid-playback.</p>
 <p><strong>AR playback pause:</strong> Same idea for AR video playback specifically - press and hold on the video to pause it, release to resume.</p>
 </div>
@@ -1765,8 +1704,6 @@ alert("Promise Error: " + event.reason);
 <div><strong>Voice Input 🎤:</strong> Master switch for the microphone/speech recognizer. Required for both spoken numbers and Voice Commands below.</div>
 <div><strong>Voice Commands:</strong> Say your trigger word then "play", "stop", "clear", or "delete" - needs Voice Input on too.</div>
 <div><strong>Tone Cadence Mode 🎵:</strong> Hum or whistle notes (C D E F G A B C D) to enter 1-9. 9-Key input only for now; requires microphone access.</div>
-<div><strong>Visual Input 📷:</strong> Uses the rear camera to read the machine’s 3×3 button lights. First open Advanced → Test &amp; Practice → Visual, start the camera, and drag around the keypad once to save its position. Then enable Visual Input in General and tap the 📷 header button during play. Keep the keypad inside the camera view; if it moves too far, stop and recalibrate. 9-Key input only. Camera permission and HTTPS are required.</div>
-<div><strong>Advanced A/V Input ⚖️:</strong> Listens for the machine tones and watches its keypad lights together. When both sources agree, it combines their confidence; when they disagree, it favors the stronger weighted source only when the difference is clear, otherwise it waits. If one source is unavailable, a strong detection from the other can be used. Adjust A/V Confidence Weighting in Settings → Advanced → Sensitivity → Visual. Audio sensitivity is the General → Volume Threshold (dB) control; camera sensitivity is Visual Pulse Sensitivity in Advanced → Sensitivity. Use Advanced → Test &amp; Practice → A/V to run isolated agreement, disagreement, and fallback simulations that never enter a real game. 9-Key input only.</div>
 <div><strong>Vol. Gesture:</strong> 3-finger twist adjusts volume.</div>
 <div><strong>Speed Gesture:</strong> 2-finger twist adjusts speed.</div>
 <div><strong>Auto Hide Header 👻:</strong> Hides header buttons until you touch the header area, or wave your hand near the top of the phone (proximity sensor, where supported) - they drop in, then float away again after 5 seconds of no activity there.</div>
@@ -1847,11 +1784,11 @@ alert("Promise Error: " + event.reason);
 </summary>
 <div class="p-3 text-xs opacity-90 space-y-3 border-t border-gray-700 mt-2 pt-2">
 <p>Opens as its own tab in Settings, alongside Game/UI/General/Mapping. Holds the more technical, fine-tuning controls:</p>
-<p><strong>Test &amp; Practice 🎯:</strong> Isolated tests for Hand, Touch, Voice, Tone, Visual, and Hybrid A/V input. The Tone test listens for individual notes and compares them with the speaker test. The Visual test opens the rear camera so you can outline the 3×3 keypad and check light detection. The A/V buttons simulate agreement, source weighting, conflicts, and single-source fallback; those simulations do not use the live camera or microphone and never enter a game. Test sessions stop when you leave the test area.</p>
+<p><strong>Test &amp; Practice 🎯:</strong> One-tap tests for the Hand, Touch, Voice, and Tone engines - fully independent of your real settings, so trying one never affects actual gameplay.</p>
 <p><strong>Header 🔀:</strong> Sets the left-to-right order of header buttons using ▲/▼ next to each one. Only reorders - whether a button shows at all is still its own toggle in General.</p>
 <p><strong>General Toggle Order 🔀:</strong> Sets the order every toggle appears in on the General tab, and can hide ones you never touch using the 👁️/🚫 button - a hidden toggle's setting stays exactly as it was, it's just not shown until you un-hide it here.</p>
 <p><strong>Voice Settings 🗣️:</strong> Text-to-speech voice, Pitch/Speed/Volume, and saved voice profiles - moved here from General.</p>
-<p><strong>Sensitivity 🎛️:</strong> Fine-tuning controls are grouped by input method. Tone Cadence Volume Threshold adjusts audio pickup; Visual Pulse Sensitivity adjusts how strong a keypad light change must be; A/V Confidence Weighting controls the relative influence of audio versus camera evidence (0% visual means audio-weighted, 100% visual means camera-weighted). Touch, Hand, and Voice have their own thresholds too. "Restore Defaults" resets the sensitivity values together (unavailable while sliders are locked).</p>
+<p><strong>Sensitivity 🎛️:</strong> Every timing/distance threshold the Touch, Hand, Voice, and Tone Cadence engines use, grouped by input method - each slider explains itself underneath. "Restore Defaults" resets all of them at once (locks out while sliders are locked).</p>
 <p><strong>Populate Hand/Touch Gesture Menus:</strong> Two separate filter groups. Hand controls which pose/motion categories (Static Poses, Pinches, Finger Counts, Combos, Advanced Vision Shapes, Directional Swipes, Motion Transitions) show up in the Hand tab's dropdowns; Touch controls which touch categories (Taps, Swipes, Boomerangs, Chords, etc.) show up in the Touch tab's dropdowns.</p>
 <p><strong>Backup / Restore 💾:</strong> One shared code box - Export fills it with your entire current configuration and copies it to your clipboard right away; paste someone else's code into the same box and tap Import to load it instead.</p>
 <p><strong>Settings Presets 🎯:</strong> A dropdown of ready-made configurations, right below Backup / Restore. Pick one and tap Load to apply it immediately - no copying or pasting needed.</p>
@@ -2013,7 +1950,7 @@ alert("Promise Error: " + event.reason);
 <div id="tab-help-tone" class="tab-content space-y-4">
 <div class="bg-blue-900/30 p-3 rounded-lg border border-blue-500/30">
 <strong class="text-blue-300 block mb-1">🎵 Tone Cadence</strong>
-<p class="text-xs opacity-90">Hum or whistle the machine's notes to enter 1–9. Enable Tone Cadence Mode in Settings → General, then tap the 🎵 header button during a game. It can also be used in Practice Mode. <strong>9-Key layout only</strong>; switching to 12-Key or Piano makes Tone Cadence unavailable.</p>
+<p class="text-xs opacity-90">Hum or whistle to play a real Simon-Says memory game, hands and eyes free. Turn on "Tone Cadence Mode" in Settings → General plus "Practice Mode" in Settings → Game, then tap the 🎵 header icon to start. <strong>9-Key layout only</strong> for now - switching to 12-Key or Piano turns it off.</p>
 </div>
 <div class="text-xs space-y-2 opacity-90 bg-black/20 p-3 rounded">
 <p><strong>🎼 How a round plays out:</strong></p>
@@ -2021,47 +1958,18 @@ alert("Promise Error: " + event.reason);
 </div>
 <div class="text-xs space-y-2 opacity-90 bg-black/20 p-3 rounded">
 <p><strong>⏱️ Timing (this is the part that trips people up):</strong></p>
-<p>The app's playback uses 0.2-second tones with 0.8-second gaps between notes. Your hummed-back answer does not need to match that exact timing; the listening side allows more variation. Aim for a short, clear note with a pause before the next one rather than one continuous melody.</p>
+<p>The app's own playback is a rigid 0.2 seconds of tone followed by 0.8 seconds of silence per note. Your hummed-back answer doesn't need to match that rigidly - the listening side is intentionally more forgiving, since nobody hums with machine timing. Aim for a short, clear chirp with a real pause after it, and don't rush; a snappier chirp-pause-chirp rhythm reads more reliably than one smooth continuous melody.</p>
 </div>
 <div class="text-xs space-y-2 opacity-80 bg-black/20 p-3 rounded">
 <p><strong>💡 Tips:</strong></p>
 <ul class="list-disc pl-4 space-y-1">
 <li>Needs microphone permission, and picks up any sound source loud enough - humming, whistling, or a played note all work.</li>
-<li>The Volume Threshold (dB) control is in Settings → General. Tone, Visual, Hand, Touch, and Voice sensitivity controls are in Settings → Advanced → Sensitivity. A/V Confidence Weighting is in the Visual tab of Advanced Sensitivity.</li>
-<li>Open Settings → Advanced → Test &amp; Practice → Tone. Start the mic test, then use Speaker Test Sequence to play a sequence through the phone speaker. Heard History shows which notes the microphone detected; the test never enters your live game.</li>
-<li>The current nine-button mapping is fixed: 1=C4 (261.63 Hz), 2=D4 (293.66 Hz), 3=E4 (329.63 Hz), 4=F4 (349.23 Hz), 5=G4 (392.00 Hz), 6=A4 (440 Hz), 7=B4 (493.88 Hz), 8=C5 (523.25 Hz), and 9=D5 (587.33 Hz).</li>
+<li>Volume Threshold, plus the tone/hand/touch sensitivity sliders, are all in Settings → Advanced → Sensitivity if it's missing quiet notes or picking up background noise.</li>
+<li>The Tone test in 🛠️ Advanced plays an arbitrary typed sequence and shows the live detected pitch and note name - useful for finding your comfortable range before relying on it during a real round.</li>
+<li>The exact tones are still being finalized on our end, so exact notes/frequencies may change - the round structure and timing described above won't.</li>
 </ul>
 </div>
-</div>
-
 </div>  
-</div>
-<div id="tab-help-visual" class="tab-content space-y-4">
-<div class="bg-cyan-900/30 p-3 rounded-lg border border-cyan-500/30">
-<strong class="text-cyan-300 block mb-1">📷 Visual Keypad Input</strong>
-<p class="text-xs opacity-90">Visual Input uses the rear camera to read the machine’s nine keypad lights. It is designed for the 9-Key layout.</p>
-</div>
-<div class="text-xs space-y-2">
-<strong class="block text-white">Calibration</strong>
-<ol class="list-decimal pl-4 space-y-1">
-<li>Open Settings → Advanced → Test &amp; Practice → Visual.</li>
-<li>Start the Visual Camera test and aim the rear camera at the machine keypad.</li>
-<li>Drag the calibration outline around the full 3×3 keypad area. Keep the camera steady and the keypad in view.</li>
-<li>Use the test readout to check that button-light changes are being detected. The calibration is saved on this device.</li>
-<li>Enable Visual Input in General Settings, then tap the 📷 header button during play.</li>
-</ol>
-<p>Keep the keypad inside the camera view. If the camera or machine moves significantly, stop and recalibrate. Avoid glare and large lighting changes. The player should aim the camera so the keypad remains clearly inside the outlined area.</p>
-</div>
-<div class="text-xs space-y-2 bg-black/20 p-3 rounded">
-<strong>⚖️ Hybrid Audio + Visual</strong>
-<p>Hybrid A/V listens for the machine tones and watches the keypad lights together. When both sources agree, their confidence is combined. When they disagree, Hybrid accepts a winner only when its weighted lead is clear; otherwise it waits rather than guessing. A strong detection from one source can be used if the other source is unavailable.</p>
-<p><strong>A/V Confidence Weighting</strong> is in Settings → Advanced → Sensitivity. It changes the relative influence of audio and camera confidence; it does not change either input’s sensitivity. Visual Pulse Sensitivity, directly above it, controls how large a keypad brightness increase must be to count as a flash.</p>
-<p>Use Settings → Advanced → Test &amp; Practice → A/V to run the isolated agreement, source-strength, conflict, and single-source fallback simulations. These tests do not use the live camera or microphone and never enter a game.</p>
-</div>
-<div class="text-xs opacity-80 bg-black/20 p-3 rounded">
-<strong>Requirements and limits</strong>
-<p>Visual and Hybrid require the 9-Key layout, camera permission, and a secure HTTPS page. Hybrid also requires microphone permission. The detector uses the calibrated keypad region and is intended to tolerate small camera shifts, not major repositioning or perspective changes. Actual performance depends on the device, browser, lighting, and machine; physical machine testing is still required.</p>
-</div>
 </div>
 <div id="tab-help-gallery" class="tab-content space-y-4">
     <div class="bg-blue-900/30 p-3 rounded-lg border border-blue-500/30 mb-4 shrink-0">

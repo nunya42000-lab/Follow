@@ -6846,6 +6846,8 @@ function addValue(value) {
 			practiceInputIndex++;
 			const progress = document.getElementById('practice-progress-readout');
 			if (progress) progress.textContent = `Repeat the sequence · ${practiceInputIndex} / ${practiceSequence.length}`;
+			const cards = document.querySelectorAll('#practice-sequence-tracker .practice-sequence-card');
+			cards.forEach((card, index) => { card.classList.toggle('is-complete', index < practiceInputIndex); card.classList.toggle('is-current', index === practiceInputIndex); });
 			if (practiceInputIndex >= practiceSequence.length) {
 				speak("Correct");
 				state.currentRound++;
@@ -7339,10 +7341,6 @@ function renderUI() {
 			machine.id = 'practice-machine-panel';
 			machine.className = 'practice-machine-panel';
 			machine.setAttribute('aria-label', settings.currentInput === 'key12' ? 'Simulated twelve-button machine' : settings.currentInput === 'piano' ? 'Simulated piano keypad' : 'Simulated nine-button machine');
-			const caption = document.createElement('div');
-			caption.className = 'text-xs font-bold opacity-70 text-center mb-3';
-			caption.textContent = realisticPractice ? 'SIMULATED MACHINE · REALISTIC PLAYBACK' : 'SIMULATED MACHINE';
-			machine.appendChild(caption);
 			const grid = document.createElement('div');
 			grid.className = `practice-machine-grid practice-machine-grid-${settings.currentInput}`;
 			const practiceKeys = settings.currentInput === 'key12'
@@ -7368,48 +7366,58 @@ function renderUI() {
 			machine.appendChild(grid);
 			container.appendChild(machine);
 		}
-		const practiceControls = document.createElement('div');
+		const practiceControls = document.createElement('section');
 		practiceControls.id = 'practice-controls-panel';
 		practiceControls.className = 'practice-controls-panel w-full';
 		const progress = document.createElement('div');
 		progress.id = 'practice-progress-readout';
-		progress.className = 'text-sm font-semibold text-center opacity-80 mb-4';
+		progress.className = 'text-sm font-semibold text-center opacity-80';
 		progress.textContent = practiceSequence.length ? `Repeat the sequence · ${practiceInputIndex} / ${practiceSequence.length}` : 'Ready when you are';
 		practiceControls.appendChild(progress);
+		const controlsDiv = document.createElement('div');
+		controlsDiv.className = 'practice-header-controls flex flex-wrap items-center justify-center gap-3 w-full';
 		if (practiceSequence.length === 0) {
 			state.currentRound = 1;
 			const btn = document.createElement('button');
-			btn.textContent = "START";
-			btn.className = "w-48 h-48 rounded-full bg-green-600 hover:bg-green-500 text-white text-3xl font-bold practice-start-glow transition-all transform hover:scale-105 active:scale-95 animate-pulse mx-auto block";
-			btn.onclick = () => {
-				btn.style.display = 'none';
-				startPracticeRound();
-			};
-			practiceControls.appendChild(btn);
+			btn.textContent = 'START';
+			btn.className = 'px-8 py-3 rounded-xl bg-green-600 hover:bg-green-500 text-white text-xl font-bold practice-start-glow';
+			btn.onclick = () => { btn.disabled = true; startPracticeRound(); };
+			controlsDiv.appendChild(btn);
 		} else {
-			const controlsDiv = document.createElement('div');
-			controlsDiv.className = "flex flex-col items-center gap-3 w-full";
 			const replayBtn = document.createElement('button');
-			replayBtn.innerHTML = "↻ REPLAY ROUND";
-			replayBtn.className = "w-64 py-4 bg-yellow-600 hover:bg-yellow-500 text-white font-bold rounded-xl shadow-lg text-xl active:scale-95 transition-transform";
-			replayBtn.onclick = () => {
-				practiceInputIndex = 0;
-				showToast("Replaying... 👂");
-				playPracticeSequence();
-			};
+			replayBtn.innerHTML = '↻ REPLAY ROUND';
+			replayBtn.className = 'px-5 py-3 bg-yellow-600 hover:bg-yellow-500 text-white font-bold rounded-xl shadow-lg active:scale-95 transition-transform';
+			replayBtn.onclick = () => { practiceInputIndex = 0; renderUI(); showToast('Replaying... 👂'); playPracticeSequence(); };
 			const resetLvlBtn = document.createElement('button');
-			resetLvlBtn.innerHTML = "⚠️ Reset to Level 1";
-			resetLvlBtn.className = "text-xs text-red-400 hover:text-red-300 underline py-2";
-			resetLvlBtn.onclick = () => {
-				if (confirm("Restart practice from Level 1?")) {
-					practiceSequence = [];
-					state.currentRound = 1;
-					renderUI();
-				}
-			};
+			resetLvlBtn.innerHTML = '⚠️ Reset to Level 1';
+			resetLvlBtn.className = 'px-3 py-2 text-xs text-red-400 hover:text-red-300 underline';
+			resetLvlBtn.onclick = () => { if (confirm('Restart practice from Level 1?')) { practiceSequence = []; state.currentRound = 1; practiceInputIndex = 0; renderUI(); } };
 			controlsDiv.appendChild(replayBtn);
 			controlsDiv.appendChild(resetLvlBtn);
-			practiceControls.appendChild(controlsDiv);
+		}
+		practiceControls.appendChild(controlsDiv);
+		if (practiceSplit) {
+			const tracker = document.createElement('div');
+			tracker.id = 'practice-sequence-tracker';
+			tracker.className = 'practice-sequence-tracker';
+			const trackerTitle = document.createElement('div');
+			trackerTitle.className = 'text-xs font-bold uppercase tracking-wider opacity-70 text-center';
+			trackerTitle.textContent = 'Sequence to repeat';
+			tracker.appendChild(trackerTitle);
+			const sequence = document.createElement('div');
+			sequence.className = 'practice-sequence-cards';
+			const labels = settings.currentInput === 'piano'
+				? { C:'C', D:'D', E:'E', F:'F', G:'G', A:'A', B:'B', 1:'C♯', 2:'D♯', 3:'F♯', 4:'G♯', 5:'A♯' }
+				: {};
+			practiceSequence.forEach((value, index) => {
+				const card = document.createElement('div');
+				card.className = `practice-sequence-card${index < practiceInputIndex ? ' is-complete' : index === practiceInputIndex ? ' is-current' : ''}`;
+				card.textContent = labels[value] || String(value);
+				card.setAttribute('aria-label', `Sequence position ${index + 1}: ${card.textContent}${index < practiceInputIndex ? ', completed' : index === practiceInputIndex ? ', next' : ''}`);
+				sequence.appendChild(card);
+			});
+			tracker.appendChild(sequence);
+			practiceControls.appendChild(tracker);
 		}
 		container.appendChild(practiceControls);
 		return;

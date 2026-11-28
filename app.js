@@ -830,6 +830,44 @@ const BACKUP_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrs
 const AMBIENT_LIGHT_NIGHT_LUX = 5;
 const AMBIENT_LIGHT_SUNLIGHT_LUX = 4000;
 const _MODAL_IDS = ['settings-modal', 'help-modal', 'share-modal', 'comment-modal', 'redeem-modal', 'donate-modal', 'theme-editor-modal', 'game-setup-modal', 'lightbox-modal'];
+// Android can have a layout viewport wider than the visible screen when the page is
+// zoomed by Autosize. Anchor the Manual to the VisualViewport so it cannot drift off-screen.
+function fitHelpModalToVisualViewport() {
+	const modal = document.getElementById('help-modal');
+	if (!modal) return;
+	const vv = window.visualViewport;
+	const left = vv ? vv.offsetLeft : 0;
+	const top = vv ? vv.offsetTop : 0;
+	const width = vv ? vv.width : window.innerWidth;
+	const height = vv ? vv.height : window.innerHeight;
+	modal.style.position = 'fixed';
+	modal.style.left = `${left}px`;
+	modal.style.top = `${top}px`;
+	modal.style.right = 'auto';
+	modal.style.bottom = 'auto';
+	modal.style.width = `${width}px`;
+	modal.style.height = `${height}px`;
+	const panel = modal.querySelector(':scope > .settings-modal-bg');
+	if (panel) {
+		panel.style.position = 'absolute';
+		panel.style.left = '8px';
+		panel.style.top = '8px';
+		panel.style.right = '8px';
+		panel.style.bottom = '8px';
+		panel.style.width = 'auto';
+		panel.style.height = 'auto';
+		panel.style.maxWidth = 'none';
+		panel.style.maxHeight = 'none';
+		panel.style.margin = '0';
+		panel.style.transform = 'none';
+	}
+}
+if (window.visualViewport && !window.__followMeHelpViewportBound) {
+	window.__followMeHelpViewportBound = true;
+	window.visualViewport.addEventListener('resize', fitHelpModalToVisualViewport);
+	window.visualViewport.addEventListener('scroll', fitHelpModalToVisualViewport);
+	window.addEventListener('resize', fitHelpModalToVisualViewport);
+}
 const firebaseConfig = {
 	apiKey: "AIzaSyCsXv-YfziJVtZ8sSraitLevSde51gEUN4",
 	authDomain: "follow-me-app-de3e9.firebaseapp.com",
@@ -3678,11 +3716,11 @@ class SettingsManager {
 		if (this.dom.themeSave) this.dom.themeSave.onclick = () => { if (this.tempTheme) { const activeId = this.appSettings.activeTheme; if (PREMADE_THEMES && PREMADE_THEMES[activeId]) { const newId = 'custom_' + Date.now(); this.appSettings.customThemes[newId] = this.tempTheme; this.appSettings.activeTheme = newId; } else { this.appSettings.customThemes[activeId] = this.tempTheme; } this.callbacks.onProfileSave(); this.callbacks.onUpdate(); this.populateThemeDropdown(); alert("Theme Saved!"); } };
 		if (this.dom.closeSetupBtn) this.dom.closeSetupBtn.onclick = () => this.closeSetup();
 		if (this.dom.quickSettings) this.dom.quickSettings.onclick = () => { this.closeSetup(); this.openSettings(); };
-		if (this.dom.quickHelp) this.dom.quickHelp.onclick = () => { this.closeSetup(); this.generatePrompt(); if (this.dom.helpModal) this.dom.helpModal.classList.remove('opacity-0', 'pointer-events-none'); if (window.lockBodyScroll) window.lockBodyScroll(); };
+		if (this.dom.quickHelp) this.dom.quickHelp.onclick = () => { this.closeSetup(); this.generatePrompt(); if (this.dom.helpModal) { this.dom.helpModal.classList.remove('opacity-0', 'pointer-events-none'); fitHelpModalToVisualViewport(); } if (window.lockBodyScroll) window.lockBodyScroll(); };
 		if (this.dom.grantPermissionsBtn) this.dom.grantPermissionsBtn.onclick = () => { if (typeof window.grantAllPermissions === 'function') window.grantAllPermissions(); };
 		if (this.dom.closeHelpBtn) this.dom.closeHelpBtn.onclick = () => { if (this.dom.helpModal) this.dom.helpModal.classList.add('opacity-0', 'pointer-events-none'); if (window.unlockBodyScroll) window.unlockBodyScroll(); };
 		if (this.dom.closeHelpBtnBottom) this.dom.closeHelpBtnBottom.onclick = () => { if (this.dom.helpModal) this.dom.helpModal.classList.add('opacity-0', 'pointer-events-none'); if (window.unlockBodyScroll) window.unlockBodyScroll(); };
-		if (this.dom.openHelpBtn) this.dom.openHelpBtn.onclick = () => { this.generatePrompt(); if (this.dom.helpModal) this.dom.helpModal.classList.remove('opacity-0', 'pointer-events-none'); if (window.lockBodyScroll) window.lockBodyScroll(); };
+		if (this.dom.openHelpBtn) this.dom.openHelpBtn.onclick = () => { this.generatePrompt(); if (this.dom.helpModal) { this.dom.helpModal.classList.remove('opacity-0', 'pointer-events-none'); fitHelpModalToVisualViewport(); } if (window.lockBodyScroll) window.lockBodyScroll(); };
 		if (this.dom.closeSettingsBtn) this.dom.closeSettingsBtn.onclick = () => { if (window.__stopAllAdvancedTests) window.__stopAllAdvancedTests(); this.callbacks.onSave(); if (this.dom.settingsModal) { this.dom.settingsModal.classList.add('opacity-0', 'pointer-events-none'); this.dom.settingsModal.querySelector('div').classList.add('scale-90'); } if (window.unlockBodyScroll) window.unlockBodyScroll(); };
 		if (this.dom.tabs) {
 			this.dom.tabs.forEach(btn => {
@@ -7360,7 +7398,7 @@ function renderUI() {
 				dot.textContent = practiceLabels[index];
 				dot.style.setProperty('--practice-dot-color', colors[index % colors.length]);
 				dot.setAttribute('aria-label', `Practice button ${practiceLabels[index]}`);
-				dot.addEventListener('click', () => { if (!machine.classList.contains('practice-machine-playing')) addValue(value); });
+				if (!practiceSplit) dot.addEventListener('click', () => { if (!machine.classList.contains('practice-machine-playing')) addValue(value); });
 				grid.appendChild(dot);
 			});
 			machine.appendChild(grid);
@@ -7387,11 +7425,16 @@ function renderUI() {
 			controlsDiv.appendChild(replayBtn);
 			controlsDiv.appendChild(resetLvlBtn);
 		}
-		// Controls are a shared strip above BOTH practice areas. They never live inside
-		// the simulated machine or get mixed into the sequence tracker.
+		// Controls stay outside the split panes. The panes themselves are a dedicated
+		// two-column/stacked layout: simulated machine on one side, sequence tracker on
+		// the other. The regular answer keypad remains in #input-footer below this area.
 		const machinePanel = document.getElementById('practice-machine-panel');
 		container.insertBefore(controlsDiv, machinePanel || null);
 		if (practiceSplit) {
+			const splitPanels = document.createElement('div');
+			splitPanels.id = 'practice-split-panels';
+			splitPanels.className = 'practice-split-panels';
+			if (machinePanel) splitPanels.appendChild(machinePanel);
 			const tracker = document.createElement('section');
 			tracker.id = 'practice-sequence-tracker';
 			tracker.className = 'practice-sequence-tracker';
@@ -7417,7 +7460,8 @@ function renderUI() {
 				sequence.appendChild(card);
 			});
 			tracker.appendChild(sequence);
-			container.appendChild(tracker);
+			splitPanels.appendChild(tracker);
+			container.appendChild(splitPanels);
 		} else {
 			const progress = document.createElement('div');
 			progress.id = 'practice-progress-readout';

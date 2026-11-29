@@ -7646,6 +7646,13 @@ function renderUI() {
 		document.body.classList.remove('practice-two-machine-regular', 'practice-two-machine-realistic');
 		const realisticPractice = !!appSettings.runtimeSettings.isRealisticPracticeEnabled && settings.currentInput === 'key9';
 		const practiceSplit = !!appSettings.runtimeSettings.isPracticeSplitEnabled;
+		// Shared by the simulated machine display and the split-practice recorder.
+		// Keep this in the Practice Mode scope so the recorder can access it too.
+		const practiceKeys = settings.currentInput === 'key12'
+			? Array.from({ length: 12 }, (_, i) => i + 1)
+			: settings.currentInput === 'piano'
+				? ['C', 'D', 'E', 'F', 'G', 'A', 'B', '1', '2', '3', '4', '5']
+				: Array.from({ length: 9 }, (_, i) => i + 1);
 		document.body.classList.toggle('practice-split-active', practiceSplit);
 		document.body.classList.toggle('practice-realistic-active', realisticPractice);
 		const header = document.createElement('h2');
@@ -7660,11 +7667,6 @@ function renderUI() {
 			machine.setAttribute('aria-label', settings.currentInput === 'key12' ? 'Simulated twelve-button machine' : settings.currentInput === 'piano' ? 'Simulated piano keypad' : 'Simulated nine-button machine');
 			const grid = document.createElement('div');
 			grid.className = `practice-machine-grid practice-machine-grid-${settings.currentInput}`;
-			const practiceKeys = settings.currentInput === 'key12'
-				? Array.from({ length: 12 }, (_, i) => i + 1)
-				: settings.currentInput === 'piano'
-					? ['C', 'D', 'E', 'F', 'G', 'A', 'B', '1', '2', '3', '4', '5']
-					: Array.from({ length: 9 }, (_, i) => i + 1);
 			const practiceLabels = settings.currentInput === 'piano'
 				? ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'C♯', 'D♯', 'F♯', 'G♯', 'A♯']
 				: practiceKeys.map(String);

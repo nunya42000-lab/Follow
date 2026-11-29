@@ -2,7 +2,7 @@
 // modal's live iframe, ?vpPreview=1&vpBucket=split66 (etc) forces detectViewportBucket() to
 // report that bucket regardless of the real device's screen/window ratio, so the preview can
 // show any bucket without physically resizing the browser window.
-window.__fmBuildMarker = 'v165-practice-v2';
+window.__fmBuildMarker = 'v166-practice-split-recorder';
 (function() {
 	try {
 		const params = new URLSearchParams(location.search);
@@ -7013,6 +7013,8 @@ const PR_COLORS = ['#8b5cf6','#2563eb','#ef4444','#eab308','#22c55e','#06b6d4','
 const PR_PIANO_LABELS = { C:'C', D:'D', E:'E', F:'F', G:'G', A:'A', B:'B', '1':'C♯', '2':'D♯', '3':'F♯', '4':'G♯', '5':'A♯' };
 let practiceSeqs = [];
 let practiceEntered = [];
+// Split Practice has its own observation recorder; it never feeds answer validation.
+let practiceRecorded = [];
 let practiceTarget = 0;
 let practiceLock = false;
 let practiceToken = 0;
@@ -7025,9 +7027,11 @@ function isFlashOn()    { return practiceOverride('isFlashEnabled'); }
 function isAutoplayOn() { return practiceOverride('isAutoplayEnabled'); }
 function practiceOn() { return !!appSettings.runtimeSettings.isPracticeModeEnabled; }
 function practiceMachineCount() {
-	const s = getProfileSettings();
-	if (s.currentMode === CONFIG.MODES.UNIQUE_ROUNDS) return 1;
-	return Math.min(CONFIG.MAX_MACHINES, Math.max(1, s.machineCount || 1));
+	// Practice Mode has its own machine-count setting, independent of the live-game count.
+	// Split Practice is intentionally limited to two panels on one device.
+	const configured = Math.max(1, parseInt(appSettings.runtimeSettings.practiceMachineCount, 10) || 1);
+	const max = appSettings.runtimeSettings.isPracticeSplitEnabled ? 2 : CONFIG.MAX_MACHINES;
+	return Math.min(max, configured);
 }
 function practiceRealistic() {
 	return !!appSettings.runtimeSettings.isRealisticPracticeEnabled && getProfileSettings().currentInput === CONFIG.INPUTS.KEY9;
@@ -7062,10 +7066,13 @@ function practiceDotPad(m, input, mode) {
 	const pad = prEl('div', 'pr-grid');
 	pad.style.gridTemplateColumns = `repeat(${input === CONFIG.INPUTS.KEY9 ? 3 : 4}, minmax(0,1fr))`;
 	practiceKeys(input).forEach((v, i) => {
-		const b = prEl('button', 'pr-dot', input === CONFIG.INPUTS.PIANO ? PR_PIANO_LABELS[v] : String(v));
+		const showMachineNumbers = mode === 'show' && !practiceRealistic();
+		const label = showMachineNumbers ? (input === CONFIG.INPUTS.PIANO ? PR_PIANO_LABELS[v] : String(v)) : (mode === 'input' ? (input === CONFIG.INPUTS.PIANO ? PR_PIANO_LABELS[v] : String(v)) : '');
+		const b = prEl('button', 'pr-dot', label);
 		b.type = 'button';
 		b.dataset.pm = m;
 		b.dataset.pv = String(v);
+		b.setAttribute('aria-label', mode === 'show' && practiceRealistic() ? `Machine ${m + 1} light ${i + 1}` : `Number ${v}`);
 		b.style.setProperty('--pc', PR_COLORS[i % PR_COLORS.length]);
 		if (mode === 'input') b.onclick = () => { vibrate(); practiceInput(v, m); };
 		pad.appendChild(b);
@@ -7131,6 +7138,7 @@ function startPracticeRound() {
 		practiceSeqs = practiceSeqs.map(() => Array.from({ length: st.currentRound }, () => practiceRandom(s.currentInput)));
 	}
 	practiceEntered = practiceSeqs.map(() => []);
+	practiceRecorded = practiceSeqs.map(() => []);
 	practiceTarget = 0;
 	renderUI();
 	practicePlayAll();
@@ -7174,6 +7182,7 @@ function practiceWrong() {
 	speak('Wrong');
 	hapticPulse(500);
 	practiceEntered = practiceSeqs.map(() => []);
+	practiceRecorded = practiceSeqs.map(() => []);
 	practiceTarget = 0;
 	renderUI();
 	practiceNextTimer = setTimeout(practicePlayAll, 1500);
@@ -7190,6 +7199,7 @@ function practiceReplay() {
 	if (!practiceSeqs[0] || !practiceSeqs[0].length) return;
 	clearTimeout(practiceNextTimer);
 	practiceEntered = practiceSeqs.map(() => []);
+	practiceRecorded = practiceSeqs.map(() => []);
 	practiceTarget = 0;
 	renderUI();
 	practicePlayAll();
@@ -7199,6 +7209,7 @@ function practiceReset() {
 	practiceToken++;
 	practiceSeqs = [];
 	practiceEntered = [];
+	practiceRecorded = [];
 	practiceTarget = 0;
 	getState().currentRound = 1;
 	practiceSetLock(false);
@@ -7209,13 +7220,80 @@ function practiceSetTarget(m) {
 	practiceTarget = m;
 	renderUI();
 }
-function practiceTrackers(M) {
-	const t = prEl('div', 'pr-trk');
+function updatePracticeRecorder(machineIndex) {
+	const seq = practiceRecorded[machineIndex] || [];
+	const target = practiceSeqs[machineIndex] || [];
+	const count = document.querySelector(`[data-record-count="${machineIndex}"]`);
+	if (count) count.textContent = `Recorded ${seq.length} / ${target.length}`;
+	const list = document.querySelector(`[data-record-sequence="${machineIndex}"]`);
+	if (list) {
+		list.innerHTML = '';
+		seq.forEach((value, index) => {
+			const chip = prEl('span', 'number-box', String(value));
+			chip.setAttribute('aria-label', `Recorded position ${index + 1}: ${value}`);
+			list.appendChild(chip);
+		});
+		if (!seq.length) list.appendChild(prEl('span', 'pr-record-empty', 'No numbers recorded'));
+	}
+	const undo = document.querySelector(`[data-record-undo="${machineIndex}"]`);
+	if (undo) undo.disabled = !seq.length;
+	const clear = document.querySelector(`[data-record-clear="${machineIndex}"]`);
+	if (clear) clear.disabled = !seq.length;
+	const full = seq.length >= target.length;
+	document.querySelectorAll(`[data-record-keypad="${machineIndex}"] button`).forEach(button => {
+		button.disabled = !target.length || full;
+	});
+}
+function practiceRecord(value, machineIndex) {
+	if (!practiceSplit(practiceMachineCount())) return;
+	const target = practiceSeqs[machineIndex];
+	if (!target || !target.length) return;
+	if (!practiceRecorded[machineIndex]) practiceRecorded[machineIndex] = [];
+	const recorded = practiceRecorded[machineIndex];
+	if (recorded.length >= target.length) return;
+	// Deliberately does NOT check practiceLock: recording is allowed while the machine plays.
+	recorded.push(value);
+	updatePracticeRecorder(machineIndex);
+}
+function practiceRecorderPanels(M) {
+	const t = prEl('div', 'pr-trk pr-recorders');
 	for (let m = 0; m < M; m++) {
-		const row = prEl('div', 'pr-row');
-		row.appendChild(prEl('span', 'pr-tag', `M${m + 1} ${practiceEntered[m].length}/${practiceSeqs[m].length}`));
-		practiceEntered[m].forEach(v => row.appendChild(prEl('span', 'number-box', String(v))));
-		t.appendChild(row);
+		const panel = prEl('section', 'pr-record-panel');
+		panel.appendChild(prEl('div', 'pr-record-heading', `MACHINE ${m + 1} · SEQUENCE RECORDING`));
+		const count = prEl('div', 'pr-record-count', `Recorded ${(practiceRecorded[m] || []).length} / ${(practiceSeqs[m] || []).length}`);
+		count.dataset.recordCount = String(m);
+		panel.appendChild(count);
+		const sequence = prEl('div', 'pr-record-sequence');
+		sequence.dataset.recordSequence = String(m);
+		(practiceRecorded[m] || []).forEach((value, index) => {
+			const chip = prEl('span', 'number-box', String(value));
+			chip.setAttribute('aria-label', `Recorded position ${index + 1}: ${value}`);
+			sequence.appendChild(chip);
+		});
+		if (!(practiceRecorded[m] || []).length) sequence.appendChild(prEl('span', 'pr-record-empty', 'No numbers recorded'));
+		panel.appendChild(sequence);
+		const keypad = prEl('div', 'practice-recording-keypad');
+		keypad.dataset.recordKeypad = String(m);
+		keypad.style.gridTemplateColumns = `repeat(${getProfileSettings().currentInput === CONFIG.INPUTS.KEY9 ? 3 : 4}, minmax(0,1fr))`;
+		practiceKeys(getProfileSettings().currentInput).forEach(value => {
+			const button = prEl('button', 'practice-record-key', getProfileSettings().currentInput === CONFIG.INPUTS.PIANO ? PR_PIANO_LABELS[value] : String(value));
+			button.type = 'button';
+			button.disabled = !(practiceSeqs[m] || []).length || (practiceRecorded[m] || []).length >= (practiceSeqs[m] || []).length;
+			button.onclick = () => practiceRecord(value, m);
+			keypad.appendChild(button);
+		});
+		panel.appendChild(keypad);
+		const actions = prEl('div', 'pr-record-actions');
+		const undo = prEl('button', 'pr-record-action', 'UNDO');
+		undo.type = 'button'; undo.dataset.recordUndo = String(m); undo.disabled = !(practiceRecorded[m] || []).length;
+		undo.onclick = () => { practiceRecorded[m].pop(); updatePracticeRecorder(m); };
+		const clear = prEl('button', 'pr-record-action', 'CLEAR');
+		clear.type = 'button'; clear.dataset.recordClear = String(m); clear.disabled = !(practiceRecorded[m] || []).length;
+		clear.onclick = () => { practiceRecorded[m] = []; updatePracticeRecorder(m); };
+		actions.append(undo, clear);
+		panel.appendChild(actions);
+		panel.appendChild(prEl('div', 'pr-answer-progress', `Separate answer progress: ${(practiceEntered[m] || []).length} / ${(practiceSeqs[m] || []).length}`));
+		t.appendChild(panel);
 	}
 	return t;
 }
@@ -7225,9 +7303,11 @@ function renderPracticeUI(container) {
 	if (practiceSeqs.length !== M) {
 		practiceSeqs = Array.from({ length: M }, () => []);
 		practiceEntered = Array.from({ length: M }, () => []);
+		practiceRecorded = Array.from({ length: M }, () => []);
 		practiceTarget = 0;
 		st.currentRound = 1;
 	}
+	if (practiceRecorded.length !== M) practiceRecorded = Array.from({ length: M }, (_, i) => practiceRecorded[i] || []);
 	const started = !!practiceSeqs[0].length;
 	const split = practiceSplit(M);
 	const real = practiceRealistic();
@@ -7268,7 +7348,7 @@ function renderPracticeUI(container) {
 			mach.appendChild(p);
 		}
 		wrap.appendChild(mach);
-		if (started) wrap.appendChild(practiceTrackers(M));
+		if (started) wrap.appendChild(practiceRecorderPanels(M));
 		root.appendChild(wrap);
 	} else if (M > 1 && started) {
 		root.appendChild(practiceTrackers(M));

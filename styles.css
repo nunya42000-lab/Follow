@@ -1201,3 +1201,39 @@ body.practice-two-machine-realistic #sequence-container { display:flex!important
 .practice-two-split-card .practice-two-recorded-sequence { overflow-wrap:anywhere; min-height:1.5rem; }
 .practice-two-split-card [data-two-playback] { display:flex; align-items:center; justify-content:center; pointer-events:none; }
 @media (orientation:landscape) { .practice-two-split-card .practice-two-light-grid { max-width:15rem; } }
+
+/* Practice v2 */
+body.practice-on #sequence-container { max-width: none !important; }
+#practice-pads { display: none; }
+body.practice-realistic-active #pad-key9 { display: none !important; }
+body.practice-realistic-active #practice-pads { display: grid; grid-template-columns: repeat(var(--pcols, 1), minmax(0, 1fr)); gap: .6rem; width: 100%; justify-items: center; align-items: center; }
+#practice-pads.pr-locked { pointer-events: none; }
+.pr-root { width: 100%; display: flex; flex-direction: column; align-items: center; gap: .6rem; }
+.pr-bar { display: flex; align-items: center; justify-content: center; gap: .35rem; min-height: 1.6rem; }
+.pr-round { font-size: 11px; font-weight: 700; opacity: .55; }
+.pr-mini { font-size: 11px; line-height: 1; padding: .3rem .6rem; border-radius: 999px; border: 1px solid var(--border); background-color: var(--btn-bg); color: var(--text-main); opacity: .85; }
+.pr-mini:active { transform: scale(.92); }
+.pr-start { padding: .6rem 1.6rem; border-radius: .75rem; background-color: #16a34a; color: #fff; font-weight: 800; }
+.pr-tag { font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .6; }
+.pr-split { width: 100%; display: flex; flex-direction: column; align-items: center; gap: .6rem; }
+.pr-machines { width: 100%; display: flex; flex-direction: row; justify-content: center; align-items: flex-start; gap: .5rem; }
+.pr-panel { flex: 0 1 240px; min-width: 0; width: 100%; display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: .45rem; border-radius: .9rem; border: 1px solid var(--border); background-color: var(--card-bg); cursor: pointer; }
+.pr-panel.is-target { box-shadow: 0 0 0 2px var(--seq-bubble); }
+.pr-panel .pr-tag { align-self: flex-start; }
+.pr-panel .pr-dot { pointer-events: none; }
+.pr-grid { display: grid; gap: .35rem; width: 100%; max-width: 200px; }
+#practice-pads .pr-grid { max-width: min(100%, 240px); }
+.pr-dot { aspect-ratio: 1 / 1; width: 100%; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); background-color: var(--pc); color: #fff; font-size: clamp(9px, 2.6vw, 13px); font-weight: 800; text-shadow: 0 1px 2px rgba(0,0,0,.6); box-shadow: inset 0 -4px 8px rgba(0,0,0,.25), 0 2px 5px rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; transition: filter .08s, transform .08s, box-shadow .08s; }
+.pr-dot.pr-lit { filter: brightness(1.9) saturate(1.2); transform: scale(1.08); box-shadow: 0 0 0 3px rgba(255,255,255,.35), 0 0 18px 4px var(--pc); }
+.pr-cell { display: flex; flex-direction: column; align-items: center; gap: .2rem; width: 100%; }
+.pr-trk { width: 100%; max-width: 640px; display: flex; flex-direction: column; gap: .4rem; }
+.pr-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .3rem; min-height: 2.2rem; }
+.pr-row .number-box { height: 34px; width: 34px; font-size: 1rem; }
+body:not([data-viewport-bucket="portrait"]) .pr-split { flex-direction: row; align-items: flex-start; justify-content: center; }
+body:not([data-viewport-bucket="portrait"]) .pr-machines { flex-direction: column; width: auto; flex: 0 0 auto; }
+body:not([data-viewport-bucket="portrait"]) .pr-panel { flex: none; width: 150px; }
+body:not([data-viewport-bucket="portrait"]) .pr-trk { flex: 1 1 auto; }
+
+/* Practice v2: override legacy practice layout rules */
+body.practice-on #sequence-container { display: flex !important; flex-direction: column !important; flex-wrap: nowrap !important; align-items: center !important; justify-content: flex-start !important; grid-template-columns: none !important; }
+body.practice-on #sequence-container > .pr-root { width: 100%; }

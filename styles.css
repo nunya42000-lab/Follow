@@ -1194,18 +1194,10 @@ body.practice-two-machine-realistic #sequence-container { display:flex!important
 .practice-two-realistic-card .practice-machine-dot.practice-dot-lit { opacity:1; filter:brightness(1.8) drop-shadow(0 0 12px var(--practice-dot-color)); transform:scale(1.04); }
 @media (orientation:landscape) { body.practice-two-machine-realistic .practice-two-machine-wrap { grid-template-columns:minmax(0,1fr); } }
 
-/* Two-machine Split Practice: each machine owns its playback, recorder, sequence
-   display, and answer keypad. Keep portrait side-by-side and landscape stacked. */
-body.practice-two-machine-split #sequence-container { display:flex!important; flex-direction:column!important; align-items:stretch!important; gap:.75rem!important; width:100%!important; max-width:none!important; padding:.65rem!important; box-sizing:border-box!important; }
-.practice-two-split-card { display:flex; flex-direction:column; gap:.25rem; }
-.practice-two-playback-grid { width:min(100%,20rem); margin:.5rem auto; }
-.practice-two-playback-key { display:flex; align-items:center; justify-content:center; min-height:2.8rem; }
-.practice-two-playback-key.flash-active { background:var(--accent-color,#2563eb)!important; color:white!important; box-shadow:0 0 0 3px rgba(59,130,246,.25),0 0 16px rgba(59,130,246,.55); }
-.practice-two-recorded-sequence { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:.35rem; min-height:2rem; margin:.35rem 0; }
-.practice-two-recorded-sequence .practice-sequence-card { min-width:1.8rem; }
-.practice-two-record-key { background:rgba(16,185,129,.14); }
-.practice-two-answer { background:rgba(59,130,246,.16); }
-.practice-two-split-card .practice-two-light-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.55rem; width:min(100%,20rem); margin:.5rem auto; }
-.practice-two-split-card .practice-machine-dot { aspect-ratio:1/1; min-width:0; border-radius:50%; background:var(--practice-dot-color); opacity:.2; border:2px solid rgba(255,255,255,.35); transition:opacity .08s ease,filter .08s ease,transform .08s ease; }
-.practice-two-split-card .practice-machine-dot.practice-dot-lit { opacity:1; filter:brightness(1.8) drop-shadow(0 0 12px var(--practice-dot-color)); transform:scale(1.04); }
-@media (orientation:landscape) { body.practice-two-machine-split .practice-two-machine-wrap { grid-template-columns:minmax(0,1fr); } }
+/* Two-machine split training: each simulated machine owns its playback, recording,
+   recorded-sequence display, and separate answer surface. */
+.practice-two-split-card .practice-two-light-grid,
+.practice-two-split-card .practice-two-keypad { width:100%; max-width:22rem; margin-left:auto; margin-right:auto; }
+.practice-two-split-card .practice-two-recorded-sequence { overflow-wrap:anywhere; min-height:1.5rem; }
+.practice-two-split-card [data-two-playback] { display:flex; align-items:center; justify-content:center; pointer-events:none; }
+@media (orientation:landscape) { .practice-two-split-card .practice-two-light-grid { max-width:15rem; } }

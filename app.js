@@ -910,6 +910,9 @@ let isPlaybackPaused = false;
 let playbackResumeCallback = null;
 let practiceSequence = [];
 let practiceInputIndex = 0;
+let practiceRecordedSequence = [];
+// Independent state for the optional two-machine Practice Mode.
+let practiceMachineStates = [null, null];
 let lastMachineInputTime = {};
 let ignoreNextClick = false;
 let voiceModule = null;
@@ -2031,7 +2034,7 @@ class SettingsManager {
 			voicePitch: document.getElementById('voice-pitch'), voiceRate: document.getElementById('voice-rate'), voiceVolume: document.getElementById('voice-volume'), voiceTestBtn: document.getElementById('test-voice-btn'), voiceNameSelect: document.getElementById('voice-name-select'),
 			settingsModal: document.getElementById('settings-modal'), themeSelect: document.getElementById('theme-select'), themeAdd: document.getElementById('theme-add'), themeRename: document.getElementById('theme-rename'), themeDelete: document.getElementById('theme-delete'), themeSave: document.getElementById('theme-save'), randomThemeToggle: document.getElementById('randomThemeToggle'), autoHideHeaderToggle: document.getElementById('autoHideHeaderToggle'), skeletonDebugToggle: document.getElementById('skeletonDebugToggle'), fontSelect: document.getElementById('font-select'),
 			configSelect: document.getElementById('config-select'), quickConfigSelect: document.getElementById('quick-config-select'), quickPresetSelect: document.getElementById('quick-preset-select'), configAdd: document.getElementById('config-add'), configRename: document.getElementById('config-rename'), configDelete: document.getElementById('config-delete'), configSave: document.getElementById('config-save'),
-			input: document.getElementById('input-select'), mode: document.getElementById('mode-select'), practiceMode: document.getElementById('practice-mode-toggle'), realisticPractice: document.getElementById('realistic-practice-toggle'), practiceSplit: document.getElementById('practice-split-toggle'), machines: document.getElementById('machines-select'), seqLength: document.getElementById('seq-length-select'),
+			input: document.getElementById('input-select'), mode: document.getElementById('mode-select'), practiceMode: document.getElementById('practice-mode-toggle'), realisticPractice: document.getElementById('realistic-practice-toggle'), practiceSplit: document.getElementById('practice-split-toggle'), practiceMachines: document.getElementById('practice-machines-select'), machines: document.getElementById('machines-select'), seqLength: document.getElementById('seq-length-select'),
 			autoClear: document.getElementById('autoclear-toggle'), autoplay: document.getElementById('autoplay-toggle'), flash: document.getElementById('flash-toggle'),
 			pause: document.getElementById('pause-select'), audio: document.getElementById('audio-toggle'), hapticMorse: document.getElementById('haptic-morse-toggle'), playbackSpeed: document.getElementById('playback-speed-select'), chunk: document.getElementById('chunk-select'), delay: document.getElementById('delay-select'), haptics: document.getElementById('hapticsToggle'),
 			speedTouchGesturesToggle: document.getElementById('speedToggle'),
@@ -3644,6 +3647,7 @@ class SettingsManager {
 		bind(this.dom.practiceMode, 'isPracticeModeEnabled', false);
 		bind(this.dom.realisticPractice, 'isRealisticPracticeEnabled', false);
 		bind(this.dom.practiceSplit, 'isPracticeSplitEnabled', false);
+		if (this.dom.practiceMachines) this.dom.practiceMachines.onchange = (e) => { this.appSettings.runtimeSettings.practiceMachineCount = Math.max(1, Math.min(2, parseInt(e.target.value, 10) || 1)); practiceMachineStates = [null, null]; practiceSequence = []; practiceInputIndex = 0; this.callbacks.onUpdate(); this.callbacks.onSave(); };
 		if (this.dom.uiScale) this.dom.uiScale.onchange = (e) => { this.appSettings.globalUiScale = parseInt(e.target.value); this.callbacks.onUpdate(); };
 		if (this.dom.headerScale) this.dom.headerScale.onchange = (e) => {
 			this.appSettings.headerIconScale = parseInt(e.target.value);
@@ -3971,6 +3975,7 @@ class SettingsManager {
 		if (this.dom.practiceMode) this.dom.practiceMode.checked = this.appSettings.runtimeSettings.isPracticeModeEnabled;
 		if (this.dom.realisticPractice) this.dom.realisticPractice.checked = !!this.appSettings.runtimeSettings.isRealisticPracticeEnabled;
 		if (this.dom.practiceSplit) this.dom.practiceSplit.checked = !!this.appSettings.runtimeSettings.isPracticeSplitEnabled;
+		if (this.dom.practiceMachines) this.dom.practiceMachines.value = String(this.appSettings.runtimeSettings.practiceMachineCount || 1);
 		if (this.dom.biggerToggle) this.dom.biggerToggle.checked = this.appSettings.showBiggerBtn;
 		if (this.dom.arcamToggle) this.dom.arcamToggle.checked = !!this.appSettings.isArModeEnabled;
 		if (this.dom.voiceToggle) this.dom.voiceToggle.checked = !!this.appSettings.isVoiceInputEnabled;
@@ -6760,6 +6765,266 @@ function updateAllChrome() {
 	document.body.style.fontFamily = appSettings.activeFontFamily || "'Inter', sans-serif";
 	renderUI();
 }
+function getPracticeValues() {
+	const settings = getProfileSettings();
+	if (settings.currentInput === 'piano') return ['C','D','E','F','G','A','B','1','2','3','4','5'];
+	const count = settings.currentInput === 'key12' ? 12 : 9;
+	return Array.from({length: count}, (_, i) => i + 1);
+}
+function ensurePracticeMachineStates() {
+	for (let i = 0; i < 2; i++) {
+		if (!practiceMachineStates[i]) practiceMachineStates[i] = { sequence: [], answerIndex: 0, recordingSequence: [], round: 1, playing: false, locked: false, playbackToken: 0 };
+		else {
+			if (!Array.isArray(practiceMachineStates[i].recordingSequence)) practiceMachineStates[i].recordingSequence = [];
+			if (typeof practiceMachineStates[i].playbackToken !== 'number') practiceMachineStates[i].playbackToken = 0;
+		}
+	}
+}
+function playIndependentPracticeSequence(machineIndex) {
+	ensurePracticeMachineStates();
+	const machine = practiceMachineStates[machineIndex];
+	if (!machine || machine.playing) return;
+	machine.playing = true; machine.locked = true;
+	const playbackToken = (machine.playbackToken || 0) + 1; machine.playbackToken = playbackToken;
+	const panel = document.querySelector(`[data-practice-machine="${machineIndex}"]`);
+	const progress = panel?.querySelector('.practice-two-progress');
+	if (appSettings.runtimeSettings.isPracticeSplitEnabled) {
+		m.recordingSequence = [];
+		const readout = panel?.querySelector('.practice-two-record-readout'); if (readout) readout.textContent = `Recorded 0 / ${machine.sequence.length}`;
+		const recorded = panel?.querySelector('.practice-two-recorded-sequence'); if (recorded) recorded.innerHTML = '';
+	}
+	panel?.querySelectorAll('.practice-two-key').forEach(button => { button.disabled = true; });
+	let i = 0;
+	const speed = appSettings.runtimeSettings.playbackSpeed || 1;
+	const step = () => {
+		if (machine.playbackToken !== playbackToken) return;
+		if (i >= machine.sequence.length) {
+			machine.playing = false; machine.locked = false;
+			if (progress) progress.textContent = `Machine ${machineIndex + 1} · Repeat ${machine.answerIndex} / ${machine.sequence.length}`;
+			panel?.querySelectorAll('.practice-two-key').forEach(button => { button.disabled = false; });
+			const replay = panel?.querySelectorAll('button')[1]; if (replay) replay.disabled = false;
+			return;
+		}
+		const value = machine.sequence[i++];
+		const key = panel?.querySelector(`[data-two-playback="${String(value)}"]`) || panel?.querySelector(`[data-two-answer="${String(value)}"]`);
+		if (key) { key.classList.add('flash-active'); setTimeout(() => key.classList.remove('flash-active'), 250 / speed); }
+		speak(value);
+		setTimeout(step, 800 / speed);
+	};
+	step();
+}
+function startIndependentPracticeRound(machineIndex) {
+	ensurePracticeMachineStates();
+	const m = practiceMachineStates[machineIndex];
+	const settings = getProfileSettings();
+	const values = getPracticeValues();
+	const rand = () => values[Math.floor(Math.random() * values.length)];
+	if (settings.currentMode === CONFIG.MODES.SIMON) m.sequence.push(rand());
+	else { m.sequence = Array.from({length: Math.max(1, m.round)}, rand); }
+	m.answerIndex = 0; m.recordingSequence = []; m.locked = true; m.round = m.sequence.length;
+	renderUI();
+	setTimeout(() => (appSettings.runtimeSettings.isRealisticPracticeEnabled && appSettings.runtimeSettings.isPracticeSplitEnabled && getProfileSettings().currentInput === 'key9' ? playIndependentSplitRealisticSequence(machineIndex) : appSettings.runtimeSettings.isRealisticPracticeEnabled && getProfileSettings().currentInput === 'key9' ? playIndependentRealisticPracticeSequence(machineIndex) : playIndependentPracticeSequence(machineIndex)), 450);
+}
+function submitIndependentPracticeAnswer(machineIndex, value) {
+	ensurePracticeMachineStates();
+	const m = practiceMachineStates[machineIndex];
+	if (!m || m.playing || m.locked || !m.sequence.length) return;
+	const panel = document.querySelector(`[data-practice-machine="${machineIndex}"]`);
+	const progress = panel?.querySelector('.practice-two-progress');
+	if (String(value) === String(m.sequence[m.answerIndex])) {
+		m.answerIndex++;
+		if (progress) progress.textContent = `Machine ${machineIndex + 1} · Answer ${m.answerIndex} / ${m.sequence.length}`;
+		if (m.answerIndex >= m.sequence.length) {
+			m.locked = true;
+			panel?.querySelectorAll('.practice-two-key').forEach(button => { button.disabled = true; });
+			speak('Correct'); m.round++;
+			setTimeout(() => startIndependentPracticeRound(machineIndex), 1000);
+		}
+	} else {
+		m.answerIndex = 0;
+		if (progress) progress.textContent = `Machine ${machineIndex + 1} · Incorrect — replaying`;
+		panel?.querySelectorAll('.practice-two-key').forEach(button => { button.disabled = true; });
+		speak('Wrong'); hapticPulse(350);
+		setTimeout(() => (appSettings.runtimeSettings.isRealisticPracticeEnabled && appSettings.runtimeSettings.isPracticeSplitEnabled && getProfileSettings().currentInput === 'key9' ? playIndependentSplitRealisticSequence(machineIndex) : appSettings.runtimeSettings.isRealisticPracticeEnabled && getProfileSettings().currentInput === 'key9' ? playIndependentRealisticPracticeSequence(machineIndex) : playIndependentPracticeSequence(machineIndex)), 700);
+	}
+}
+function renderTwoMachineRegularPractice(container, settings) {
+	ensurePracticeMachineStates();
+	document.body.classList.add('practice-two-machine-regular');
+	const heading = document.createElement('h2');
+	heading.className = 'practice-status-heading text-2xl font-bold text-center w-full';
+	heading.textContent = `Practice Mode (${settings.currentMode === CONFIG.MODES.SIMON ? 'Simon' : 'Unique'}) · Two Machines`;
+	container.appendChild(heading);
+	const wrap = document.createElement('div'); wrap.className = 'practice-two-machine-wrap';
+	const values = getPracticeValues();
+	for (let i = 0; i < 2; i++) {
+		const m = practiceMachineStates[i];
+		const panel = document.createElement('section'); panel.className = 'practice-two-machine-card'; panel.dataset.practiceMachine = String(i);
+		const title = document.createElement('h3'); title.textContent = `Machine ${i + 1} · Round ${m.round}`; title.className = 'font-bold text-lg text-center'; panel.appendChild(title);
+		const progress = document.createElement('div'); progress.className = 'practice-two-progress text-sm text-center opacity-80'; progress.textContent = m.sequence.length ? `Machine ${i + 1} · Repeat ${m.answerIndex} / ${m.sequence.length}` : 'Ready to start'; panel.appendChild(progress);
+		const controls = document.createElement('div'); controls.className = 'flex flex-wrap gap-2 justify-center my-3';
+		const start = document.createElement('button'); start.type = 'button'; start.className = 'px-4 py-2 rounded-lg bg-green-600 text-white font-bold'; start.textContent = m.sequence.length ? 'NEXT ROUND' : 'START'; start.disabled = m.playing || m.locked; start.onclick = () => startIndependentPracticeRound(i); controls.appendChild(start);
+		const replay = document.createElement('button'); replay.type = 'button'; replay.className = 'px-4 py-2 rounded-lg bg-yellow-600 text-white font-bold'; replay.textContent = 'REPLAY'; replay.disabled = !m.sequence.length || m.playing || m.locked; replay.onclick = () => { m.answerIndex = 0; playIndependentPracticeSequence(i); }; controls.appendChild(replay);
+		const reset = document.createElement('button'); reset.type = 'button'; reset.className = 'px-3 py-2 rounded-lg border border-custom text-sm'; reset.textContent = 'RESET'; reset.onclick = () => { m.playbackToken = (m.playbackToken || 0) + 1; practiceMachineStates[i] = {sequence:[], answerIndex:0, recordingSequence:[], round:1, playing:false, locked:false, playbackToken:m.playbackToken}; renderUI(); }; controls.appendChild(reset);
+		panel.appendChild(controls);
+		const keypad = document.createElement('div'); keypad.className = 'practice-two-keypad';
+		values.forEach(v => { const b = document.createElement('button'); b.type='button'; b.textContent=String(v); b.dataset.twoAnswer=String(v); b.className='practice-two-key'; b.disabled=!m.sequence.length || m.playing; b.onclick=()=>submitIndependentPracticeAnswer(i,v); keypad.appendChild(b); });
+		panel.appendChild(keypad); wrap.appendChild(panel);
+	}
+	container.appendChild(wrap);
+}
+async function playIndependentRealisticPracticeSequence(machineIndex) {
+	ensurePracticeMachineStates();
+	const m = practiceMachineStates[machineIndex];
+	if (!m || m.playing || !m.sequence.length) return;
+	m.playing = true; m.locked = true;
+	const panel = document.querySelector(`[data-practice-machine="${machineIndex}"]`);
+	const progress = panel?.querySelector('.practice-two-progress');
+	const answerKeys = panel?.querySelectorAll('.practice-two-key');
+	if (answerKeys) answerKeys.forEach(button => { button.disabled = true; });
+	const tester = window.toneSequenceTester;
+	const toneWasActive = !!(window.toneEngine && window.toneEngine.isActive);
+	if (toneWasActive) window.toneEngine.stop();
+	if (tester && typeof tester.stop === 'function') tester.stop();
+	const playbackToken = (m.playbackToken || 0) + 1;
+	m.playbackToken = playbackToken;
+	const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+	for (const value of m.sequence) {
+		if (m.playbackToken !== playbackToken) { if (toneWasActive && window.toneEngine && !window.toneEngine.isActive) window.toneEngine.start(); return; }
+		const dot = Array.from(panel?.querySelectorAll('[data-two-light]') || []).find(el => String(el.dataset.twoLight) === String(value));
+		if (dot) dot.classList.add('practice-dot-lit');
+		const frequency = tester?.TONES?.[value];
+		if (frequency && typeof tester.playTone === 'function') {
+			try { await tester.playTone(frequency, 200); } catch (_) { await wait(200); }
+		} else await wait(200);
+		if (dot) dot.classList.remove('practice-dot-lit');
+		await wait(800);
+	}
+	if (m.playbackToken !== playbackToken) { if (toneWasActive && window.toneEngine && !window.toneEngine.isActive) window.toneEngine.start(); return; }
+	m.playing = false; m.locked = false;
+	if (progress) progress.textContent = `Machine ${machineIndex + 1} · Repeat ${m.answerIndex} / ${m.sequence.length}`;
+	if (answerKeys) answerKeys.forEach(button => { button.disabled = false; });
+	if (toneWasActive && window.toneEngine && !window.toneEngine.isActive) window.toneEngine.start();
+}
+function renderTwoMachineRealisticPractice(container, settings) {
+	ensurePracticeMachineStates();
+	document.body.classList.add('practice-two-machine-realistic');
+	const heading = document.createElement('h2');
+	heading.className = 'practice-status-heading text-2xl font-bold text-center w-full';
+	heading.textContent = 'Realistic Practice · Two Machines';
+	container.appendChild(heading);
+	const wrap = document.createElement('div'); wrap.className = 'practice-two-machine-wrap';
+	const values = Array.from({length:9}, (_, i) => i + 1);
+	const colors = ['#8b5cf6','#2563eb','#ef4444','#eab308','#22c55e','#06b6d4','#9ca3af','#ec4899','#7f1d1d'];
+	for (let i = 0; i < 2; i++) {
+		const m = practiceMachineStates[i];
+		const panel = document.createElement('section'); panel.className = 'practice-two-machine-card practice-two-realistic-card'; panel.dataset.practiceMachine = String(i);
+		const title = document.createElement('h3'); title.textContent = `Machine ${i + 1} · Round ${m.round}`; title.className = 'font-bold text-lg text-center'; panel.appendChild(title);
+		const progress = document.createElement('div'); progress.className = 'practice-two-progress text-sm text-center opacity-80'; progress.textContent = m.sequence.length ? `Machine ${i + 1} · Repeat ${m.answerIndex} / ${m.sequence.length}` : 'Ready to start'; panel.appendChild(progress);
+		const controls = document.createElement('div'); controls.className = 'flex flex-wrap gap-2 justify-center my-3';
+		const start = document.createElement('button'); start.type='button'; start.className='px-4 py-2 rounded-lg bg-green-600 text-white font-bold'; start.textContent=m.sequence.length?'NEXT ROUND':'START'; start.disabled=m.playing||m.locked; start.onclick=()=>startIndependentPracticeRound(i); controls.appendChild(start);
+		const replay = document.createElement('button'); replay.type='button'; replay.className='px-4 py-2 rounded-lg bg-yellow-600 text-white font-bold'; replay.textContent='REPLAY'; replay.disabled=!m.sequence.length||m.playing||m.locked; replay.onclick=()=>{m.answerIndex=0;playIndependentRealisticPracticeSequence(i);}; controls.appendChild(replay);
+		const reset = document.createElement('button'); reset.type='button'; reset.className='px-3 py-2 rounded-lg border border-custom text-sm'; reset.textContent='RESET'; reset.onclick=()=>{m.playbackToken=(m.playbackToken||0)+1;practiceMachineStates[i]={sequence:[],answerIndex:0,round:1,playing:false,locked:false};renderUI();}; controls.appendChild(reset);
+		panel.appendChild(controls);
+		const machineLabel = document.createElement('div'); machineLabel.className='text-xs text-center opacity-70 mb-2'; machineLabel.textContent='Machine display · watch the lights'; panel.appendChild(machineLabel);
+		const lightGrid = document.createElement('div'); lightGrid.className='practice-machine-grid practice-machine-grid-key9 practice-two-light-grid';
+		values.forEach((value,index)=>{const dot=document.createElement('div');dot.className='practice-machine-dot';dot.dataset.twoLight=String(value);dot.style.setProperty('--practice-dot-color',colors[index]);dot.setAttribute('role','img');dot.setAttribute('aria-label',`Machine ${i+1} light ${index+1}`);lightGrid.appendChild(dot);});
+		panel.appendChild(lightGrid);
+		const answerLabel = document.createElement('div'); answerLabel.className='text-xs text-center opacity-70 mt-3 mb-1'; answerLabel.textContent='Your answer · enter the sequence here'; panel.appendChild(answerLabel);
+		const keypad = document.createElement('div'); keypad.className='practice-two-keypad';
+		values.forEach(v=>{const b=document.createElement('button');b.type='button';b.textContent=String(v);b.dataset.twoAnswer=String(v);b.className='practice-two-key';b.disabled=!m.sequence.length||m.playing;b.onclick=()=>submitIndependentPracticeAnswer(i,v);keypad.appendChild(b);});
+		panel.appendChild(keypad); wrap.appendChild(panel);
+	}
+	container.appendChild(wrap);
+}
+
+function recordIndependentPracticeValue(machineIndex, value) {
+	ensurePracticeMachineStates();
+	const m = practiceMachineStates[machineIndex];
+	if (!m || !m.sequence.length || m.playing || m.locked || m.recordingSequence.length >= m.sequence.length) return;
+	m.recordingSequence.push(value);
+	const panel = document.querySelector(`[data-practice-machine="${machineIndex}"]`);
+	const readout = panel?.querySelector('.practice-two-record-readout');
+	if (readout) readout.textContent = `Recorded ${m.recordingSequence.length} / ${m.sequence.length}${m.recordingSequence.length >= m.sequence.length ? ' · Recording complete' : ''}`;
+	if (m.recordingSequence.length >= m.sequence.length) panel?.querySelectorAll('.practice-two-record-key').forEach(button => button.disabled = true);
+	const sequence = panel?.querySelector('.practice-two-recorded-sequence');
+	if (sequence) {
+		const card = document.createElement('span'); card.className = 'practice-sequence-card'; card.textContent = String(value);
+		card.setAttribute('aria-label', `Recorded position ${m.recordingSequence.length}: ${value}`); sequence.appendChild(card);
+	}
+}
+async function playIndependentSplitRealisticSequence(machineIndex) {
+	ensurePracticeMachineStates();
+	const m = practiceMachineStates[machineIndex];
+	if (!m || m.playing || !m.sequence.length) return;
+	m.playing = true; m.locked = true; m.recordingSequence = [];
+	const panel = document.querySelector(`[data-practice-machine="${machineIndex}"]`);
+	const progress = panel?.querySelector('.practice-two-progress');
+	const answerKeys = panel?.querySelectorAll('.practice-two-answer');
+	const recordKeys = panel?.querySelectorAll('.practice-two-record-key');
+	if (answerKeys) answerKeys.forEach(button => button.disabled = true);
+	if (recordKeys) recordKeys.forEach(button => button.disabled = true);
+	const readout = panel?.querySelector('.practice-two-record-readout');
+	if (readout) readout.textContent = `Recorded 0 / ${m.sequence.length}`;
+	const recorded = panel?.querySelector('.practice-two-recorded-sequence'); if (recorded) recorded.innerHTML = '';
+	const tester = window.toneSequenceTester;
+	const toneWasActive = !!(window.toneEngine && window.toneEngine.isActive);
+	if (toneWasActive) window.toneEngine.stop();
+	if (tester && typeof tester.stop === 'function') tester.stop();
+	const token = (m.playbackToken || 0) + 1; m.playbackToken = token;
+	const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+	for (const value of m.sequence) {
+		if (m.playbackToken !== token) { if (toneWasActive && window.toneEngine && !window.toneEngine.isActive) window.toneEngine.start(); return; }
+		const dot = Array.from(panel?.querySelectorAll('[data-two-light]') || []).find(el => String(el.dataset.twoLight) === String(value));
+		if (dot) dot.classList.add('practice-dot-lit');
+		const frequency = tester?.TONES?.[value];
+		if (frequency && typeof tester.playTone === 'function') { try { await tester.playTone(frequency, 200); } catch (_) { await wait(200); } }
+		else await wait(200);
+		if (dot) dot.classList.remove('practice-dot-lit');
+		await wait(800);
+	}
+	if (m.playbackToken !== token) { if (toneWasActive && window.toneEngine && !window.toneEngine.isActive) window.toneEngine.start(); return; }
+	m.playing = false; m.locked = false;
+	if (progress) progress.textContent = `Machine ${machineIndex + 1} · Repeat ${m.answerIndex} / ${m.sequence.length}`;
+	if (answerKeys) answerKeys.forEach(button => button.disabled = false);
+	if (recordKeys) recordKeys.forEach(button => button.disabled = m.recordingSequence.length >= m.sequence.length);
+	if (toneWasActive && window.toneEngine && !window.toneEngine.isActive) window.toneEngine.start();
+}
+function renderTwoMachineSplitPractice(container, settings, realistic) {
+	ensurePracticeMachineStates();
+	document.body.classList.add('practice-two-machine-split');
+	if (realistic) document.body.classList.add('practice-two-machine-realistic-split');
+	const heading = document.createElement('h2');
+	heading.className = 'practice-status-heading text-2xl font-bold text-center w-full';
+	heading.textContent = `Practice Mode (${settings.currentMode === CONFIG.MODES.SIMON ? 'Simon' : 'Unique'}) · Two Machines · ${realistic ? 'Realistic Split' : 'Split'}`;
+	container.appendChild(heading);
+	const wrap = document.createElement('div'); wrap.className = 'practice-two-machine-wrap practice-two-split-wrap';
+	const values = getPracticeValues();
+	const colors = ['#8b5cf6','#2563eb','#ef4444','#eab308','#22c55e','#06b6d4','#9ca3af','#ec4899','#7f1d1d'];
+	for (let i = 0; i < 2; i++) {
+		const m = practiceMachineStates[i];
+		const panel = document.createElement('section'); panel.className = 'practice-two-machine-card practice-two-split-card'; panel.dataset.practiceMachine = String(i);
+		const title = document.createElement('h3'); title.textContent = `Machine ${i + 1} · Round ${m.round}`; title.className = 'font-bold text-lg text-center'; panel.appendChild(title);
+		const progress = document.createElement('div'); progress.className = 'practice-two-progress text-sm text-center opacity-80'; progress.textContent = m.sequence.length ? `Machine ${i + 1} · Repeat ${m.answerIndex} / ${m.sequence.length}` : 'Ready to start'; panel.appendChild(progress);
+		const controls = document.createElement('div'); controls.className = 'flex flex-wrap gap-2 justify-center my-3';
+		const start = document.createElement('button'); start.type='button'; start.className='px-4 py-2 rounded-lg bg-green-600 text-white font-bold'; start.textContent=m.sequence.length?'NEXT ROUND':'START'; start.disabled=m.playing||m.locked; start.onclick=()=>startIndependentPracticeRound(i); controls.appendChild(start);
+		const replay = document.createElement('button'); replay.type='button'; replay.className='px-4 py-2 rounded-lg bg-yellow-600 text-white font-bold'; replay.textContent='REPLAY'; replay.disabled=!m.sequence.length||m.playing||m.locked; replay.onclick=()=>{m.answerIndex=0;m.recordingSequence=[];if(realistic)playIndependentSplitRealisticSequence(i);else {const rec=panel.querySelector('.practice-two-recorded-sequence');if(rec)rec.innerHTML='';const rd=panel.querySelector('.practice-two-record-readout');if(rd)rd.textContent=`Recorded 0 / ${m.sequence.length}`;playIndependentPracticeSequence(i);}}; controls.appendChild(replay);
+		const reset = document.createElement('button'); reset.type='button'; reset.className='px-3 py-2 rounded-lg border border-custom text-sm'; reset.textContent='RESET'; reset.onclick=()=>{m.playbackToken=(m.playbackToken||0)+1;practiceMachineStates[i]={sequence:[],answerIndex:0,recordingSequence:[],round:1,playing:false,locked:false,playbackToken:m.playbackToken};renderUI();}; controls.appendChild(reset);
+		panel.appendChild(controls);
+		const playbackTitle=document.createElement('div');playbackTitle.className='text-xs font-bold uppercase tracking-wider opacity-70 text-center';playbackTitle.textContent=realistic?'Machine display · watch the lights':'Playback keypad · watch the sequence';panel.appendChild(playbackTitle);
+		if(realistic){const lights=document.createElement('div');lights.className='practice-machine-grid practice-machine-grid-key9 practice-two-light-grid';values.forEach((v,index)=>{const dot=document.createElement('div');dot.className='practice-machine-dot';dot.dataset.twoLight=String(v);dot.style.setProperty('--practice-dot-color',colors[index]);dot.setAttribute('aria-label',`Machine ${i+1} light ${index+1}`);lights.appendChild(dot);});panel.appendChild(lights);}
+		else {const display=document.createElement('div');display.className='practice-two-keypad practice-two-playback-grid';values.forEach(v=>{const b=document.createElement('div');b.className='practice-two-key practice-two-playback-key';b.textContent=String(v);b.dataset.twoPlayback=String(v);display.appendChild(b);});panel.appendChild(display);}
+		const recTitle=document.createElement('div');recTitle.className='text-xs font-bold uppercase tracking-wider opacity-70 text-center mt-3';recTitle.textContent='Record the sequence';panel.appendChild(recTitle);
+		const readout=document.createElement('div');readout.className='practice-two-record-readout text-xs text-center opacity-80';readout.textContent=`Recorded ${m.recordingSequence.length} / ${m.sequence.length}`;panel.appendChild(readout);
+		const recorded=document.createElement('div');recorded.className='practice-two-recorded-sequence practice-sequence-cards';m.recordingSequence.forEach((v,j)=>{const c=document.createElement('span');c.className='practice-sequence-card';c.textContent=String(v);c.setAttribute('aria-label',`Recorded position ${j+1}: ${v}`);recorded.appendChild(c);});panel.appendChild(recorded);
+		const recorder=document.createElement('div');recorder.className='practice-two-keypad practice-two-recorder';values.forEach(v=>{const b=document.createElement('button');b.type='button';b.className='practice-two-key practice-two-record-key';b.textContent=String(v);b.disabled=!m.sequence.length||m.playing||m.locked||m.recordingSequence.length>=m.sequence.length;b.onclick=()=>recordIndependentPracticeValue(i,v);recorder.appendChild(b);});panel.appendChild(recorder);
+		const answerTitle=document.createElement('div');answerTitle.className='text-xs font-bold uppercase tracking-wider opacity-70 text-center mt-3';answerTitle.textContent='Your answer · separate from recording';panel.appendChild(answerTitle);
+		const answer=document.createElement('div');answer.className='practice-two-keypad';values.forEach(v=>{const b=document.createElement('button');b.type='button';b.textContent=String(v);b.dataset.twoAnswer=String(v);b.className='practice-two-key practice-two-answer';b.disabled=!m.sequence.length||m.playing;b.onclick=()=>submitIndependentPracticeAnswer(i,v);answer.appendChild(b);});panel.appendChild(answer);
+		wrap.appendChild(panel);
+	}
+	container.appendChild(wrap);
+}
+
 function startPracticeRound() {
 	const settingsModal = document.getElementById('settings-modal');
 	if (settingsModal && !settingsModal.classList.contains('pointer-events-none')) return;
@@ -6783,6 +7048,7 @@ function startPracticeRound() {
 		for (let i = 0; i < len; i++) practiceSequence.push(getRand());
 	}
 	practiceInputIndex = 0;
+	practiceRecordedSequence = [];
 	renderUI();
 	showToast(`Practice Round ${state.currentRound}`);
 	setTimeout(() => playPracticeSequence(), 1000);
@@ -6851,7 +7117,9 @@ async function playPracticeSequenceRealistic() {
 			await new Promise(resolve => setTimeout(resolve, 200));
 		}
 		if (dot) dot.classList.remove('practice-dot-lit');
-		if (i < practiceSequence.length - 1) await new Promise(resolve => setTimeout(resolve, 800));
+		// The machine cadence is a 200 ms light/tone followed by 800 ms silence,
+		// including after the final item before the answer keypad is re-enabled.
+		await new Promise(resolve => setTimeout(resolve, 800));
 	}
 	if (panel) panel.classList.remove('practice-machine-playing');
 	disableInput(false);
@@ -6884,7 +7152,7 @@ function addValue(value) {
 			practiceInputIndex++;
 			const progress = document.getElementById('practice-progress-readout');
 			if (progress) progress.textContent = `Repeat the sequence · ${practiceInputIndex} / ${practiceSequence.length}`;
-			const cards = document.querySelectorAll('#practice-sequence-tracker .practice-sequence-card');
+			const cards = document.querySelectorAll('#practice-answer-sequence .practice-sequence-card');
 			cards.forEach((card, index) => { card.classList.toggle('is-complete', index < practiceInputIndex); card.classList.toggle('is-current', index === practiceInputIndex); });
 			if (practiceInputIndex >= practiceSequence.length) {
 				speak("Correct");
@@ -6892,11 +7160,25 @@ function addValue(value) {
 				setTimeout(startPracticeRound, 1500);
 			}
 		} else {
+			// A replay always starts at the beginning, so the answer cursor must also
+			// return to position zero. Without this reset, a player who misses (for
+			// example) the third note would hear the full sequence again but the app
+			// would still expect the third note as their next answer.
+			practiceInputIndex = 0;
 			const progress = document.getElementById('practice-progress-readout');
 			if (progress) progress.textContent = `Not quite · replaying ${practiceSequence.length} numbers`;
+			const cards = document.querySelectorAll('#practice-answer-sequence .practice-sequence-card');
+			cards.forEach((card, index) => {
+				card.classList.remove('is-complete');
+				card.classList.toggle('is-current', index === 0);
+			});
 			speak("Wrong");
 			hapticPulse(500);
-			setTimeout(() => playPracticeSequence(), 1500);
+			setTimeout(() => {
+				const replayProgress = document.getElementById('practice-progress-readout');
+				if (replayProgress) replayProgress.textContent = `Repeat the sequence · 0 / ${practiceSequence.length}`;
+				playPracticeSequence();
+			}, 1500);
 		}
 		return;
 	}
@@ -7365,6 +7647,15 @@ function renderUI() {
 		setTimeout(() => applyPositionSwapOffsets(true), 0);
 	}
 	if (appSettings.runtimeSettings.isPracticeModeEnabled) {
+		if ((parseInt(appSettings.runtimeSettings.practiceMachineCount, 10) || 1) === 2) {
+			document.body.classList.remove('practice-split-active', 'practice-realistic-active', 'practice-two-machine-regular', 'practice-two-machine-realistic', 'practice-two-machine-split', 'practice-two-machine-realistic-split');
+			const realisticTwo = !!appSettings.runtimeSettings.isRealisticPracticeEnabled && settings.currentInput === 'key9';
+			if (appSettings.runtimeSettings.isPracticeSplitEnabled) renderTwoMachineSplitPractice(container, settings, realisticTwo);
+			else if (realisticTwo) renderTwoMachineRealisticPractice(container, settings);
+			else renderTwoMachineRegularPractice(container, settings);
+			return;
+		}
+		document.body.classList.remove('practice-two-machine-regular', 'practice-two-machine-realistic');
 		const realisticPractice = !!appSettings.runtimeSettings.isRealisticPracticeEnabled && settings.currentInput === 'key9';
 		const practiceSplit = !!appSettings.runtimeSettings.isPracticeSplitEnabled;
 		document.body.classList.toggle('practice-split-active', practiceSplit);
@@ -7391,14 +7682,15 @@ function renderUI() {
 				: practiceKeys.map(String);
 			const colors = ['#8b5cf6','#2563eb','#ef4444','#eab308','#22c55e','#06b6d4','#9ca3af','#ec4899','#7f1d1d','#0d9488','#d97706','#64748b'];
 			practiceKeys.forEach((value, index) => {
-				const dot = document.createElement('button');
-				dot.type = 'button';
+				// In Realistic Practice this panel is a machine display, not an input
+				// surface. Use non-interactive light elements with no printed numbers;
+				// answers are always entered on the separate regular input keypad.
+				const dot = document.createElement('div');
 				dot.className = 'practice-machine-dot';
 				dot.dataset.practiceValue = String(value);
-				dot.textContent = practiceLabels[index];
 				dot.style.setProperty('--practice-dot-color', colors[index % colors.length]);
-				dot.setAttribute('aria-label', `Practice button ${practiceLabels[index]}`);
-				if (!practiceSplit) dot.addEventListener('click', () => { if (!machine.classList.contains('practice-machine-playing')) addValue(value); });
+				dot.setAttribute('role', 'img');
+				dot.setAttribute('aria-label', `Machine light ${index + 1}`);
 				grid.appendChild(dot);
 			});
 			machine.appendChild(grid);
@@ -7417,11 +7709,11 @@ function renderUI() {
 			const replayBtn = document.createElement('button');
 			replayBtn.innerHTML = '↻ REPLAY ROUND';
 			replayBtn.className = 'px-5 py-3 bg-yellow-600 hover:bg-yellow-500 text-white font-bold rounded-xl shadow-lg active:scale-95 transition-transform';
-			replayBtn.onclick = () => { practiceInputIndex = 0; renderUI(); showToast('Replaying... 👂'); playPracticeSequence(); };
+			replayBtn.onclick = () => { practiceInputIndex = 0; practiceRecordedSequence = []; renderUI(); showToast('Replaying... 👂'); playPracticeSequence(); };
 			const resetLvlBtn = document.createElement('button');
 			resetLvlBtn.innerHTML = '⚠️ Reset to Level 1';
 			resetLvlBtn.className = 'px-3 py-2 text-xs text-red-400 hover:text-red-300 underline';
-			resetLvlBtn.onclick = () => { if (confirm('Restart practice from Level 1?')) { practiceSequence = []; state.currentRound = 1; practiceInputIndex = 0; renderUI(); } };
+			resetLvlBtn.onclick = () => { if (confirm('Restart practice from Level 1?')) { practiceSequence = []; state.currentRound = 1; practiceInputIndex = 0; practiceRecordedSequence = []; renderUI(); } };
 			controlsDiv.appendChild(replayBtn);
 			controlsDiv.appendChild(resetLvlBtn);
 		}
@@ -7441,25 +7733,60 @@ function renderUI() {
 			const progress = document.createElement('div');
 			progress.id = 'practice-progress-readout';
 			progress.className = 'text-sm font-semibold text-center opacity-80 mb-3';
-			progress.textContent = practiceSequence.length ? `Repeat the sequence · ${practiceInputIndex} / ${practiceSequence.length}` : 'Ready when you are';
+			progress.textContent = practiceSequence.length ? `Answer progress · ${practiceInputIndex} / ${practiceSequence.length}` : 'Ready when you are';
 			tracker.appendChild(progress);
 			const trackerTitle = document.createElement('div');
 			trackerTitle.className = 'text-xs font-bold uppercase tracking-wider opacity-70 text-center';
-			trackerTitle.textContent = 'Sequence to repeat';
+			trackerTitle.textContent = realisticPractice ? 'Record the flashing light sequence' : 'Record what you see';
+			trackerTitle.setAttribute('aria-live', 'polite');
 			tracker.appendChild(trackerTitle);
+			const recordReadout = document.createElement('div');
+			recordReadout.id = 'practice-record-readout';
+			recordReadout.className = 'text-xs text-center opacity-75 mt-1';
+			recordReadout.setAttribute('aria-live', 'polite');
+			recordReadout.setAttribute('role', 'status');
+			recordReadout.textContent = `Recorded ${practiceRecordedSequence.length} / ${practiceSequence.length}`;
+			tracker.appendChild(recordReadout);
 			const sequence = document.createElement('div');
+			sequence.id = 'practice-recorded-sequence';
 			sequence.className = 'practice-sequence-cards';
-			const labels = settings.currentInput === 'piano'
-				? { C:'C', D:'D', E:'E', F:'F', G:'G', A:'A', B:'B', 1:'C♯', 2:'D♯', 3:'F♯', 4:'G♯', 5:'A♯' }
-				: {};
-			practiceSequence.forEach((value, index) => {
+			practiceRecordedSequence.forEach((value, index) => {
 				const card = document.createElement('div');
-				card.className = `practice-sequence-card${index < practiceInputIndex ? ' is-complete' : index === practiceInputIndex ? ' is-current' : ''}`;
-				card.textContent = labels[value] || String(value);
-				card.setAttribute('aria-label', `Sequence position ${index + 1}: ${card.textContent}${index < practiceInputIndex ? ', completed' : index === practiceInputIndex ? ', next' : ''}`);
+				card.className = 'practice-sequence-card';
+				card.textContent = String(value);
+				card.setAttribute('aria-label', `Recorded position ${index + 1}: ${value}`);
 				sequence.appendChild(card);
 			});
 			tracker.appendChild(sequence);
+			const recorderTitle = document.createElement('div');
+			recorderTitle.className = 'text-xs font-bold uppercase tracking-wider opacity-70 text-center mt-4';
+			recorderTitle.textContent = 'Recording keypad';
+			tracker.appendChild(recorderTitle);
+			if (realisticPractice) {
+				const recorderHint = document.createElement('p');
+				recorderHint.className = 'text-xs text-center opacity-70 mt-1';
+				recorderHint.textContent = 'Watch the colored lights above, then record each number here. Use the regular keypad separately to answer.';
+				tracker.appendChild(recorderHint);
+			}
+			const recorder = document.createElement('div');
+			recorder.id = 'practice-recording-keypad';
+			recorder.className = 'practice-recording-keypad';
+			recorder.setAttribute('aria-label', 'Separate keypad for recording the sequence');
+			practiceKeys.forEach(value => {
+				const key = document.createElement('button');
+				key.type = 'button'; key.textContent = String(value); key.className = 'practice-record-key';
+				key.setAttribute('aria-label', `Record number ${value}`);
+				key.onclick = () => {
+					if (!practiceSequence.length || practiceRecordedSequence.length >= practiceSequence.length) return;
+					practiceRecordedSequence.push(value);
+					const readout = document.getElementById('practice-record-readout');
+					if (readout) readout.textContent = `Recorded ${practiceRecordedSequence.length} / ${practiceSequence.length}${practiceRecordedSequence.length >= practiceSequence.length ? ' · Recording complete' : ''}`;
+					const list = document.getElementById('practice-recorded-sequence');
+					if (list) { const card = document.createElement('div'); card.className = 'practice-sequence-card'; card.textContent = String(value); card.setAttribute('aria-label', `Recorded position ${practiceRecordedSequence.length}: ${value}`); list.appendChild(card); }
+				};
+				recorder.appendChild(key);
+			});
+			tracker.appendChild(recorder);
 			splitPanels.appendChild(tracker);
 			container.appendChild(splitPanels);
 		} else {
@@ -7471,7 +7798,7 @@ function renderUI() {
 		}
 		return;
 	}
-	document.body.classList.remove('practice-split-active', 'practice-realistic-active');
+	document.body.classList.remove('practice-split-active', 'practice-realistic-active', 'practice-two-machine-regular', 'practice-two-machine-realistic', 'practice-two-machine-split', 'practice-two-machine-realistic-split');
 	// PiP fixed-machine mode (33%/50h/50v/66%, popup open): Machine 1 lives exclusively in the
 	// PiP popup (see drawPipFrame) - the main sequence area shows Machines 2-4 instead of hiding
 	// outright, so multi-machine games stay fully visible and playable around the popup.

@@ -536,6 +536,10 @@ alert("Promise Error: " + event.reason);
 								<span class="font-bold text-sm">Practice Split</span>
 								<input type="checkbox" id="practice-split-toggle" class="h-5 w-5 accent-blue-500">
 							</label>
+							<label class="flex items-center justify-between gap-2 p-2 rounded-lg border border-custom settings-input">
+								<span class="font-bold text-sm">Practice Machines</span>
+								<select id="practice-machines-select" class="settings-input rounded-md p-1 text-sm"><option value="1">1 Machine</option><option value="2">2 Machines</option></select>
+							</label>
 						</div>
 					</div>
 					<div id="tab-general" class="tab-content">
@@ -1704,8 +1708,14 @@ alert("Promise Error: " + event.reason);
 <p><strong>Length:</strong> Maximum sequence boundary per machine.</p>
 <p><strong>Auto-Advance (Unique):</strong> Automatically clears the sequence for the next round after playback finishes.</p>
 <p><strong>Practice Mode 🎓:</strong> A memory-game practice session using your selected input layout and game mode. In Simon Says, it starts with one random item and adds one item each successful round. In Unique mode, it creates a fresh random sequence for the current round length. Repeat the sequence using the regular input area or another enabled input method. A correct answer advances; a wrong answer replays the same round.</p>
-<p><strong>Realistic Practice:</strong> Works with Practice Mode on the 9-Key layout. Playback lights the matching dot on the simulated 3×3 machine and plays its mapped tone for 200 ms, with an 800 ms gap between notes. Tap the colored dots to repeat the sequence. The dots are the only controls on the simulated machine panel; the normal practice input area remains available below it. On other layouts, Realistic Practice is not applied. With it off, normal Practice Mode playback is used.</p>
-<p><strong>Practice Split:</strong> Creates a true split practice layout on one device. The simulated machine is kept separate from the practice controls and sequence tracker; the tracker shows each step and highlights completed and upcoming inputs. A shared row of Practice Mode controls sits above both panels. In portrait the machine is above the sequence tracker; in landscape the machine is on the left and the tracker is on the right. The normal input keypad remains in its usual separate footer for entering the sequence. It can be enabled independently of Realistic Practice. When Realistic Practice is off, the usual Practice Mode playback remains in effect.</p>
+<p><strong>Realistic Practice:</strong> With Practice Mode enabled, the simulated machine shows colored lights rather than numbered input buttons. During playback, the matching light flashes and, on the 9-Key layout, its mapped tone plays for 200 ms followed by an 800 ms pause. Playback is only a demonstration: it never submits an answer. After playback, use the separate regular answer keypad to repeat the sequence. Realistic Practice is designed for the 9-Key layout; other layouts continue to use their normal practice playback. In two-machine mode, each machine has its own light display and independent answer keypad.</p>
+<p><strong>Realistic Split Practice (both options on):</strong> The simulated machine shows only the nine colored lights. Each light flashes with its mapped tone during playback. A separate recording keypad lets you enter the numbers you observe, and those entries appear in the recording sequence display. The recording keypad never submits an answer. After playback, use the regular answer keypad in its normal, separate input area to repeat the sequence. Replaying clears the recording so you can observe and record the sequence again.</p>
+<p><strong>Practice Split:</strong> Separates the simulated playback machine from the sequence-recording area. The recording keypad is used to enter the numbers you observe while the sequence plays; its entries appear in that machine's sequence display. Recording does not count as answering. You must still use the separate regular answer keypad to reproduce the sequence. With Realistic Practice off, the playback side uses the normal practice playback behavior; with it on, the machine displays flashing colored lights.</p>
+<p><strong>1 Machine / 2 Machines:</strong> Selects how many independent practice machines are shown. Two-machine mode gives each machine its own sequence, round/progress, START/NEXT ROUND, REPLAY, RESET, recording history, and answer progress. The machines do not share sequence data: completing a round, recording numbers, resetting, or making a mistake on one never changes the other. In portrait the two machine panels sit side-by-side; in landscape they stack vertically.</p>
+<p><strong>All eight Practice Mode configurations:</strong> The Practice Mode master switch enables practice. Realistic Practice and Practice Split are independent switches, producing four one-machine layouts and four matching two-machine layouts:</p>
+<ul><li><strong>Regular Practice:</strong> Existing standard practice display and regular answer keypad.</li><li><strong>Realistic Practice:</strong> A simulated machine with colored lights only; playback flashes the matching light and, on 9-Key, plays its mapped tone. The regular answer keypad remains separate.</li><li><strong>Split Practice:</strong> A playback keypad, a separate recording keypad with its own recorded-sequence display, and the regular answer keypad. Recording is only note-taking; it never submits an answer.</li><li><strong>Realistic Split Practice:</strong> Colored-light playback plus a separate recording keypad and recorded-sequence display; the regular answer keypad remains separate.</li></ul>
+<p><strong>Two-machine versions:</strong> Duplicate the selected layout into two independent machine panels. Each has its own playback, recorder (when Split is on), recorded sequence, answer keypad, progress, replay, and reset. One machine can be played without affecting the other. The standard one-machine Regular Practice layout is preserved.</p>
+<p><strong>Recording versus answering:</strong> In either Split configuration, use the recording keypad to write down what you observe. Then use the regular answer keypad in the normal answer area to actually repeat the sequence. Recording alone never counts as a correct answer. Replaying resets that machine's recording so you can watch and record again. Realistic colored-light/tone playback is designed for 9-Key; other input layouts retain their normal playback behavior.</p>
 <p><strong>Touch to pause:</strong> While a sequence is playing back, pressing and holding anywhere on screen pauses it - lift your finger to resume right where it left off. Handy if something interrupts you mid-playback.</p>
 <p><strong>AR playback pause:</strong> Same idea for AR video playback specifically - press and hold on the video to pause it, release to resume.</p>
 </div>
@@ -2032,10 +2042,6 @@ alert("Promise Error: " + event.reason);
 <li>The current nine-button mapping is fixed: 1=C4 (261.63 Hz), 2=D4 (293.66 Hz), 3=E4 (329.63 Hz), 4=F4 (349.23 Hz), 5=G4 (392.00 Hz), 6=A4 (440 Hz), 7=B4 (493.88 Hz), 8=C5 (523.25 Hz), and 9=D5 (587.33 Hz).</li>
 </ul>
 </div>
-</div>
-
-</div>  
-</div>
 <div id="tab-help-visual" class="tab-content space-y-4">
 <div class="bg-cyan-900/30 p-3 rounded-lg border border-cyan-500/30">
 <strong class="text-cyan-300 block mb-1">📷 Visual Keypad Input</strong>
@@ -2125,6 +2131,7 @@ alert("Promise Error: " + event.reason);
         </div>
     </div>
     </div>
+</div>
 </div>
 <div class="p-4 border-t border-custom flex justify-end bg-black bg-opacity-20">
 <button id="close-help-btn-bottom" class="px-6 py-2 bg-primary-app text-white rounded-lg font-bold hover:bg-secondary-app transition shadow-lg">Close Manual</button>

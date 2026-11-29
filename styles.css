@@ -993,7 +993,10 @@ body.theme-is-light .text-yellow-400 { color: #854d0e; }
   font-weight: 800;
   text-shadow: 0 1px 2px rgba(0,0,0,.65);
   transition: filter .08s ease, transform .08s ease, box-shadow .08s ease;
-  touch-action: manipulation;
+  touch-action: none;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
 }
 .practice-machine-grid-key12,
 .practice-machine-grid-piano { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -1090,6 +1093,26 @@ body.practice-split-active #practice-sequence-tracker {
 }
 .practice-sequence-card.is-complete { border-color: #22c55e; background: rgba(34,197,94,.2); color: #4ade80; }
 .practice-sequence-card.is-current { outline: 2px solid #f59e0b; outline-offset: 1px; background: rgba(245,158,11,.2); }
+
+.practice-recording-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .5rem;
+  width: min(100%, 270px);
+  margin: .7rem auto 0;
+}
+.practice-record-key {
+  min-height: 2.65rem;
+  border: 1px solid var(--border-color, rgba(148,163,184,.5));
+  border-radius: .6rem;
+  background: rgba(100,116,139,.2);
+  color: var(--text-main, inherit);
+  font-size: 1.05rem;
+  font-weight: 800;
+  touch-action: manipulation;
+}
+.practice-record-key:active { transform: scale(.96); background: rgba(59,130,246,.3); }
+
 @media (orientation: landscape) and (min-width: 600px) {
   body.practice-split-active .practice-split-panels {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1108,8 +1131,9 @@ body.practice-split-active #practice-sequence-tracker {
   position: fixed !important;
   inset: 0 !important;
   display: block !important;
-  width: auto !important;
-  height: auto !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
   max-width: none !important;
   box-sizing: border-box !important;
   padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)) !important;
@@ -1132,9 +1156,56 @@ body.practice-split-active #practice-sequence-tracker {
 }
 #help-modal .help-tab-bar { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; flex-shrink: 0; }
 #help-modal .help-tab-bar .tab-btn { min-width: 0; padding: .55rem .2rem; text-align: center; }
-#help-modal > .settings-modal-bg > .overflow-y-auto { overscroll-behavior: contain; min-height: 0; flex: 1 1 auto !important; width: 100%; box-sizing: border-box; }
+#help-modal > .settings-modal-bg > .overflow-y-auto {
+  overscroll-behavior: contain;
+  min-height: 0 !important;
+  max-height: none !important;
+  flex: 1 1 0% !important;
+  width: 100%;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  box-sizing: border-box;
+  -webkit-overflow-scrolling: touch;
+}
 #help-modal > .settings-modal-bg > .p-4.border-b,
 #help-modal > .settings-modal-bg > .border-t { flex: 0 0 auto; }
 @media (orientation: landscape) {
   #help-modal .help-tab-bar { grid-template-columns: repeat(9, minmax(0, 1fr)) !important; }
 }
+
+
+/* Two-machine Regular Practice: independent answer/keypad areas.
+   User-requested orientation: side-by-side in portrait, stacked in landscape. */
+body.practice-two-machine-regular #sequence-container { display:flex!important; flex-direction:column!important; align-items:stretch!important; gap:.75rem!important; width:100%!important; max-width:none!important; padding:.65rem!important; box-sizing:border-box!important; }
+.practice-two-machine-wrap { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; width:100%; min-width:0; }
+.practice-two-machine-card { min-width:0; padding:.7rem; border:1px solid var(--border-color,rgba(148,163,184,.4)); border-radius:1rem; background:var(--card-bg,rgba(127,127,127,.08)); }
+.practice-two-keypad { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.4rem; margin-top:.7rem; }
+.practice-two-key { min-width:0; min-height:2.8rem; border:1px solid var(--border-color,rgba(148,163,184,.45)); border-radius:.65rem; background:rgba(100,116,139,.2); color:var(--text-main,inherit); font-weight:800; font-size:1.05rem; touch-action:manipulation; }
+.practice-two-key:disabled { opacity:.45; }
+.practice-two-key:active { transform:scale(.96); }
+@media (orientation:landscape) { .practice-two-machine-wrap { grid-template-columns:minmax(0,1fr); } }
+
+
+/* Two-machine Realistic Practice: independent machine light displays and answer keypads.
+   Preserve requested orientation: side-by-side in portrait, stacked in landscape. */
+body.practice-two-machine-realistic #sequence-container { display:flex!important; flex-direction:column!important; align-items:stretch!important; gap:.75rem!important; width:100%!important; max-width:none!important; padding:.65rem!important; box-sizing:border-box!important; }
+.practice-two-realistic-card .practice-two-light-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.55rem; width:min(100%,20rem); margin:0 auto; }
+.practice-two-realistic-card .practice-machine-dot { aspect-ratio:1/1; min-width:0; border-radius:50%; background:var(--practice-dot-color); opacity:.2; border:2px solid rgba(255,255,255,.35); box-shadow:inset 0 0 0 2px rgba(0,0,0,.08); transition:opacity .08s ease,filter .08s ease,transform .08s ease; }
+.practice-two-realistic-card .practice-machine-dot.practice-dot-lit { opacity:1; filter:brightness(1.8) drop-shadow(0 0 12px var(--practice-dot-color)); transform:scale(1.04); }
+@media (orientation:landscape) { body.practice-two-machine-realistic .practice-two-machine-wrap { grid-template-columns:minmax(0,1fr); } }
+
+/* Two-machine Split Practice: each machine owns its playback, recorder, sequence
+   display, and answer keypad. Keep portrait side-by-side and landscape stacked. */
+body.practice-two-machine-split #sequence-container { display:flex!important; flex-direction:column!important; align-items:stretch!important; gap:.75rem!important; width:100%!important; max-width:none!important; padding:.65rem!important; box-sizing:border-box!important; }
+.practice-two-split-card { display:flex; flex-direction:column; gap:.25rem; }
+.practice-two-playback-grid { width:min(100%,20rem); margin:.5rem auto; }
+.practice-two-playback-key { display:flex; align-items:center; justify-content:center; min-height:2.8rem; }
+.practice-two-playback-key.flash-active { background:var(--accent-color,#2563eb)!important; color:white!important; box-shadow:0 0 0 3px rgba(59,130,246,.25),0 0 16px rgba(59,130,246,.55); }
+.practice-two-recorded-sequence { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:.35rem; min-height:2rem; margin:.35rem 0; }
+.practice-two-recorded-sequence .practice-sequence-card { min-width:1.8rem; }
+.practice-two-record-key { background:rgba(16,185,129,.14); }
+.practice-two-answer { background:rgba(59,130,246,.16); }
+.practice-two-split-card .practice-two-light-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.55rem; width:min(100%,20rem); margin:.5rem auto; }
+.practice-two-split-card .practice-machine-dot { aspect-ratio:1/1; min-width:0; border-radius:50%; background:var(--practice-dot-color); opacity:.2; border:2px solid rgba(255,255,255,.35); transition:opacity .08s ease,filter .08s ease,transform .08s ease; }
+.practice-two-split-card .practice-machine-dot.practice-dot-lit { opacity:1; filter:brightness(1.8) drop-shadow(0 0 12px var(--practice-dot-color)); transform:scale(1.04); }
+@media (orientation:landscape) { body.practice-two-machine-split .practice-two-machine-wrap { grid-template-columns:minmax(0,1fr); } }

@@ -2,7 +2,7 @@
 // modal's live iframe, ?vpPreview=1&vpBucket=split66 (etc) forces detectViewportBucket() to
 // report that bucket regardless of the real device's screen/window ratio, so the preview can
 // show any bucket without physically resizing the browser window.
-window.__fmBuildMarker = 'v167-practice-timer';
+window.__fmBuildMarker = 'v168-practice-quickfail';
 (function() {
 	try {
 		const params = new URLSearchParams(location.search);
@@ -520,6 +520,7 @@ const DEFAULT_PROFILE_SETTINGS = {
 	practiceMachineCount: 1,
 	practiceStartOffsetMs: 1000,
 	practiceAnswerTimeoutSec: 0,
+	practiceQuickFail: false,
 	isAutoplayEnabled: false,
 	isFlashEnabled: false,
 	isAudioEnabled: false,
@@ -2037,7 +2038,7 @@ class SettingsManager {
 			voicePitch: document.getElementById('voice-pitch'), voiceRate: document.getElementById('voice-rate'), voiceVolume: document.getElementById('voice-volume'), voiceTestBtn: document.getElementById('test-voice-btn'), voiceNameSelect: document.getElementById('voice-name-select'),
 			settingsModal: document.getElementById('settings-modal'), themeSelect: document.getElementById('theme-select'), themeAdd: document.getElementById('theme-add'), themeRename: document.getElementById('theme-rename'), themeDelete: document.getElementById('theme-delete'), themeSave: document.getElementById('theme-save'), randomThemeToggle: document.getElementById('randomThemeToggle'), autoHideHeaderToggle: document.getElementById('autoHideHeaderToggle'), skeletonDebugToggle: document.getElementById('skeletonDebugToggle'), fontSelect: document.getElementById('font-select'),
 			configSelect: document.getElementById('config-select'), quickConfigSelect: document.getElementById('quick-config-select'), quickPresetSelect: document.getElementById('quick-preset-select'), configAdd: document.getElementById('config-add'), configRename: document.getElementById('config-rename'), configDelete: document.getElementById('config-delete'), configSave: document.getElementById('config-save'),
-			input: document.getElementById('input-select'), mode: document.getElementById('mode-select'), practiceMode: document.getElementById('practice-mode-toggle'), realisticPractice: document.getElementById('realistic-practice-toggle'), practiceSplit: document.getElementById('practice-split-toggle'), practiceMachines: document.getElementById('practice-machines-select'), practiceStartOffset: document.getElementById('practice-start-offset-select'), practiceTimeout: document.getElementById('practice-timeout-select'), machines: document.getElementById('machines-select'), seqLength: document.getElementById('seq-length-select'),
+			input: document.getElementById('input-select'), mode: document.getElementById('mode-select'), practiceMode: document.getElementById('practice-mode-toggle'), realisticPractice: document.getElementById('realistic-practice-toggle'), practiceSplit: document.getElementById('practice-split-toggle'), practiceMachines: document.getElementById('practice-machines-select'), practiceStartOffset: document.getElementById('practice-start-offset-select'), practiceTimeout: document.getElementById('practice-timeout-select'), practiceQuickFail: document.getElementById('practice-quickfail-toggle'), machines: document.getElementById('machines-select'), seqLength: document.getElementById('seq-length-select'),
 			autoClear: document.getElementById('autoclear-toggle'), autoplay: document.getElementById('autoplay-toggle'), flash: document.getElementById('flash-toggle'),
 			pause: document.getElementById('pause-select'), audio: document.getElementById('audio-toggle'), hapticMorse: document.getElementById('haptic-morse-toggle'), playbackSpeed: document.getElementById('playback-speed-select'), chunk: document.getElementById('chunk-select'), delay: document.getElementById('delay-select'), haptics: document.getElementById('hapticsToggle'),
 			speedTouchGesturesToggle: document.getElementById('speedToggle'),
@@ -3656,6 +3657,7 @@ class SettingsManager {
 		if (this.dom.practiceMachines) this.dom.practiceMachines.onchange = (e) => { this.appSettings.runtimeSettings.practiceMachineCount = Math.max(1, Math.min(this.appSettings.runtimeSettings.isPracticeSplitEnabled ? 2 : 4, parseInt(e.target.value, 10) || 1)); this.dom.practiceMachines.value = String(this.appSettings.runtimeSettings.practiceMachineCount); if (typeof practiceHardReset === 'function') practiceHardReset(); this.callbacks.onUpdate(); this.callbacks.onSave(); };
 		if (this.dom.practiceStartOffset) this.dom.practiceStartOffset.onchange = (e) => { this.appSettings.runtimeSettings.practiceStartOffsetMs = Math.max(0, Math.min(5000, Number(e.target.value) || 0)); this.callbacks.onSave(); };
 		if (this.dom.practiceTimeout) this.dom.practiceTimeout.onchange = (e) => { const v = Number(e.target.value) || 0; this.appSettings.runtimeSettings.practiceAnswerTimeoutSec = (v >= 2 && v <= 5) ? v : 0; this.callbacks.onSave(); };
+		if (this.dom.practiceQuickFail) this.dom.practiceQuickFail.onchange = (e) => { this.appSettings.runtimeSettings.practiceQuickFail = !!e.target.checked; this.callbacks.onSave(); };
 		if (this.dom.uiScale) this.dom.uiScale.onchange = (e) => { this.appSettings.globalUiScale = parseInt(e.target.value); this.callbacks.onUpdate(); };
 		if (this.dom.headerScale) this.dom.headerScale.onchange = (e) => {
 			this.appSettings.headerIconScale = parseInt(e.target.value);
@@ -3986,6 +3988,7 @@ class SettingsManager {
 		if (this.dom.practiceMachines) this.dom.practiceMachines.value = String(this.appSettings.runtimeSettings.practiceMachineCount || 1);
 		if (this.dom.practiceStartOffset) this.dom.practiceStartOffset.value = String(this.appSettings.runtimeSettings.practiceStartOffsetMs ?? 1000);
 		if (this.dom.practiceTimeout) this.dom.practiceTimeout.value = String(this.appSettings.runtimeSettings.practiceAnswerTimeoutSec || 0);
+		if (this.dom.practiceQuickFail) this.dom.practiceQuickFail.checked = !!this.appSettings.runtimeSettings.practiceQuickFail;
 		if (this.dom.biggerToggle) this.dom.biggerToggle.checked = this.appSettings.showBiggerBtn;
 		if (this.dom.arcamToggle) this.dom.arcamToggle.checked = !!this.appSettings.isArModeEnabled;
 		if (this.dom.voiceToggle) this.dom.voiceToggle.checked = !!this.appSettings.isVoiceInputEnabled;
@@ -6777,6 +6780,7 @@ function updateAllChrome() {
 }
 /* ===== Practice v3: independent simulated machines ===== */
 const PR_COLORS = ['#8b5cf6','#2563eb','#ef4444','#eab308','#22c55e','#06b6d4','#9ca3af','#ec4899','#7f1d1d','#0d9488','#d97706','#64748b'];
+const PR_PIANO_HZ = { C:261.63, D:293.66, E:329.63, F:349.23, G:392.00, A:440.00, B:493.88, '1':277.18, '2':311.13, '3':369.99, '4':415.30, '5':466.16 };
 const PR_PIANO_LABELS = { C:'C', D:'D', E:'E', F:'F', G:'G', A:'A', B:'B', '1':'C♯', '2':'D♯', '3':'F♯', '4':'G♯', '5':'A♯' };
 let prM = [];
 let prSig = '';
@@ -6794,7 +6798,12 @@ function getPracticeValues() {
 	return Array.from({ length: s.currentInput === 'key12' ? 12 : 9 }, (_, i) => i + 1);
 }
 function practiceRealistic() {
-	return !!appSettings.runtimeSettings.isRealisticPracticeEnabled && getProfileSettings().currentInput === 'key9';
+	const inp = getProfileSettings().currentInput;
+	return !!appSettings.runtimeSettings.isRealisticPracticeEnabled && (inp === 'key9' || inp === 'piano');
+}
+/* Fits the practice layout to the screen: 1.0 is a ~420 x 800 CSS-pixel viewport. */
+function practiceScale() {
+	return Math.max(0.6, Math.min(1.1, Math.min(window.innerWidth / 420, window.innerHeight / 800)));
 }
 function practiceSplitOn() { return !!appSettings.runtimeSettings.isPracticeSplitEnabled; }
 function practiceCount() {
@@ -6845,7 +6854,8 @@ function practiceEmit(i, v, speed) {
 	if (prM.length === 1) {
 		if (practiceRealistic()) {
 			const t = window.toneSequenceTester;
-			if (t && t.TONES && t.TONES[v]) t.playTone(t.TONES[v], ms).catch(() => {});
+			const hz = getProfileSettings().currentInput === 'piano' ? PR_PIANO_HZ[v] : (t && t.TONES && t.TONES[v]);
+			if (t && hz) t.playTone(hz, ms).catch(() => {});
 		} else {
 			speak(v);
 			if (appSettings.runtimeSettings.isHapticMorseEnabled) vibrateMorse(v);
@@ -6868,16 +6878,24 @@ function practiceArmTimeout(i) {
 	clearTimeout(m.tmo); m.tmo = null;
 	const sec = practiceTimeoutSec();
 	if (!sec || m.playing || m.locked || !m.seq.length) return;
-	m.tmo = setTimeout(() => { if (practiceOn()) { showToast('Too slow ⏱️'); practiceFail(i); } }, sec * 1000);
+	m.tmo = setTimeout(() => { if (practiceOn()) practiceFail(i, 'slow'); }, sec * 1000);
 }
-function practiceFail(i) {
+/* Quick fail: one miss ends that machine's run (no replay) and it goes back to round 1. */
+function practiceFail(i, why) {
 	const m = prM[i];
 	if (!m) return;
 	clearTimeout(m.tmo); m.tmo = null;
 	m.ans = 0; m.locked = true;
 	if (prM.length === 1) speak('Wrong');
 	hapticPulse(350);
-	m.timer = setTimeout(() => { m.locked = false; if (practiceOn()) practicePlay(i); }, 700);
+	if (appSettings.runtimeSettings.practiceQuickFail) {
+		showToast(`${why === 'slow' ? 'Too slow' : 'Missed'} on round ${m.seq.length} ❌`);
+		m.token++;
+		m.timer = setTimeout(() => { if (prM[i] === m) { prM[i] = practiceBlank(); renderUI(); } }, 1500);
+	} else {
+		if (why === 'slow') showToast('Too slow ⏱️');
+		m.timer = setTimeout(() => { m.locked = false; if (practiceOn()) practicePlay(i); }, 700);
+	}
 	renderUI();
 }
 /* Autoplay (one machine, Split): once the recording is complete the app reads it back aloud. */
@@ -7023,6 +7041,10 @@ function practiceLockNative(on) {
 	});
 }
 function practiceCleanupFooter() {
+	if (document.body.classList.contains('practice-on')) {
+		document.body.style.removeProperty('--pr-k');
+		if (modules.settings) { modules.settings.applyInputBtnScale(); modules.settings.applyInputFontScale(); }
+	}
 	['practice-foot-machines', 'practice-ctrl'].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); });
 	document.body.classList.remove('practice-on', 'practice-split-active', 'practice-realistic-active', 'practice-hide-native');
 	if (prSig || prM.length) { practiceHardReset(); practiceLockNative(false); }
@@ -7035,6 +7057,7 @@ function prEl(tag, cls, text) {
 }
 function practiceButtons(i) {
 	const m = prM[i], input = getProfileSettings().currentInput, real = practiceRealistic();
+	if (real && input === 'piano') return practicePiano(i);
 	const grid = prEl('div', 'pr-grid');
 	grid.style.gridTemplateColumns = `repeat(${input === 'key9' ? 3 : 4}, minmax(0, 1fr))`;
 	const dim = !m.seq.length || m.playing || m.locked;
@@ -7049,6 +7072,25 @@ function practiceButtons(i) {
 	});
 	return grid;
 }
+function practicePiano(i) {
+	const m = prM[i], dim = !m.seq.length || m.playing || m.locked ? ' pr-dim' : '';
+	const kb = prEl('div', 'pr-piano');
+	const whites = prEl('div', 'pr-wkeys');
+	const mk = (v, cls, label) => {
+		const b = prEl('button', 'pr-btn ' + cls + dim, label);
+		b.type = 'button'; b.dataset.pm = String(i); b.dataset.pv = v;
+		b.onclick = () => { vibrate(); practiceAnswer(i, v); };
+		return b;
+	};
+	['C','D','E','F','G','A','B'].forEach(v => whites.appendChild(mk(v, 'pr-wk', v)));
+	kb.appendChild(whites);
+	[['1', 1], ['2', 2], ['3', 4], ['4', 5], ['5', 6]].forEach(([v, pos]) => {
+		const b = mk(v, 'pr-bk', PR_PIANO_LABELS[v]);
+		b.style.left = `calc(${pos} * 100% / 7 - 5%)`;
+		kb.appendChild(b);
+	});
+	return kb;
+}
 function practicePanel(i) {
 	const m = prM[i];
 	const p = prEl('div', 'pr-panel' + (prM.length > 1 && i === prTarget ? ' is-target' : ''));
@@ -7059,8 +7101,7 @@ function practicePanel(i) {
 }
 function practiceSeqArea() {
 	const wrap = prEl('div', 'pr-seq');
-	const box = 40 * getEffectiveSeqScaleMultiplier();
-	const fontPx = box * 0.5 * (getEffectiveNumberSize() / 100);
+	const box = Math.round(30 * practiceScale()), fontPx = Math.round(box * 0.55);
 	prM.forEach((m, i) => {
 		const row = prEl('div', 'pr-row' + (prM.length > 1 && i === prTarget ? ' is-target' : ''));
 		if (prM.length > 1) row.appendChild(prEl('span', 'pr-tag', 'M' + (i + 1)));
@@ -7098,6 +7139,11 @@ function practiceControls(col) {
 function renderPracticeUI(container) {
 	practiceEnsure();
 	const split = practiceSplitOn(), real = practiceRealistic(), nativeVis = practiceNativeVisible();
+	const k = practiceScale(), ik = Math.max(0.55, Math.min(1, k) * 0.9);
+	document.body.style.setProperty('--pr-k', String(k));
+	document.body.style.setProperty('--input-btn-scale', String((typeof getEffectiveInputBtnSize === 'function' ? getEffectiveInputBtnSize() : 100) / 100 * ik));
+	document.body.style.setProperty('--input-font-scale', String((typeof getEffectiveInputFontSize === 'function' ? getEffectiveInputFontSize() : 100) / 100 * ik));
+	const stack = real && getProfileSettings().currentInput === 'piano';
 	const b = document.body.classList;
 	b.add('practice-on');
 	b.toggle('practice-split-active', split);
@@ -7108,7 +7154,7 @@ function renderPracticeUI(container) {
 	const root = prEl('div', 'pr-root');
 	if (split) {
 		const wrap = prEl('div', 'pr-split');
-		const mach = prEl('div', 'pr-machines');
+		const mach = prEl('div', 'pr-machines' + (stack ? ' pr-stack' : ''));
 		prM.forEach((m, i) => mach.appendChild(practicePanel(i)));
 		wrap.append(mach, practiceSeqArea());
 		root.appendChild(wrap);
@@ -7118,7 +7164,7 @@ function renderPracticeUI(container) {
 	if (foot) {
 		['practice-foot-machines', 'practice-ctrl'].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); });
 		if (!nativeVis) {
-			const host = prEl('div', 'pr-foot-machines pr-fm' + prM.length);
+			const host = prEl('div', 'pr-foot-machines pr-fm' + prM.length + (stack ? ' pr-stack' : ''));
 			host.id = 'practice-foot-machines';
 			prM.forEach((m, i) => host.appendChild(practicePanel(i)));
 			foot.appendChild(host);

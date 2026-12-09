@@ -1025,7 +1025,7 @@ html body.practice-on.practice-on.practice-on.practice-on.practice-on.practice-o
 html body.practice-on.practice-on.practice-on.practice-on.practice-on #input-footer .control-row { display: none !important; }
 #input-footer .pr-ctrl { display: flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: .4rem; }
 #input-footer .pr-ctrl-col { flex-direction: column; }
-.pr-cb { width: 2.4rem; height: 2.4rem; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 9999px; font-size: 1.05rem; line-height: 1; background-color: var(--btn-bg); border: 1px solid var(--border); color: var(--text-main); }
+.pr-cb { width: max(1.9rem, calc(2.4rem * var(--pr-k, 1))); height: max(1.9rem, calc(2.4rem * var(--pr-k, 1))); flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 9999px; font-size: 1.05rem; line-height: 1; background-color: var(--btn-bg); border: 1px solid var(--border); color: var(--text-main); }
 .pr-cb:disabled { opacity: .35; }
 .pr-cb:active { transform: scale(.9); }
 .pr-stat { font-size: 10px; font-weight: 700; opacity: .6; white-space: nowrap; padding: 0 .3rem; }
@@ -1036,8 +1036,8 @@ html body.practice-on.practice-on.practice-on.practice-on.practice-on #input-foo
 .pr-panel { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: .25rem; padding: .4rem; border-radius: .9rem; border: 1px solid var(--border); background-color: var(--card-bg); }
 .pr-panel.is-target { box-shadow: 0 0 0 2px var(--seq-bubble); }
 .pr-ph { align-self: flex-start; font-size: 9px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; opacity: .65; }
-.pr-grid { display: grid; gap: .35rem; width: 100%; max-width: 230px; }
-.pr-fm1 .pr-grid { max-width: 260px; }
+.pr-grid { display: grid; gap: .35rem; width: 100%; max-width: calc(230px * var(--pr-k, 1)); }
+.pr-fm1 .pr-grid { max-width: calc(260px * var(--pr-k, 1)); }
 .pr-btn { aspect-ratio: 1 / 1; width: 100%; padding: 0; display: flex; align-items: center; justify-content: center; font-weight: 800; touch-action: manipulation; transition: filter .08s, transform .08s, box-shadow .08s; }
 .pr-btn:active { transform: scale(.92); filter: brightness(1.3); }
 .pr-dot { border-radius: 50%; border: 2px solid rgba(255,255,255,.25); background-color: var(--pc); color: #fff; font-size: clamp(9px, 2.6vw, 13px); text-shadow: 0 1px 2px rgba(0,0,0,.6); box-shadow: inset 0 -4px 8px rgba(0,0,0,.25), 0 2px 5px rgba(0,0,0,.25); }
@@ -1058,3 +1058,14 @@ body:not([data-viewport-bucket="portrait"]) .pr-split { flex-direction: row; ali
 body:not([data-viewport-bucket="portrait"]) .pr-machines { flex-direction: column; width: auto; flex: 0 0 auto; }
 body:not([data-viewport-bucket="portrait"]) .pr-machines .pr-panel { flex: none; width: 170px; }
 body:not([data-viewport-bucket="portrait"]) .pr-seq { flex: 1 1 auto; min-width: 0; }
+
+.pr-piano { position: relative; width: 100%; max-width: 360px; height: calc(120px * var(--pr-k, 1)); border: 1px solid var(--border); border-radius: .4rem; overflow: hidden; }
+.pr-wkeys { display: flex; height: 100%; }
+.pr-btn.pr-wk { aspect-ratio: auto; flex: 1 1 0; width: auto; height: 100%; align-items: flex-end; padding-bottom: 6px; background-color: #fff; color: #000; border: 1px solid #000; border-top: none; border-radius: 0 0 3px 3px; font-size: clamp(10px, 3vw, 14px); }
+.pr-btn.pr-bk { aspect-ratio: auto; position: absolute; top: 0; width: 10%; height: 60%; z-index: 2; align-items: flex-end; padding-bottom: 3px; background-color: #000; color: #fff; border: 1px solid #333; border-top: none; border-radius: 0 0 3px 3px; font-size: 9px; }
+.pr-wk:active, .pr-bk:active { transform: none; filter: brightness(.85); }
+.pr-btn.pr-wk.pr-lit, .pr-btn.pr-bk.pr-lit { background-color: #fbbf24; color: #000; transform: none; filter: none; box-shadow: none; }
+.pr-foot-machines.pr-stack { grid-template-columns: minmax(0, 1fr) !important; }
+.pr-machines.pr-stack { flex-direction: column; align-items: center; }
+.pr-machines.pr-stack .pr-panel { flex: none; width: 100%; max-width: 360px; }
+body:not([data-viewport-bucket="portrait"]) .pr-machines.pr-stack .pr-panel { width: 250px; }

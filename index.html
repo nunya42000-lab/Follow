@@ -549,6 +549,10 @@
 								<span class="font-bold text-sm">Answer timeout (1 machine)</span>
 								<select id="practice-timeout-select" class="settings-input rounded-md p-1 text-sm"><option value="0" selected>Unlimited</option><option value="2">2 sec (real piano)</option><option value="3">3 sec</option><option value="4">4 sec</option><option value="5">5 sec</option></select>
 							</label>
+							<label class="flex items-center justify-between gap-2 p-2 rounded-lg border border-custom settings-input">
+								<span class="font-bold text-sm">Quick fail (one miss ends the run)</span>
+								<input type="checkbox" id="practice-quickfail-toggle" class="h-5 w-5 accent-red-500">
+							</label>
 						</div>
 					</div>
 					<div id="tab-general" class="tab-content">
@@ -1620,7 +1624,7 @@
 						<div class="space-y-3">
 							<strong class="text-white text-xs uppercase tracking-wider border-b border-white/10 block pb-1">Autosize 📐</strong>
 							<p class="text-xs opacity-90"><strong>Autosize</strong> is a toggle on the welcome screen (checked by default). When you press Play, it automatically runs Auto Fit and Zoom twice each on every layout your device can show: portrait, real landscape (via screen rotation), and split-screen side-by-side. This sizes everything perfectly for your device and settings in one tap.</p>
-							<p class="text-xs opacity-90">You can also manually adjust UI and Cards sizing on the welcome screen with the +/− buttons, or in Settings → Viewport Sizing, but Autosize handles the math for you.</p>
+							<p class="text-xs opacity-90">You can also manually adjust UI and Cards sizing on the welcome screen with the +/− buttons, or in Settings (Game tab for portrait; Advanced → Landscape and Split Screen for those layouts), but Autosize handles the math for you.</p>
 						</div>
 						<div class="space-y-3">
 							<strong class="text-white text-xs uppercase tracking-wider border-b border-white/10 block pb-1">Avoiding Interruptions</strong>
@@ -1630,7 +1634,7 @@
 						</div>
 						<div class="space-y-3">
 							<strong class="text-white text-xs uppercase tracking-wider border-b border-white/10 block pb-1">Left & Right Hand Mapping</strong>
-							<p class="text-xs opacity-90">Every hand-pose mapping now has an Any / Left / Right selector next to it (Settings → Mapping → Hand tab). Leave it on Any to trigger with either hand, or set Left and Right differently so the same pose does two different things depending on which hand you use. If detection reads the wrong hand on your device, flip "Swap Left/Right Hands" in Settings → General.</p>
+							<p class="text-xs opacity-90">Every hand-pose mapping now has an Any / Left / Right selector next to it (Settings → Advanced → Hand Gesture Mapping). Leave it on Any to trigger with either hand, or set Left and Right differently so the same pose does two different things depending on which hand you use. If detection reads the wrong hand on your device, flip "Swap Left/Right Hands" in Settings → General.</p>
 						</div>
 						<div class="space-y-3">
 							<strong class="text-white text-xs uppercase tracking-wider border-b border-white/10 block pb-1">Backup & Restore</strong>
@@ -1695,176 +1699,151 @@
 						<p class="text-[11px] mt-2"><strong>Grant Permissions 🔐 (on the welcome screen):</strong> Briefly checks clipboard access, then the microphone, then the front camera, then the back camera, one at a time, so your browser prompts for all of them right away instead of the first time each feature actually needs one. Also checks the ambient light and proximity sensors where the browser supports them. Nothing is recorded or saved - it's just the fastest way to confirm what your phone and browser will allow.</p>
 					</div>
 					<div id="tab-help-settings" class="tab-content space-y-3">
-						<p class="text-xs opacity-80 mb-3">Every toggle, slider, and switch in the Settings menu explained.</p>
-						<details class="group bg-white/5 rounded-lg border border-gray-700 open:bg-white/10 transition-colors">
-							<summary class="cursor-pointer p-3 font-bold select-none flex justify-between items-center text-blue-400">
-								<span>🎮 Game Tab</span>
-								<span class="group-open:rotate-180 transition-transform">▼</span>
-							</summary>
-							<div class="p-3 text-xs opacity-90 space-y-3 border-t border-gray-700 mt-2 pt-2">
-								<p><strong>Profiles:</strong> Save and load your entire configuration instantly.</p>
-								<p><strong>Input:</strong> Choose your layout.<br>• <em>9-Key:</em> Standard 3x3 grid.<br>• <em>12-Key:</em> 3x4 grid for advanced setups.<br>• <em>Piano:</em> 7 natural keys, 5 sharp/flat keys.</p>
-								<p><strong>Mode:</strong><br>• <em>Simon Says:</em> Cumulative sequence. Adds one item per round, playing from the start.<br>• <em>Unique:</em> Random sequences. Clears completely each round.</p>
-								<p><strong>Machines:</strong> Track up to 4 completely independent sequences simultaneously.</p>
-								<p><strong>Length:</strong> Maximum sequence boundary per machine.</p>
-								<p><strong>Auto-Advance (Unique):</strong> Automatically clears the sequence for the next round after playback finishes.</p>
-								<p><strong>Practice Mode 🎓:</strong> Simulates the real machine so you can practice without paying for plays. The app plays a sequence, then you repeat it. Each number lights for 0.2 s followed by a 0.8 s pause (the Speed setting scales both), and each machine plays its whole sequence every round. In Simon Says each correct round adds one item; in Unique mode each round is a fresh random sequence. A wrong press replays the same round. Practice has its own control strip: <strong>▶</strong> starts every machine that hasn't started (staggered by the start offset), <strong>↻</strong> replays the selected machine, <strong>⟲</strong> resets everything to round 1, <strong>⌫</strong> deletes, <strong>⚙️</strong> opens Settings. Regular practice (Realistic and Split both off) uses the normal number pad as the machine and shows no sequence area. Delete steps back your last answer press.</p>
-								<p><strong>Realistic Practice:</strong> The colored lights replace the number pad. Pressing a light is how you answer the machine. With one machine each light also plays its mapped tone. 9-Key layout only; other layouts use regular practice.</p>
-								<p><strong>Practice Split:</strong> Machine section on top (on the left in landscape), then a sequence area, then the input pad with the control strip to its right. You answer the machine by pressing the machine section's buttons (colored lights if Realistic is on, numbered buttons if it is off). The input pad never answers anything: it only records what you observe into the sequence area, as you would track a real machine, and you can record while the machine is still playing. With two machines, tap a machine's row in the sequence area to choose which one the pad records into. Simon Says keeps your recording between rounds; Unique clears it each round. In split, ⌫ deletes the last recorded entry.</p>
-								<p><strong>Sound, answer timeout and Autoplay are one-machine features.</strong> With 2-4 machines playback is lights only: no voice, no tones, no Correct/Wrong. <em>Answer timeout</em> (Game tab: Unlimited, or 2 to 5 seconds, Unlimited by default): once the machine finishes, each number must be pressed within the time or the round fails and replays. Real piano mode times out after 2 seconds, so practice at 2 s to build real-world speed. <em>Autoplay</em> (General tab): with Split on and one machine, as soon as your recording is complete the app reads it back aloud and flashes the keys, so you can then play it on the machine. Autoplay does nothing outside Split.</p>
-								<p><strong>Practice machine count:</strong> 1 to 4 independent machines, each with its own sequence and round. A mistake on one never affects another. Without Split they sit in the input area in place of the number pad. Split supports 1 or 2 machines: side by side in portrait, stacked in landscape. 3 or 4 machines can't run in split for space reasons; use a second device to track them, entering the numbers you observe by hand. The devices do not pair or sync.</p><p><strong>Initial machine start offset:</strong> The delay between starting successive machines with ▶. It only staggers the first start; after that each machine runs on its own and the app never synchronizes them. Finding and holding a rhythm across machines is up to you. A common real-world approach is to enter about four or five numbers for one machine, then move to the next, finishing each about a second after the last.</p>
-								<p><strong>Touch to pause:</strong> While a sequence is playing back, pressing and holding anywhere on screen pauses it - lift your finger to resume right where it left off. Handy if something interrupts you mid-playback.</p>
-								<p><strong>AR playback pause:</strong> Same idea for AR video playback specifically - press and hold on the video to pause it, release to resume.</p>
-							</div>
-						</details>
-						<details class="group bg-white/5 rounded-lg border border-gray-700 open:bg-white/10 transition-colors">
-							<summary class="cursor-pointer p-3 font-bold select-none flex justify-between items-center text-green-400">
-								<span>▶️ Playback</span>
-								<span class="group-open:rotate-180 transition-transform">▼</span>
-							</summary>
-							<div class="p-3 text-xs opacity-90 space-y-3 border-t border-gray-700 mt-2 pt-2">
-								<p><strong>Autoplay:</strong> Automatically triggers playback the moment a sequence round is completed.</p>
-								<p><strong>Flash 👀:</strong> Visually highlights the number bubble during playback.</p>
-								<p><strong>Audio 👂:</strong> Reads the sequence aloud using the selected Voice Settings.</p>
-								<p><strong>Morse ✋:</strong> Triggers physical haptic vibrations mapped to dot/dash patterns for silent feedback.</p>
-								<p><strong>Speed:</strong> Multiplier for how fast the sequence is delivered.</p>
-								<p><strong>Pause:</strong> Injects a small or large delay between numbers.</p>
-								<p><strong>Chunk Size & Delay:</strong> Breaks long sequences into groups (e.g., 3 numbers at a time) with a forced breath/delay between chunks.</p>
-							</div>
-						</details>
-						<details class="group bg-white/5 rounded-lg border border-gray-700 open:bg-white/10 transition-colors">
-							<summary class="cursor-pointer p-3 font-bold select-none flex justify-between items-center text-purple-400">
-								<span>⚙️ General Tab (Toggles)</span>
-								<span class="group-open:rotate-180 transition-transform">▼</span>
-							</summary>
-							<div class="p-3 text-[11px] opacity-90 space-y-2 border-t border-gray-700 mt-2 pt-2">
-								<div class="grid grid-cols-2 gap-2 mt-2">
-									<div><strong>Timer ⏱️:</strong> Shows header stopwatch.</div>
-									<div><strong>Auto Timer:</strong> Starts stopwatch on input.</div>
-									<div><strong>Counter #:</strong> Shows tally counter.</div>
-									<div><strong>Auto Counter:</strong> Increments on input.</div>
-									<div><strong>Haptics 📳:</strong> Vibrate on button press.</div>
-									<div><strong>Show Intro:</strong> Launch setup modal on boot.</div>
-									<div><strong>Random Theme 🎲:</strong> Picks a random built-in or custom theme each time the app opens.</div>
-									<div><strong>Boss Mode 🌑:</strong> Shake to black out screen.</div>
-									<div><strong>BM Gestures:</strong> Automatic when Touch Gesture and Boss Mode are both on - no separate toggle needed.</div>
-									<div><strong>Auto Fit 📐:</strong> The Settings toggle only shows or hides its header button - tap that header button to size the sequence cards to the largest that still fits Row Max cards on one row, wherever you currently are (Portrait, Landscape, or Split Screen). Long-press the header button to hide it again (turns this toggle off) without coming back to Settings.</div>
-									<div><strong>Zoom 🔬:</strong> The Settings toggle only shows or hides its header button - tap that header button to maximize input button size, input font size, and sequence number size together, fit to whatever space is actually available right now. Long-press the header button to hide it again (turns this toggle off) without coming back to Settings.</div>
-									<div><strong>Shrink 🤏:</strong> The Settings toggle only shows or hides its header button - tap that header button to drop Sequence Size, Number Size, Input Font Size, and Button Size to their real minimums together. Leaves UI Scale and Header Size alone. Long-press the header button to hide it again (turns this toggle off) without coming back to Settings.</div>
-									<div><strong>Cycle Layout 🔲:</strong> The Settings toggle only shows or hides its header button - with 2+ machines on screen, tap that header button to step through every non-wasteful grid arrangement for the current machine count, overriding the automatic "closest to square" choice. Long-press to snap back to Automatic instead of hiding the button.</div>
-									<div><strong>Wake Lock 💡:</strong> Prevents screen sleeping.</div>
-									<div><strong>Do Not Disturb 🔕:</strong> Silences every interruption the app makes - toast popups, all vibration/haptics (including morse buzzes), and spoken audio. The Settings toggle only shows or hides its header button (🔕), right next to Full Screen - tap that header button to actually turn Do Not Disturb on and off. Off by default. Doesn't touch your phone's own system Do Not Disturb, which no web app can control.</div>
-									<div><strong>Picture in Picture 🪟:</strong> Opens a small always-on-top window showing your current sequence, so you can read it while using another app. View-only - you can't tap the sequence in the floating window. The Settings toggle only shows or hides its header button (🪟), placed last in the row - tap that header button to actually open or close Picture in Picture. While Split Screen is active specifically, this is fixed rather than configurable: the popup always shows Machine 1's sequence, and Machines 2-4 (if active) show in the regular sequence area instead. In Landscape and Portrait it shows whatever's on screen as normal.</div>
-									<div><strong>Pinned Mode 📌:</strong> Goes fullscreen and blocks the back gesture so you can't accidentally swipe out mid-sequence. The Settings toggle only shows or hides its header button (📌), right next to Full Screen - tap that header button to actually turn Pinned Mode on and off, or to leave once it's on. This is the app's own lock - it can't trigger Android's system screen pinning, which has no web API.</div>
-									<div><strong>Upside Down:</strong> Flips the visible UI 180° for a partner facing you - stays flipped correctly even if Portrait Lock is also locking the screen to portrait.</div>
-									<div><strong>Portrait Lock 🔒:</strong> The app starts unlocked so landscape mode is available right away. The Settings toggle only shows or hides its header button (🔒), right next to Upside Down - tap that header button to lock the screen to portrait and stop accidental rotation mid-game (button rings, matching every other active feature), tap again to allow free rotation (button goes dim, no ring). This is done by detecting the device's actual physical orientation and visually counter-rotating the interface to compensate, rather than relying on the phone's built-in rotation lock, which is unreliable on installed home-screen apps and often can't be overridden by the app at all once set.</div>
-									<div><strong>Full Screen:</strong> Hides browser bars.</div>
-									<div><strong>Eco Mode 🔋:</strong> Master on/off. What it actually does is fully configurable in its own accordion further down in General Settings - theme switching, wake lock limits, ambient light sensor, camera/mic quality, haptics strength, volume, and a real on-screen dim are all independently adjustable there, and every one of them genuinely does something (nothing in that section is just a label).</div>
-									<div><strong>Position Swap 🔄:</strong> Adds a header button that moves the input pad from the bottom of the screen to the top.</div>
-									<div><strong>Split Screen 🖥️:</strong> Adds a header button that turns Split Screen's own settings on or off (see the Landscape and Split Screen section further down) - a deliberate switch instead of trying to auto-detect a split percentage.</div>
-									<div><strong>Adjust Input Area ↔️ (Portrait):</strong> Turns on a draggable divider between the sequence area and the keypad in Portrait view specifically - drag the handle on the divider line itself to resize live. Landscape and Split Screen each have their own completely independent version of this inside their own accordion on the UI tab - this toggle never affects either of them.</div>
-									<div><strong>Bigger Buttons:</strong> Hides menus and makes each key perfectly square (as tall as it is wide) instead of a fixed height.</div>
-									<div><strong>Touch Gesture:</strong> Shows the transparent touch gesture pad (taps/swipes drawn anywhere on screen).</div>
-									<div><strong>Hand Gestures 🖐️:</strong> Master switch for the rear-camera hand tracking engine. Required for both per-key hand mapping and Hand Signals below.</div>
-									<div><strong>Hand Signals:</strong> Global camera gestures for Clear (🤌), Delete (👌), Play (🤘), Stop (✊) - needs Hand Gestures on too.</div>
-									<div><strong>AR Mode 📸:</strong> Rear-camera background. Needs HTTPS (or localhost) - camera permission can't be requested otherwise.</div>
-									<div><strong>AR Auto Close 🚪:</strong> Automatically closes the AR recording playback once it finishes. On by default - turn off to leave the player open after playback ends so you can rewatch or manually close it.</div>
-									<div><strong>Voice Input 🎤:</strong> Master switch for the microphone/speech recognizer. Required for both spoken numbers and Voice Commands below.</div>
-									<div><strong>Voice Commands:</strong> Say your trigger word then "play", "stop", "clear", or "delete" - needs Voice Input on too.</div>
-									<div><strong>Tone Cadence Mode 🎵:</strong> Hum or whistle notes (C D E F G A B C D) to enter 1-9. 9-Key input only for now; requires microphone access.</div>
-									<div><strong>Visual Input 📷:</strong> Uses the rear camera to read the machine’s 3×3 button lights. First open Advanced → Test &amp; Practice → Visual, start the camera, and drag around the keypad once to save its position. Then enable Visual Input in General and tap the 📷 header button during play. Keep the keypad inside the camera view; if it moves too far, stop and recalibrate. 9-Key input only. Camera permission and HTTPS are required.</div>
-									<div><strong>Advanced A/V Input ⚖️:</strong> Listens for the machine tones and watches its keypad lights together. When both sources agree, it combines their confidence; when they disagree, it favors the stronger weighted source only when the difference is clear, otherwise it waits. If one source is unavailable, a strong detection from the other can be used. Adjust A/V Confidence Weighting in Settings → Advanced → Sensitivity → Visual. Audio sensitivity is the General → Volume Threshold (dB) control; camera sensitivity is Visual Pulse Sensitivity in Advanced → Sensitivity. Use Advanced → Test &amp; Practice → A/V to run isolated agreement, disagreement, and fallback simulations that never enter a real game. 9-Key input only.</div>
-									<div><strong>Vol. Gesture:</strong> 3-finger twist adjusts volume.</div>
-									<div><strong>Speed Gesture:</strong> 2-finger twist adjusts speed.</div>
-									<div><strong>Auto Hide Header 👻:</strong> Hides header buttons until you touch the header area, or wave your hand near the top of the phone (proximity sensor, where supported) - they drop in, then float away again after 5 seconds of no activity there.</div>
-									<div><strong>Auto Bright ☀️:</strong> Reads your device's ambient light sensor and switches the display to the Sunlight theme in bright light - your actual theme choice underneath is untouched and comes back once light levels drop. Needs a browser with Ambient Light Sensor support, which most stock Android browsers don't ship by default.</div>
-									<div><strong>Auto Dark 🌙:</strong> Same idea as Auto Bright, but switches to Night Mode in the dark. Same sensor support caveat applies.</div>
-									<div><strong>Infinite Header Scroll:</strong> Keeps the header's icon row looping continuously when dragged, instead of stopping at the first/last icon.</div>
-									<div><strong>Input Regulator 🚦:</strong> Simon Says only - enforces a short cooldown per machine so the same slot can't be spammed faster than intended.</div>
-								</div>
-							</div>
-						</details>
-						<details class="group bg-white/5 rounded-lg border border-gray-700 open:bg-white/10 transition-colors">
-							<summary class="cursor-pointer p-3 font-bold select-none flex justify-between items-center text-cyan-400">
-								<span>📐 Landscape and Split Screen</span>
-								<span class="group-open:rotate-180 transition-transform">▼</span>
-							</summary>
-							<div class="p-3 text-xs opacity-90 space-y-3 border-t border-gray-700 mt-2 pt-2">
-								<p>Two separate accordions near the bottom of the <strong>UI</strong> tab in Settings - <strong>Landscape</strong> and <strong>Split Screen</strong>. Landscape switches automatically when you physically rotate the device, same as it always has. Split Screen doesn't auto-detect - it turns on when you tap its header button (General tab toggle to show it) and off again when you tap it a second time.</p>
-								<p><strong>🖥️ Split Screen button:</strong> Trying to automatically guess a real split-screen percentage turned out to be unreliable across browsers and devices - it depended on knowing the true screen size, which isn't always reported consistently. Rather than keep guessing, Split Screen is a deliberate, explicit switch: turn it on whenever you're actually in a split-screen or multi-window arrangement, and its own settings apply immediately - independent from both Portrait's and Landscape's. Turn it off to go back to normal.</p>
-								<p>Every real setting - UI Scale, Sequence Size, Row Max, Header/Number/Input Font/Button Size, Header Padding, Inputs Padding, and Adjust Input Area - lives directly inside its accordion now, alongside a live preview of the real app so you can see exactly what a change looks like. Completely independent per accordion - nothing here is shared with Portrait's own settings on the UI tab, or with the other accordion. Every change saves and applies the instant you make it - there's no separate Save step and nothing to lose by closing the accordion.</p>
-								<p><strong>Picture-in-Picture:</strong> Fixed, not configurable, while Split Screen is active - the popup always shows Machine 1's sequence, Machines 2-4 use the regular sequence area.</p>
-							</div>
-						</details>
-						<details class="group bg-white/5 rounded-lg border border-gray-700 open:bg-white/10 transition-colors">
-							<summary class="cursor-pointer p-3 font-bold select-none flex justify-between items-center text-lime-400">
-								<span>🔋 Eco Mode Settings</span>
-								<span class="group-open:rotate-180 transition-transform">▼</span>
-							</summary>
-							<div class="p-3 text-xs opacity-90 space-y-3 border-t border-gray-700 mt-2 pt-2">
-								<p>Its own accordion in General Settings, separate from the master Eco Mode on/off toggle above. Nothing here takes effect unless Eco Mode itself is turned on - and every setting below genuinely does something real once it is.</p>
-								<p><strong>Switch Theme + Eco Theme:</strong> Automatically switches to a genuinely dark theme (Night Mode, Dark, The Matrix, or Deep Forest - only real low-power options are offered) while Eco Mode is on, and restores whatever theme you were using the moment it turns back off.</p>
-								<p><strong>Limit Wake Lock:</strong> Releases the screen wake lock automatically after the time you pick, instead of holding it indefinitely - so Eco Mode doesn't quietly cancel out your phone's own screen timeout.</p>
-								<p><strong>Disable Ambient Light Sensor:</strong> Stops the light sensor's continuous polling (the one Auto Bright/Auto Dark use) to save real battery. Only has an effect on devices whose browser supports that sensor in the first place.</p>
-								<p><strong>Camera & Mic Quality:</strong> One dropdown that lowers resolution, frame rate, and microphone sample rate across every camera/mic feature at once - AR Camera, Hand Tracking, and Tone/Pitch input all read this same setting, so you only have to set it in one place.</p>
-								<p><strong>Haptics:</strong> Normal, Light (a shorter vibration), or Off - independent of the main Haptics toggle in General, this only changes vibration strength specifically while Eco Mode is active.</p>
-								<p><strong>Volume:</strong> Scales tone playback and spoken voice output down together.</p>
-								<p><strong>Screen Dim:</strong> A real on-screen dark overlay. Worth being upfront about: no web app can actually control your phone's hardware brightness, so this is an honest visual dim rather than a real hardware brightness change - still genuinely reduces the light coming off your screen, just via a different mechanism.</p>
-							</div>
-						</details>
-						<details class="group bg-white/5 rounded-lg border border-gray-700 open:bg-white/10 transition-colors">
-							<summary class="cursor-pointer p-3 font-bold select-none flex justify-between items-center text-yellow-400">
-								<span>🔍 UI Tab (Layout)</span>
-								<span class="group-open:rotate-180 transition-transform">▼</span>
-							</summary>
-							<div class="p-3 text-xs opacity-90 space-y-3 border-t border-gray-700 mt-2 pt-2">
-								<p>Theme and Font apply everywhere, same as always. Every sizing/layout dropdown below them, though, is Portrait's own setting specifically - Landscape and Split Screen each have their own completely independent copies inside their own accordion (bottom of this tab), including Header Padding and Inputs Padding.</p>
-								<p><strong>Theme 🎨:</strong> Pick a color scheme or open the Editor to create your own.</p>
-								<p><strong>Font 🔤:</strong> Swaps the app's typeface.</p>
-								<p><strong>Sequence Size:</strong> Scales the individual cards showing the remembered numbers, from 50% up to 300%.</p>
-								<p><strong>UI Scale:</strong> Zooms the entire interface in or out.</p>
-								<p><strong>Header Size:</strong> Independent scale for just the header's icon row, on top of UI Scale.</p>
-								<p><strong>Font Size:</strong> Independent scale for the keypad's number/control buttons and the Settings menu's text, on top of UI Scale.</p>
-								<p><strong>Number Size:</strong> Adjusts the font size of the text inside the sequence cards.</p>
-								<p><strong>Header Padding (Portrait):</strong> Extra space between the header and the sequence cards below it, on top of the small built-in gap that always keeps them from touching.</p>
-								<p><strong>Inputs Padding (Portrait):</strong> Extra space at the bottom of the keypad, in case your device's own navigation bar sits close enough to cover part of it.</p>
-								<p><strong>AR Playback Speed:</strong> The speed at which your recorded AR background clips play back.</p>
-								<p><strong>Resize Gesture:</strong> Maps the pinch-to-zoom gesture to scale the Global UI, the Sequence Cards, or disables it.</p>
-								<p><strong>Voice Trigger:</strong> The specific word the app listens for before logging your spoken numbers or a command (e.g., "Set 1 2 3" or "Set Play").</p>
-							</div>
-						</details>
-						<details class="group bg-white/5 rounded-lg border border-gray-700 open:bg-white/10 transition-colors">
-							<summary class="cursor-pointer p-3 font-bold select-none flex justify-between items-center text-red-400">
-								<span>🎛️ Mapping Tab</span>
-								<span class="group-open:rotate-180 transition-transform">▼</span>
-							</summary>
-							<div class="p-3 text-xs opacity-90 space-y-3 border-t border-gray-700 mt-2 pt-2">
-								<p><strong>Touch / Hand tabs:</strong> Switch between mapping touchscreen gestures and camera hand gestures to each key.</p>
-								<p><strong>9-Key / 12-Key / Piano accordions:</strong> Each tab has one accordion per layout. Open one to see that layout's Quick Preset picker plus every key's individual dropdown.</p>
-								<p><strong>Quick Presets ⚡:</strong> Bulk-assigns every key in that specific layout at once (e.g. "Finger Counts" for hand, "Taps" for touch) - individual keys can still be fine-tuned afterward. Every key is pre-assigned a sensible default the first time you open this tab.</p>
-								<p><strong>Key Mappings:</strong> Assign a specific touch-screen gesture or hand gesture to each individual keypad value.</p>
-								<p><strong>Haptic Output Mapping 📳:</strong> Its own accordion at the bottom of this tab, below the 9-Key/12-Key/Piano accordions - customize the dot/dash vibration pattern for each of the 12 possible values, used when the Playback section's Morse toggle is on.</p>
-								<p class="opacity-70">Tap Speed, Swipe Distance, and the gesture category filters moved to 🛠️ Advanced below.</p>
-							</div>
-						</details>
-						<details class="group bg-white/5 rounded-lg border border-gray-700 open:bg-white/10 transition-colors">
-							<summary class="cursor-pointer p-3 font-bold select-none flex justify-between items-center text-gray-400">
-								<span>🛠️ Advanced</span>
-								<span class="group-open:rotate-180 transition-transform">▼</span>
-							</summary>
-							<div class="p-3 text-xs opacity-90 space-y-3 border-t border-gray-700 mt-2 pt-2">
-								<p>Opens as its own tab in Settings, alongside Game/UI/General/Mapping. Holds the more technical, fine-tuning controls:</p>
-								<p><strong>Test &amp; Practice 🎯:</strong> Isolated tests for Hand, Touch, Voice, Tone, Visual, and Hybrid A/V input. The Tone test listens for individual notes and compares them with the speaker test. The Visual test opens the rear camera so you can outline the 3×3 keypad and check light detection. The A/V buttons simulate agreement, source weighting, conflicts, and single-source fallback; those simulations do not use the live camera or microphone and never enter a game. Test sessions stop when you leave the test area.</p>
-								<p><strong>Header 🔀:</strong> Sets the left-to-right order of header buttons using ▲/▼ next to each one. Only reorders - whether a button shows at all is still its own toggle in General.</p>
-								<p><strong>General Toggle Order 🔀:</strong> Sets the order every toggle appears in on the General tab, and can hide ones you never touch using the 👁️/🚫 button - a hidden toggle's setting stays exactly as it was, it's just not shown until you un-hide it here.</p>
-								<p><strong>Voice Settings 🗣️:</strong> Text-to-speech voice, Pitch/Speed/Volume, and saved voice profiles - moved here from General.</p>
-								<p><strong>Sensitivity 🎛️:</strong> Fine-tuning controls are grouped by input method. Tone Cadence Volume Threshold adjusts audio pickup; Visual Pulse Sensitivity adjusts how strong a keypad light change must be; A/V Confidence Weighting controls the relative influence of audio versus camera evidence (0% visual means audio-weighted, 100% visual means camera-weighted). Touch, Hand, and Voice have their own thresholds too. "Restore Defaults" resets the sensitivity values together (unavailable while sliders are locked).</p>
-								<p><strong>Populate Hand/Touch Gesture Menus:</strong> Two separate filter groups. Hand controls which pose/motion categories (Static Poses, Pinches, Finger Counts, Combos, Advanced Vision Shapes, Directional Swipes, Motion Transitions) show up in the Hand tab's dropdowns; Touch controls which touch categories (Taps, Swipes, Boomerangs, Chords, etc.) show up in the Touch tab's dropdowns.</p>
-								<p><strong>Backup / Restore 💾:</strong> One shared code box - Export fills it with your entire current configuration and copies it to your clipboard right away; paste someone else's code into the same box and tap Import to load it instead.</p>
-								<p><strong>Settings Presets 🎯:</strong> A dropdown of ready-made configurations, right below Backup / Restore. Pick one and tap Load to apply it immediately - no copying or pasting needed.</p>
-							</div>
-						</details>
-					</div>
+<p class="text-xs opacity-80 mb-3">Settings has three tabs: <strong>Game</strong>, <strong>General</strong> and <strong>Advanced</strong>. The icons along the top open the welcome screen 🏠, donations ☕, your redeem code 🆔, sharing 📤, feedback 💬 and this manual ❓. Along the bottom, ☢️ NUKE, 🔄 REFRESH and ⚠️ RESET are recovery tools (see the Buttons tab) and Exit closes Settings. Everything saves the moment you change it.</p>
+<details class="group bg-white/5 rounded-lg border border-gray-700 open:bg-white/10 transition-colors">
+<summary class="cursor-pointer p-3 font-bold select-none flex justify-between items-center text-blue-400">
+<span>🎮 Game Tab</span>
+<span class="group-open:rotate-180 transition-transform">▼</span>
+</summary>
+<div class="p-3 text-xs opacity-90 space-y-3 border-t border-gray-700 mt-2 pt-2">
+<p><strong>Profiles:</strong> Save and load a whole configuration (NEW / SAVE / RENAME / DELETE). The welcome screen has the same profile picker.</p>
+<p><strong>Theme 🎨:</strong> Pick a color scheme, or open the EDITOR to build your own (it can even build one from a photo). NEW / SAVE / RENAME / DELETE work like Profiles.</p>
+<p><strong>Input:</strong> Your layout.<br>• <em>9-Key:</em> 3x3 grid.<br>• <em>12-Key:</em> 3x4 grid.<br>• <em>Piano:</em> 7 white keys and 5 black keys.</p>
+<p><strong>Mode:</strong><br>• <em>Simon Says:</em> The sequence grows by one item each round and plays from the start.<br>• <em>Unique:</em> A fresh sequence each round.</p>
+<p><strong>Machines:</strong> How many independent sequences the normal game tracks, up to 4. Practice has its own Practice Machines setting.</p>
+<p><strong>Length:</strong> The longest sequence a machine will hold.</p>
+<p><strong>Speed:</strong> Playback speed multiplier, 75% to 150%. Practice uses it as well.</p>
+<p><strong>Pause / Chunk Size / Delay:</strong> Chunk Size breaks a readout into groups. Pause is the gap between one machine's chunk and the next machine's chunk. Delay is the gap before the readout moves on to the next chunk round.</p>
+<p><strong>Auto-Advance (Unique):</strong> Clears the sequence and starts the next round after playback finishes.</p>
+<p><strong>Font 🔤:</strong> Swaps the app's typeface.</p>
+<p><strong>Sizing dropdowns:</strong> Sequence Size (number cards, 50% to 300%), UI Scale (the whole interface), Header Size (the header icons), Font Size (keypad and Settings text), Number Size (text inside the cards), Input Font Size, Button Size, Row Max (how many cards fit on a row; ignored with 2+ machines), Header Padding (extra gap under the header) and Inputs Padding (extra space under the keypad, for devices whose navigation bar covers it). These are <strong>Portrait's own</strong> sizes. Landscape and Split Screen keep separate copies in Advanced.</p>
+<p><strong>AR Playback Speed:</strong> Speed of the recorded AR clips.</p>
+<p><strong>Resize Gesture:</strong> What pinching does: scale the whole UI, scale only the cards, or nothing.</p>
+<p><strong>Voice Trigger:</strong> The word the app listens for before a spoken number or command (for example "Set 1 2 3").</p>
+<p><strong>Practice settings:</strong> Practice Mode, Realistic Practice, Practice Split, Practice Machines, start offset, answer timeout and quick fail are covered in the 🎓 Practice section below.</p>
+<p><strong>Touch to pause:</strong> While a sequence plays back, press and hold anywhere to pause it; lift to resume.</p>
+<p><strong>AR playback pause:</strong> Press and hold the video to pause AR playback; release to resume.</p>
+</div>
+</details>
+<details class="group bg-white/5 rounded-lg border border-gray-700 open:bg-white/10 transition-colors">
+<summary class="cursor-pointer p-3 font-bold select-none flex justify-between items-center text-emerald-400">
+<span>🎓 Practice</span>
+<span class="group-open:rotate-180 transition-transform">▼</span>
+</summary>
+<div class="p-3 text-xs opacity-90 space-y-3 border-t border-gray-700 mt-2 pt-2">
+<p><strong>Practice Mode 🎓:</strong> Simulates the real machine so you can practice without paying for plays. The app plays a sequence, then you repeat it. Each number lights for 0.2 s followed by a 0.8 s pause (the Speed setting scales both), and every machine plays its whole sequence each round. Simon Says adds one item per correct round; Unique makes a fresh sequence each round. Practice has its own control strip: <strong>▶</strong> starts every machine that hasn't started (staggered by the start offset), <strong>↻</strong> replays the selected machine, <strong>⟲</strong> resets everything to round 1, <strong>⌫</strong> deletes and <strong>⚙️</strong> opens Settings.</p>
+<p><strong>Regular practice</strong> (Realistic and Split both off): the normal number pad is the machine, with no sequence area. With 2 to 4 machines, one button group per machine replaces the pad. Delete steps back your last answer press.</p>
+<p><strong>Realistic Practice:</strong> The machine looks like the real thing. On 9-Key it is nine colored lights, on Piano it is a keyboard. You answer by pressing the machine's own lights or keys, and with one machine each one plays its tone. Other layouts use regular practice.</p>
+<p><strong>Practice Split:</strong> Machine section on top (on the left in landscape), then a sequence area, then the input pad with the control strip to its right. You answer by pressing the machine section's buttons. The input pad never answers anything: it only records what you observe into the sequence area, as you would track a real machine, and you can record while the machine is still playing. With two machines, tap a machine's row in the sequence area to choose which one the pad records into. Simon Says keeps your recording between rounds; Unique clears it each round. In split, ⌫ deletes the last recorded entry.</p>
+<p><strong>Answer timeout:</strong> Unlimited (default), or 2 to 5 seconds. Once the machine finishes, each number must be pressed within the time or you miss. Real piano mode times out after 2 seconds, so practice at 2 s. One machine only.</p>
+<p><strong>Quick fail:</strong> Off by default. When on, a miss (a wrong press or a timeout) ends that machine's run with no second chance and it goes back to round 1. When off, a miss replays the same round.</p>
+<p><strong>One-machine features:</strong> Sound (voice, tones, Correct/Wrong), the answer timeout and Autoplay only work with one machine. With 2 to 4 machines playback is lights only. <em>Autoplay</em> (General tab): with Split on and one machine, as soon as your recording is complete the app reads it back aloud and flashes the keys, so you can then play it on the machine.</p>
+<p><strong>Practice Machines:</strong> 1 to 4 independent machines, each with its own sequence and round. A miss on one never affects another. Split supports 1 or 2 machines: side by side in portrait, stacked in landscape. 3 or 4 machines can't run in split for space reasons; use a second device to track them, entering the numbers you observe by hand. The devices do not pair or sync.</p>
+<p><strong>Initial machine start offset:</strong> The delay between starting successive machines with ▶. It only staggers the first start; after that each machine runs on its own. Finding and holding a rhythm across machines is up to you. A common real-world approach is to enter four or five numbers for one machine, then move to the next, finishing each about a second after the last.</p>
+<p><strong>Screen fit:</strong> Practice reads your screen size and scales the machines, sequence numbers and input area to fit, and re-fits when you rotate.</p>
+</div>
+</details>
+<details class="group bg-white/5 rounded-lg border border-gray-700 open:bg-white/10 transition-colors">
+<summary class="cursor-pointer p-3 font-bold select-none flex justify-between items-center text-purple-400">
+<span>⚙️ General Tab (Toggles)</span>
+<span class="group-open:rotate-180 transition-transform">▼</span>
+</summary>
+<div class="p-3 text-[11px] opacity-90 space-y-3 border-t border-gray-700 mt-2 pt-2">
+<p>Each switch here either turns a feature on or decides whether its header button is shown. Tap the header button to use the feature. You can reorder or hide switches in Advanced → General Toggle Order.</p>
+<div class="grid grid-cols-2 gap-2 mt-2">
+<div><strong>Header buttons:</strong> Play ▶️, Delete ⌫, Undo ↩️, Notepad 📝, Settings ⚙️, Help 📚, Redeem 🆔, Share 📤, Theme Cycle 🎨, Cycle Input 🔀, Mode Switch 🎮, Add Machine ➕, UI Size 🔍±, Sequence Size 🔢±, Volume 🔊± and Speed 🐇± each only show or hide their header button. The Buttons tab explains what each does.</div>
+<div><strong>Auto Hide Header 👻:</strong> Hides the header until you touch it (or wave near the top of the phone, where the proximity sensor exists); it hides again after 5 seconds.</div>
+<div><strong>Infinite Header Scroll ♾️:</strong> The header row loops continuously when dragged.</div>
+<div><strong>Flick Header Buttons 💨:</strong> Press and hold a header button, then flick it away to hide it.</div>
+<div><strong>Restore Header Gesture 🪄:</strong> Hold two fingers apart on the header, then drag down to bring flicked buttons back.</div>
+<div><strong>Hide Intro:</strong> Skips the welcome screen when the app opens.</div>
+<div><strong>Auto Fit 📐:</strong> Shows its header button. Tapping it sizes the cards to the largest that fits Row Max per row in the layout you are in. Long-press the button to hide it again.</div>
+<div><strong>Zoom 🔬:</strong> Header button that maximizes input button size, input font and number size to the available space. Long-press hides it.</div>
+<div><strong>Shrink 🤏:</strong> Header button that drops Sequence Size, Number Size, Input Font Size and Button Size to their minimums. Long-press hides it.</div>
+<div><strong>Cycle Layout 🔲:</strong> Header button for 2+ machines: steps through the grid arrangements. Long-press returns to Automatic.</div>
+<div><strong>Adjust Input Area ↔️ (Portrait):</strong> Adds a draggable divider between the sequence area and the keypad in portrait. Landscape and Split Screen have their own version in Advanced.</div>
+<div><strong>Autoplay:</strong> Plays the sequence back automatically once a round is complete. Long-press ▶ toggles it. In Practice it reads back your recording (see Practice).</div>
+<div><strong>Flash 👀:</strong> Highlights the number during playback.</div>
+<div><strong>Audio 👂:</strong> Reads the sequence aloud using the Voice Settings.</div>
+<div><strong>Morse ✋:</strong> Vibrates dot/dash patterns for silent playback.</div>
+<div><strong>Haptics 📳:</strong> Vibrates on button press.</div>
+<div><strong>Input Regulator 🚦:</strong> Simon Says only: a short cooldown per machine so one slot can't be spammed.</div>
+<div><strong>Timer ⏱️ / Counter #:</strong> Header stopwatch and tally. Tap to start/stop or add; long-press to reset. Auto Timer and Auto Counter start or increment on the first input.</div>
+<div><strong>Random Theme 🎲:</strong> A random theme each time the app opens.</div>
+<div><strong>Auto Bright ☀️ / Auto Dark 🌙:</strong> Switch to Sunlight or Night Mode from the ambient light sensor, then back. Needs a browser with that sensor, which many don't ship.</div>
+<div><strong>Boss Mode 🌑:</strong> Shake to black out the screen. With Touch Gesture on, gestures still enter numbers while it is black.</div>
+<div><strong>Eco Mode 🔋:</strong> Master switch. What it does is set in Advanced → Eco Mode.</div>
+<div><strong>Wake Lock 💡:</strong> Keeps the screen awake.</div>
+<div><strong>Do Not Disturb 🔕:</strong> Header button that silences toasts, all vibration and spoken audio. Off at every launch. It doesn't touch your phone's own Do Not Disturb.</div>
+<div><strong>Full Screen 🔲:</strong> Hides the browser bars.</div>
+<div><strong>Pinned Mode 📌:</strong> Header button for fullscreen plus a back-gesture block. Off at every launch. It can't trigger Android's own screen pinning.</div>
+<div><strong>Portrait Lock 🔒 / Landscape Lock 🔐:</strong> Header buttons that hold the layout in portrait or landscape however you rotate the device. Only one lock can be on at a time.</div>
+<div><strong>Upside Down 🙃:</strong> Flips the interface 180° for a partner facing you.</div>
+<div><strong>Bigger Buttons:</strong> Hides menus and makes every key square.</div>
+<div><strong>Position Swap 🔄:</strong> Header button that moves the input pad to the top.</div>
+<div><strong>Split Screen 🖥️:</strong> Header button that switches Split Screen's own settings on or off (see Landscape and Split Screen).</div>
+<div><strong>Picture in Picture 🪟:</strong> Header button for a small always-on-top window showing your sequence. With Split Screen on it always shows Machine 1.</div>
+<div><strong>AR Mode 📸 / AR Auto Close 🚪:</strong> Rear-camera background with recording (HTTPS needed). Auto Close shuts the playback when it ends.</div>
+<div><strong>Voice Input 🎤 / Voice Commands:</strong> Spoken numbers, and play / stop / clear / delete after your trigger word. Commands need Voice Input on.</div>
+<div><strong>Vol. Gesture 🔊 / Speed Gesture ⚡:</strong> A 3-finger twist adjusts volume; a 2-finger twist adjusts speed.</div>
+<div><strong>Tone Cadence Mode 🎵:</strong> Hum or whistle notes (C D E F G A B C D) to enter 1-9. 9-Key only; needs the microphone.</div>
+<div><strong>Visual Input 📷:</strong> Reads the machine's 3x3 lights with the rear camera. Calibrate first in Advanced → Test &amp; Practice → Visual, then tap the 📷 header button. 9-Key only.</div>
+<div><strong>Advanced A/V Input ⚖️:</strong> Combines tone and camera detection. Weighting is in Advanced → Sensitivity; audio sensitivity is the Tone Cadence Volume Threshold there and camera sensitivity is Visual Pulse Sensitivity. 9-Key only.</div>
+<div><strong>Touch Gesture:</strong> Shows the transparent gesture pad.</div>
+<div><strong>Hand Gestures 🖐️:</strong> Master switch for front-camera hand tracking. Needed for hand mapping and Hand Signals.</div>
+<div><strong>Hand Signals 🖐️:</strong> Two-hand shortcuts: both fists clear, both thumbs down delete, both thumbs up play, both palms stop.</div>
+<div><strong>Hand Skeleton Overlay 🦴:</strong> Draws the tracked hand over the screen.</div>
+<div><strong>Swap Left/Right Hands 🔄:</strong> Flips which hand reads as left or right if detection comes out backwards.</div>
+</div>
+</div>
+</details>
+<details class="group bg-white/5 rounded-lg border border-gray-700 open:bg-white/10 transition-colors">
+<summary class="cursor-pointer p-3 font-bold select-none flex justify-between items-center text-gray-400">
+<span>🛠️ Advanced Tab</span>
+<span class="group-open:rotate-180 transition-transform">▼</span>
+</summary>
+<div class="p-3 text-xs opacity-90 space-y-3 border-t border-gray-700 mt-2 pt-2">
+<p>Fine-tuning and technical controls, as accordions:</p>
+<p><strong>Test &amp; Practice 🎯:</strong> Isolated tests for Hand, Touch, Voice, Tone, Visual and A/V input. They never touch your real game and stop when you leave.</p>
+<p><strong>Header 🔀:</strong> Drag or use ▲/▼ to set the order of header buttons. Whether a button shows is still its own General toggle.</p>
+<p><strong>General Toggle Order 🔀:</strong> The same for the General tab, and the 👁️/🚫 button hides switches you never use (a hidden switch keeps its setting).</p>
+<p><strong>Sensitivity 🎛️:</strong> Sliders for Touch, Hand, Voice, Tone Cadence (Volume Threshold) and Visual Pulse, plus A/V Confidence Weighting. 🔒 Lock Sliders prevents accidental changes, and Restore Defaults resets them (unlock first).</p>
+<p><strong>Populate Gesture Menus 🔍:</strong> Choose which hand and touch gesture categories appear in the mapping dropdowns.</p>
+<p><strong>Touch Gesture Mapping 👆 / Hand Gesture Mapping ✋:</strong> Pick the 9-Key, 12-Key or Piano tab, then assign a gesture to each key. Use the Active Preset picker (built-in presets and your own "My Setups") with NEW / SAVE / RENAME / DELETE to assign a whole layout at once. Every hand pose also has an Any / Left / Right selector.</p>
+<p><strong>Voice Settings 🗣️:</strong> Voice Profile presets, the System Voice (⭐ marks natural voices), Pitch / Speed / Volume (browser voice only) and Voice Character, which shapes the recorded voice pack.</p>
+<p><strong>Haptic Output Mapping 📳:</strong> Set the dot/dash vibration pattern for each of the 12 values, used by Morse.</p>
+<p><strong>Backup &amp; Restore 💾:</strong> Export copies your whole configuration as a code (and to the clipboard); paste a code and tap Import to load one. Settings Presets loads a ready-made configuration from a dropdown.</p>
+</div>
+</details>
+<details class="group bg-white/5 rounded-lg border border-gray-700 open:bg-white/10 transition-colors">
+<summary class="cursor-pointer p-3 font-bold select-none flex justify-between items-center text-cyan-400">
+<span>📐 Landscape and Split Screen</span>
+<span class="group-open:rotate-180 transition-transform">▼</span>
+</summary>
+<div class="p-3 text-xs opacity-90 space-y-3 border-t border-gray-700 mt-2 pt-2">
+<p>Two accordions in the <strong>Advanced</strong> tab: <strong>Landscape</strong> and <strong>Split Screen</strong>. Landscape switches on automatically when you rotate the device. Split Screen only switches on when you tap its header button (turn on the General toggle to show it) and off when you tap it again.</p>
+<p>Each accordion has its own UI Scale, Sequence Size, Row Max, Header / Number / Input Font / Button Size, Header Padding, Inputs Padding and Adjust Input Area, with a live preview of the real app. They are independent of Portrait's settings in the Game tab and of each other, and every change saves instantly.</p>
+<p>With Split Screen on, Picture-in-Picture always shows Machine 1; Machines 2-4 stay in the regular sequence area.</p>
+<p><strong>Autosize 📐</strong> (welcome screen) runs Auto Fit and Zoom for portrait, landscape and split once, so you start with sensible sizes.</p>
+</div>
+</details>
+<details class="group bg-white/5 rounded-lg border border-gray-700 open:bg-white/10 transition-colors">
+<summary class="cursor-pointer p-3 font-bold select-none flex justify-between items-center text-lime-400">
+<span>🔋 Eco Mode</span>
+<span class="group-open:rotate-180 transition-transform">▼</span>
+</summary>
+<div class="p-3 text-xs opacity-90 space-y-3 border-t border-gray-700 mt-2 pt-2">
+<p>An accordion in the <strong>Advanced</strong> tab. It only does anything while the Eco Mode switch in General is on.</p>
+<p><strong>Switch Theme / Eco Theme:</strong> Swaps to a dark low-power theme and restores yours afterward.</p>
+<p><strong>Limit Wake Lock:</strong> Releases the screen wake lock after the time you pick.</p>
+<p><strong>Disable Ambient Light Sensor:</strong> Stops the light sensor's constant polling.</p>
+<p><strong>Camera &amp; Mic Quality:</strong> Lowers resolution, frame rate and sample rate for AR, hand tracking and tone input together.</p>
+<p><strong>Haptics:</strong> Normal, Light or Off while Eco Mode is on.</p>
+<p><strong>Volume:</strong> Scales tone and voice output down.</p>
+<p><strong>Screen Dim:</strong> A real on-screen dim. Web apps can't set hardware brightness, so this is a visual overlay.</p>
+</div>
+</details>
+</div>
 					<div id="tab-help-vision" class="tab-content space-y-4">
 						<div class="bg-blue-900/30 p-3 rounded-lg border border-blue-500/30">
 							<strong class="text-blue-300 block mb-1">🖐️ Front Camera AI Tracking</strong>
@@ -1872,7 +1851,7 @@
 						</div>
 						<div class="text-xs space-y-2 opacity-90 bg-black/20 p-3 rounded">
 							<p><strong>🎛️ Per-Key Mapping (customizable):</strong></p>
-							<p class="opacity-80">Each keypad value can be assigned its own hand pose or motion - Settings → Mapping → Hand tab → open the 9-Key/12-Key/Piano accordion for your layout. Apply a Quick Preset (like "Finger Counts") to assign every key at once, or set individual keys by hand. Which of the 7 categories below show up in those dropdowns is controlled in 🛠️ Advanced.</p>
+							<p class="opacity-80">Each keypad value can be assigned its own hand pose or motion - Settings → Advanced → Hand Gesture Mapping → the 9-Key/12-Key/Piano tab for your layout. Apply a preset (like "Finger Counts") to assign every key at once, or set individual keys by hand. Which of the 7 categories below show up in those dropdowns is controlled in 🛠️ Advanced.</p>
 							<p class="opacity-80">Next to each pose is a hand selector (✋ Any / 👈 Left / 👉 Right). Leave it on Any to trigger with either hand, or pick Left/Right to make the same pose do different things depending on which hand you use - e.g. a left-hand fist for one key and a right-hand fist for another. If the detected hand comes out backwards on your device, flip "Swap Left/Right Hands 🔄" in Settings → General (the Hand test in Advanced shows which hand is being detected).</p>
 						</div>
 						<div class="text-xs space-y-2 opacity-90 bg-black/20 p-3 rounded">
@@ -1907,7 +1886,7 @@
 					<div id="tab-help-gestures" class="tab-content space-y-4">
 						<div class="bg-gray-800 p-2 rounded border border-gray-600">
 							<strong class="text-white text-xs block mb-1">The Gesture Pad</strong>
-							<p class="text-[10px] opacity-70">These touch commands work on the transparent "Gesture Pad" (opened via the 🗒️ icon) or when Boss Mode Gestures are enabled. Assign any of them to a keypad value in Settings → Mapping → Touch tab; a Quick Preset can assign a whole layout at once. There are 100+ individually-named gestures across 7 categories - too many to list one by one, so this explains how the names are built, plus real examples from each category.</p>
+							<p class="text-[10px] opacity-70">These touch commands work on the transparent "Gesture Pad" (opened via the 🗒️ icon) or when Boss Mode Gestures are enabled. Assign any of them to a keypad value in Settings → Advanced → Touch Gesture Mapping; a preset can assign a whole layout at once. There are 100+ individually-named gestures across 7 categories - too many to list one by one, so this explains how the names are built, plus real examples from each category.</p>
 						</div>
 						<div class="bg-blue-900/30 p-3 rounded-lg border border-blue-500/30">
 							<strong class="text-blue-300 block mb-1">🧩 How the names are built</strong>
@@ -2034,7 +2013,7 @@
 							<p><strong>💡 Tips:</strong></p>
 							<ul class="list-disc pl-4 space-y-1">
 								<li>Needs microphone permission, and picks up any sound source loud enough - humming, whistling, or a played note all work.</li>
-								<li>The Volume Threshold (dB) control is in Settings → General. Tone, Visual, Hand, Touch, and Voice sensitivity controls are in Settings → Advanced → Sensitivity. A/V Confidence Weighting is under Settings → Advanced → Sensitivity → Visual Input / Hybrid.</li>
+								<li>The Volume Threshold (dB) control is in Settings → Advanced → Sensitivity → Tone Cadence. Tone, Visual, Hand, Touch, and Voice sensitivity controls are in Settings → Advanced → Sensitivity. A/V Confidence Weighting is under Settings → Advanced → Sensitivity → Visual Input / Hybrid.</li>
 								<li>Open Settings → Advanced → Test &amp; Practice → Tone. Start the mic test, then use Speaker Test Sequence to play a sequence through the phone speaker. Heard History shows which notes the microphone detected; the test never enters your live game.</li>
 								<li>The current nine-button mapping is fixed: 1=C4 (261.63 Hz), 2=D4 (293.66 Hz), 3=E4 (329.63 Hz), 4=F4 (349.23 Hz), 5=G4 (392.00 Hz), 6=A4 (440 Hz), 7=B4 (493.88 Hz), 8=C5 (523.25 Hz), and 9=D5 (587.33 Hz).</li>
 							</ul>

@@ -2302,11 +2302,11 @@
 			<div id="lightbox-modal" style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 9999;" class="fixed inset-0 bg-black bg-opacity-95 flex flex-col items-center justify-center transition-opacity duration-300 opacity-0 pointer-events-none">
 				<button id="close-lightbox-btn" onclick="closeLightbox()" class="absolute top-4 right-4 bg-gray-800 text-white rounded-full w-12 h-12 flex items-center justify-center font-bold text-2xl shadow-lg border border-gray-600 active:bg-gray-700 z-50">✕</button>
 
-				<button id="lb-prev" onclick="lightboxStep(-1)" aria-label="Previous screenshot" class="absolute left-2 top-1/2 -translate-y-1/2 bg-gray-800 bg-opacity-80 text-white rounded-full w-12 h-12 flex items-center justify-center font-bold text-3xl shadow-lg border border-gray-600 active:bg-gray-700 z-50">‹</button>
-				<button id="lb-next" onclick="lightboxStep(1)" aria-label="Next screenshot" class="absolute right-2 top-1/2 -translate-y-1/2 bg-gray-800 bg-opacity-80 text-white rounded-full w-12 h-12 flex items-center justify-center font-bold text-3xl shadow-lg border border-gray-600 active:bg-gray-700 z-50">›</button>
+				<button id="lb-prev" onclick="lightboxStep(-1)" aria-label="Previous screenshot" style="position:fixed;top:50%;width:48px;height:48px;margin-top:-24px;border-radius:9999px;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:700;line-height:1;color:#fff;background:rgba(31,41,55,.85);border:1px solid #4b5563;z-index:10000;left:8px;">‹</button>
+				<button id="lb-next" onclick="lightboxStep(1)" aria-label="Next screenshot" style="position:fixed;top:50%;width:48px;height:48px;margin-top:-24px;border-radius:9999px;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:700;line-height:1;color:#fff;background:rgba(31,41,55,.85);border:1px solid #4b5563;z-index:10000;right:8px;">›</button>
 				<div class="relative w-full max-w-5xl h-[85vh] flex flex-col items-center justify-center p-4">
 					<img id="lightbox-img" src="" alt="Full size screenshot" class="max-w-full max-h-full object-contain rounded-lg shadow-2xl transition-transform duration-200">
-					<div id="lightbox-caption" class="text-white text-sm font-bold bg-gray-900 bg-opacity-80 px-6 py-2 rounded-full border border-gray-700 mt-4 text-center shadow-lg" style="transition: opacity .6s"></div>
+					<div id="lightbox-caption" style="position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);max-width:80vw;z-index:10001;pointer-events:none;transition:opacity .6s;padding:14px 22px;border-radius:16px;background:rgba(0,0,0,.78);border:1px solid #4b5563;color:#fff;font-size:16px;font-weight:700;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.6);"></div>
 				</div>
 			</div>
 

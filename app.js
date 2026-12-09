@@ -2,7 +2,7 @@
 // modal's live iframe, ?vpPreview=1&vpBucket=split66 (etc) forces detectViewportBucket() to
 // report that bucket regardless of the real device's screen/window ratio, so the preview can
 // show any bucket without physically resizing the browser window.
-window.__fmBuildMarker = 'v169-practice-tempo-intermission';
+window.__fmBuildMarker = 'v170-practice-cursor-wrap';
 (function() {
 	try {
 		const params = new URLSearchParams(location.search);
@@ -7040,7 +7040,8 @@ function practiceRecord(v) {
 	if (m.rec.length >= m.seq.length && prM.length === 1 && appSettings.runtimeSettings.isAutoplayEnabled) { prRbPending = true; practiceMaybeReadback(); }
 	/* Alternate: after every entry the cursor moves to the other machine that still has room (1,2,1,2...). */
 	const nx = practiceNextOpenRec(t);
-	prTarget = nx >= 0 ? nx : t;
+	/* Nothing else open: stay while this machine still has room, otherwise wrap to machine 1 so the next round starts there. */
+	prTarget = nx >= 0 ? nx : (m.rec.length < m.seq.length ? t : 0);
 	renderUI();
 }
 function practiceNative(v) {

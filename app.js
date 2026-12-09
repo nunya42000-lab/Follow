@@ -2,7 +2,7 @@
 // modal's live iframe, ?vpPreview=1&vpBucket=split66 (etc) forces detectViewportBucket() to
 // report that bucket regardless of the real device's screen/window ratio, so the preview can
 // show any bucket without physically resizing the browser window.
-window.__fmBuildMarker = 'v168-practice-quickfail';
+window.__fmBuildMarker = 'v169-practice-tempo-intermission';
 (function() {
 	try {
 		const params = new URLSearchParams(location.search);
@@ -521,6 +521,10 @@ const DEFAULT_PROFILE_SETTINGS = {
 	practiceStartOffsetMs: 1000,
 	practiceAnswerTimeoutSec: 0,
 	practiceQuickFail: false,
+	practiceTempoMs: 1000,
+	practiceEchoInput: false,
+	practiceInterEvery: 0,
+	practiceInterSec: 30,
 	isAutoplayEnabled: false,
 	isFlashEnabled: false,
 	isAudioEnabled: false,
@@ -1094,6 +1098,8 @@ class TouchGestureEngine {
 		// misses it and the press gets treated as the start of a body gesture.
 		if (e.target.closest && e.target.closest('button') && !document.body.classList.contains('input-gestures-mode')) return;
 		if (e.target.closest && e.target.closest('#header-btn-row')) return;
+		// Practice Split: the gesture pad only owns its own input area, never the machine buttons or controls.
+		if (document.body.classList.contains('practice-split-active') && document.body.classList.contains('input-gestures-mode') && !(e.target.closest && e.target.closest('#gesture-pad-wrapper'))) return;
 		this.activePointers[e.pointerId] = {
 			id: e.pointerId,
 			pts: [{ x: e.clientX, y: e.clientY, t: Date.now() }],
@@ -2038,7 +2044,7 @@ class SettingsManager {
 			voicePitch: document.getElementById('voice-pitch'), voiceRate: document.getElementById('voice-rate'), voiceVolume: document.getElementById('voice-volume'), voiceTestBtn: document.getElementById('test-voice-btn'), voiceNameSelect: document.getElementById('voice-name-select'),
 			settingsModal: document.getElementById('settings-modal'), themeSelect: document.getElementById('theme-select'), themeAdd: document.getElementById('theme-add'), themeRename: document.getElementById('theme-rename'), themeDelete: document.getElementById('theme-delete'), themeSave: document.getElementById('theme-save'), randomThemeToggle: document.getElementById('randomThemeToggle'), autoHideHeaderToggle: document.getElementById('autoHideHeaderToggle'), skeletonDebugToggle: document.getElementById('skeletonDebugToggle'), fontSelect: document.getElementById('font-select'),
 			configSelect: document.getElementById('config-select'), quickConfigSelect: document.getElementById('quick-config-select'), quickPresetSelect: document.getElementById('quick-preset-select'), configAdd: document.getElementById('config-add'), configRename: document.getElementById('config-rename'), configDelete: document.getElementById('config-delete'), configSave: document.getElementById('config-save'),
-			input: document.getElementById('input-select'), mode: document.getElementById('mode-select'), practiceMode: document.getElementById('practice-mode-toggle'), realisticPractice: document.getElementById('realistic-practice-toggle'), practiceSplit: document.getElementById('practice-split-toggle'), practiceMachines: document.getElementById('practice-machines-select'), practiceStartOffset: document.getElementById('practice-start-offset-select'), practiceTimeout: document.getElementById('practice-timeout-select'), practiceQuickFail: document.getElementById('practice-quickfail-toggle'), machines: document.getElementById('machines-select'), seqLength: document.getElementById('seq-length-select'),
+			input: document.getElementById('input-select'), mode: document.getElementById('mode-select'), practiceMode: document.getElementById('practice-mode-toggle'), realisticPractice: document.getElementById('realistic-practice-toggle'), practiceSplit: document.getElementById('practice-split-toggle'), practiceMachines: document.getElementById('practice-machines-select'), practiceStartOffset: document.getElementById('practice-start-offset-select'), practiceTimeout: document.getElementById('practice-timeout-select'), practiceQuickFail: document.getElementById('practice-quickfail-toggle'), practiceTempo: document.getElementById('practice-tempo-select'), practiceEcho: document.getElementById('practice-echo-toggle'), practiceInterEvery: document.getElementById('practice-inter-every-select'), practiceInterSec: document.getElementById('practice-inter-sec-select'), machines: document.getElementById('machines-select'), seqLength: document.getElementById('seq-length-select'),
 			autoClear: document.getElementById('autoclear-toggle'), autoplay: document.getElementById('autoplay-toggle'), flash: document.getElementById('flash-toggle'),
 			pause: document.getElementById('pause-select'), audio: document.getElementById('audio-toggle'), hapticMorse: document.getElementById('haptic-morse-toggle'), playbackSpeed: document.getElementById('playback-speed-select'), chunk: document.getElementById('chunk-select'), delay: document.getElementById('delay-select'), haptics: document.getElementById('hapticsToggle'),
 			speedTouchGesturesToggle: document.getElementById('speedToggle'),
@@ -3658,6 +3664,10 @@ class SettingsManager {
 		if (this.dom.practiceStartOffset) this.dom.practiceStartOffset.onchange = (e) => { this.appSettings.runtimeSettings.practiceStartOffsetMs = Math.max(0, Math.min(5000, Number(e.target.value) || 0)); this.callbacks.onSave(); };
 		if (this.dom.practiceTimeout) this.dom.practiceTimeout.onchange = (e) => { const v = Number(e.target.value) || 0; this.appSettings.runtimeSettings.practiceAnswerTimeoutSec = (v >= 2 && v <= 5) ? v : 0; this.callbacks.onSave(); };
 		if (this.dom.practiceQuickFail) this.dom.practiceQuickFail.onchange = (e) => { this.appSettings.runtimeSettings.practiceQuickFail = !!e.target.checked; this.callbacks.onSave(); };
+		if (this.dom.practiceEcho) this.dom.practiceEcho.onchange = (e) => { this.appSettings.runtimeSettings.practiceEchoInput = !!e.target.checked; this.callbacks.onSave(); };
+		if (this.dom.practiceTempo) this.dom.practiceTempo.onchange = (e) => { this.appSettings.runtimeSettings.practiceTempoMs = Math.max(300, Number(e.target.value) || 1000); this.callbacks.onSave(); };
+		if (this.dom.practiceInterEvery) this.dom.practiceInterEvery.onchange = (e) => { this.appSettings.runtimeSettings.practiceInterEvery = Math.max(0, Math.min(5, parseInt(e.target.value, 10) || 0)); this.callbacks.onSave(); };
+		if (this.dom.practiceInterSec) this.dom.practiceInterSec.onchange = (e) => { this.appSettings.runtimeSettings.practiceInterSec = Math.max(5, Math.min(30, parseInt(e.target.value, 10) || 30)); this.callbacks.onSave(); };
 		if (this.dom.uiScale) this.dom.uiScale.onchange = (e) => { this.appSettings.globalUiScale = parseInt(e.target.value); this.callbacks.onUpdate(); };
 		if (this.dom.headerScale) this.dom.headerScale.onchange = (e) => {
 			this.appSettings.headerIconScale = parseInt(e.target.value);
@@ -3989,6 +3999,10 @@ class SettingsManager {
 		if (this.dom.practiceStartOffset) this.dom.practiceStartOffset.value = String(this.appSettings.runtimeSettings.practiceStartOffsetMs ?? 1000);
 		if (this.dom.practiceTimeout) this.dom.practiceTimeout.value = String(this.appSettings.runtimeSettings.practiceAnswerTimeoutSec || 0);
 		if (this.dom.practiceQuickFail) this.dom.practiceQuickFail.checked = !!this.appSettings.runtimeSettings.practiceQuickFail;
+		if (this.dom.practiceEcho) this.dom.practiceEcho.checked = !!this.appSettings.runtimeSettings.practiceEchoInput;
+		if (this.dom.practiceTempo) this.dom.practiceTempo.value = String(this.appSettings.runtimeSettings.practiceTempoMs || 1000);
+		if (this.dom.practiceInterEvery) this.dom.practiceInterEvery.value = String(this.appSettings.runtimeSettings.practiceInterEvery || 0);
+		if (this.dom.practiceInterSec) this.dom.practiceInterSec.value = String(this.appSettings.runtimeSettings.practiceInterSec || 30);
 		if (this.dom.biggerToggle) this.dom.biggerToggle.checked = this.appSettings.showBiggerBtn;
 		if (this.dom.arcamToggle) this.dom.arcamToggle.checked = !!this.appSettings.isArModeEnabled;
 		if (this.dom.voiceToggle) this.dom.voiceToggle.checked = !!this.appSettings.isVoiceInputEnabled;
@@ -6785,6 +6799,8 @@ const PR_PIANO_LABELS = { C:'C', D:'D', E:'E', F:'F', G:'G', A:'A', B:'B', '1':'
 let prM = [];
 let prSig = '';
 let prTarget = 0;
+let prAct = 0;
+let prOrder = [];
 let prToneWasOn = false;
 let prRbToken = 0;
 let prRbPending = false;
@@ -6813,7 +6829,9 @@ function practiceCount() {
 /* The stock number pad doubles as the machine only for a single, non-realistic, non-split machine.
    In split it is the recording pad. Everywhere else it is hidden. */
 function practiceNativeVisible() { return practiceSplitOn() || (practiceCount() === 1 && !practiceRealistic()); }
-function practiceBlank() { return { seq: [], round: 1, ans: 0, rec: [], playing: false, locked: false, starting: false, token: 0, timer: null, tmo: null }; }
+function practiceBlank() { return { seq: [], round: 1, ans: 0, rec: [], playing: false, locked: false, starting: false, token: 0, timer: null, tmo: null, done: 0, inter: false, interEnd: 0, itv: null }; }
+/* Tempo = time between the start of one number and the next (default 1 s). Each number stays lit 0.2 s, or 20% of the tempo when faster than 1 s. */
+function practiceTempo() { return Math.max(300, Number(appSettings.runtimeSettings.practiceTempoMs) || 1000); }
 function practicePlayingCount() { return prM.filter(m => m && m.playing).length; }
 function practiceHoldTone() {
 	if (prM.length === 1 && practiceRealistic() && !prToneWasOn && window.toneEngine && window.toneEngine.isActive) { prToneWasOn = true; window.toneEngine.stop(); }
@@ -6825,13 +6843,13 @@ function practiceReleaseTone() {
 	}
 }
 function practiceStopAll() {
-	prM.forEach(m => { if (m) { m.token++; m.playing = false; m.locked = false; m.starting = false; clearTimeout(m.timer); clearTimeout(m.tmo); m.tmo = null; } });
+	prM.forEach(m => { if (m) { m.token++; m.playing = false; m.locked = false; m.starting = false; clearTimeout(m.timer); clearTimeout(m.tmo); m.tmo = null; clearInterval(m.itv); m.itv = null; m.inter = false; } });
 	prRbToken++; prRbPending = false;
 	practiceReleaseTone();
 }
 function practiceHardReset() {
 	practiceStopAll();
-	prM = []; prSig = ''; prTarget = 0;
+	prM = []; prSig = ''; prTarget = 0; prAct = 0; prOrder = [];
 }
 function practiceEnsure() {
 	const s = getProfileSettings(), M = practiceCount();
@@ -6839,7 +6857,7 @@ function practiceEnsure() {
 	if (sig !== prSig || prM.length !== M) {
 		practiceStopAll();
 		prM = Array.from({ length: M }, () => practiceBlank());
-		prSig = sig; prTarget = 0;
+		prSig = sig; prTarget = 0; prAct = 0; prOrder = [];
 	}
 }
 function practiceLight(i, v, ms) {
@@ -6849,8 +6867,7 @@ function practiceLight(i, v, ms) {
 	});
 }
 /* Sound (voice, tones, Correct/Wrong) only exists with one machine; several machines are lights only. */
-function practiceEmit(i, v, speed) {
-	const ms = 200 / speed;
+function practiceEmit(i, v, ms) {
 	if (prM.length === 1) {
 		if (practiceRealistic()) {
 			const t = window.toneSequenceTester;
@@ -6891,7 +6908,7 @@ function practiceFail(i, why) {
 	if (appSettings.runtimeSettings.practiceQuickFail) {
 		showToast(`${why === 'slow' ? 'Too slow' : 'Missed'} on round ${m.seq.length} ❌`);
 		m.token++;
-		m.timer = setTimeout(() => { if (prM[i] === m) { prM[i] = practiceBlank(); renderUI(); } }, 1500);
+		m.timer = setTimeout(() => { if (prM[i] === m) { prM[i] = practiceBlank(); prOrder = prOrder.filter(x => x !== i); renderUI(); } }, 1500);
 	} else {
 		if (why === 'slow') showToast('Too slow ⏱️');
 		m.timer = setTimeout(() => { m.locked = false; if (practiceOn()) practicePlay(i); }, 700);
@@ -6924,13 +6941,12 @@ function practicePlay(i) {
 	clearTimeout(m.tmo); m.tmo = null;
 	m.playing = true; m.locked = true; m.ans = 0;
 	practiceHoldTone();
-	const speed = appSettings.runtimeSettings.playbackSpeed || 1.0;
-	const lit = 200 / speed, cadence = 1000 / speed;
+	const cadence = practiceTempo(), lit = Math.min(200, cadence * 0.2);
 	let k = 0;
 	renderUI();
 	const step = () => {
 		if (m.token !== token || !practiceOn()) return;
-		practiceEmit(i, m.seq[k++], speed);
+		practiceEmit(i, m.seq[k++], lit);
 		if (k < m.seq.length) { setTimeout(step, cadence); return; }
 		setTimeout(() => {
 			if (m.token !== token || !practiceOn()) return;
@@ -6941,7 +6957,7 @@ function practicePlay(i) {
 			practiceMaybeReadback();
 		}, lit);
 	};
-	setTimeout(step, 350 / speed);
+	setTimeout(step, Math.min(500, cadence));
 }
 function practiceStart(i) {
 	practiceEnsure();
@@ -6950,7 +6966,7 @@ function practiceStart(i) {
 	const s = getProfileSettings(), vals = getPracticeValues();
 	const rnd = () => vals[Math.floor(Math.random() * vals.length)];
 	if (s.currentMode === CONFIG.MODES.SIMON) m.seq.push(rnd());
-	else { m.seq = Array.from({ length: Math.max(1, m.round) }, rnd); m.rec = []; }
+	else { m.seq = Array.from({ length: Math.max(1, m.round) }, rnd); m.rec = []; prOrder = prOrder.filter(x => x !== i); }
 	m.round = m.seq.length; m.ans = 0;
 	practicePlay(i);
 }
@@ -6958,6 +6974,10 @@ function practiceStart(i) {
 function practiceStartAll() {
 	practiceEnsure();
 	const off = Math.max(0, Math.min(5000, Number(appSettings.runtimeSettings.practiceStartOffsetMs ?? 1000)));
+	if (prM.every(m => !m.seq.length && !m.playing && !m.starting) && appSettings.isAutoTimerEnabled && appSettings.showTimer && globalTimerActions.reset && globalTimerActions.start) {
+		globalTimerActions.reset();
+		globalTimerActions.start();
+	}
 	let n = 0;
 	prM.forEach((m, i) => {
 		if (m.seq.length || m.playing || m.starting) return;
@@ -6969,8 +6989,10 @@ function practiceStartAll() {
 function practiceAnswer(i, v) {
 	practiceEnsure();
 	const m = prM[i];
-	if (!m || m.playing || m.locked || !m.seq.length) return;
-	prTarget = i;
+	if (!m || m.playing || m.locked || m.inter || !m.seq.length) return;
+	prAct = i;
+	if (!practiceSplitOn()) prTarget = i;
+	if (appSettings.runtimeSettings.practiceEchoInput) practiceEmit(i, v, Math.min(200, practiceTempo() * 0.2));
 	prRbToken++;
 	clearTimeout(m.tmo); m.tmo = null;
 	if (String(v) === String(m.seq[m.ans])) {
@@ -6979,10 +7001,26 @@ function practiceAnswer(i, v) {
 			m.locked = true;
 			if (prM.length === 1) speak('Correct');
 			if (getProfileSettings().currentMode !== CONFIG.MODES.SIMON) m.round++;
-			m.timer = setTimeout(() => { if (practiceOn()) practiceStart(i); }, 1000);
+			m.done++;
+			const ev = Math.max(0, parseInt(appSettings.runtimeSettings.practiceInterEvery, 10) || 0);
+			m.timer = setTimeout(() => { if (practiceOn()) { if (ev && m.done % ev === 0) practiceIntermission(i); else practiceStart(i); } }, 1000);
 		} else practiceArmTimeout(i);
 		renderUI();
 	} else practiceFail(i);
+}
+/* Intermission: this machine's inputs disappear for the chosen time, then the next round starts. */
+function practiceIntermission(i) {
+	const m = prM[i];
+	if (!m) return;
+	const sec = Math.max(5, Math.min(30, parseInt(appSettings.runtimeSettings.practiceInterSec, 10) || 30));
+	clearInterval(m.itv);
+	m.inter = true; m.locked = true; m.interEnd = Date.now() + sec * 1000;
+	m.itv = setInterval(() => {
+		const left = Math.ceil((m.interEnd - Date.now()) / 1000);
+		if (left <= 0 || !practiceOn()) { clearInterval(m.itv); m.itv = null; m.inter = false; m.locked = false; if (practiceOn() && prM[i] === m) practiceStart(i); return; }
+		document.querySelectorAll(`.pr-inter-n[data-pm="${i}"]`).forEach(e => { e.textContent = String(left); });
+	}, 250);
+	renderUI();
 }
 function practiceNextOpenRec(from) {
 	for (let k = 1; k < prM.length; k++) {
@@ -6994,17 +7032,15 @@ function practiceNextOpenRec(from) {
 /* Recording is only ever a note-taking aid: it never checks or answers anything. */
 function practiceRecord(v) {
 	practiceEnsure();
+	const open = i => prM[i] && prM[i].seq.length && prM[i].rec.length < prM[i].seq.length;
 	let t = Math.min(prTarget, prM.length - 1);
-	const m0 = prM[t];
-	if (!m0 || !m0.seq.length) return;
-	if (m0.rec.length >= m0.seq.length) { t = practiceNextOpenRec(t); if (t < 0) return; }
-	prTarget = t;
+	if (!open(t)) { t = practiceNextOpenRec(t); if (t < 0) return; }
 	const m = prM[t];
-	m.rec.push(v);
-	if (m.rec.length >= m.seq.length) {
-		if (prM.length === 1 && appSettings.runtimeSettings.isAutoplayEnabled) { prRbPending = true; practiceMaybeReadback(); }
-		const nx = practiceNextOpenRec(t); if (nx >= 0) prTarget = nx;
-	}
+	m.rec.push(v); prOrder.push(t);
+	if (m.rec.length >= m.seq.length && prM.length === 1 && appSettings.runtimeSettings.isAutoplayEnabled) { prRbPending = true; practiceMaybeReadback(); }
+	/* Alternate: after every entry the cursor moves to the other machine that still has room (1,2,1,2...). */
+	const nx = practiceNextOpenRec(t);
+	prTarget = nx >= 0 ? nx : t;
 	renderUI();
 }
 function practiceNative(v) {
@@ -7014,22 +7050,28 @@ function practiceNative(v) {
 }
 function practiceDelete() {
 	practiceEnsure();
-	const m = prM[Math.min(prTarget, prM.length - 1)];
-	if (!m) return;
-	if (practiceSplitOn()) { if (m.rec.length) m.rec.pop(); }
-	else if (m.ans > 0 && !m.playing && !m.locked) m.ans--;
+	if (practiceSplitOn()) {
+		while (prOrder.length) {
+			const t = prOrder.pop();
+			if (prM[t] && prM[t].rec.length) { prM[t].rec.pop(); prTarget = t; break; }
+		}
+	} else {
+		const m = prM[Math.min(prAct, prM.length - 1)];
+		if (m && m.ans > 0 && !m.playing && !m.locked) m.ans--;
+	}
 	renderUI();
 }
 function practiceReplay() {
 	practiceEnsure();
-	const i = Math.min(prTarget, prM.length - 1), m = prM[i];
-	if (!m || !m.seq.length || m.playing) return;
+	const i = Math.min(prAct, prM.length - 1), m = prM[i];
+	if (!m || !m.seq.length || m.playing || m.inter) return;
 	clearTimeout(m.timer);
 	m.locked = false;
 	practicePlay(i);
 }
 function practiceReset() {
 	practiceHardReset();
+	if (appSettings.isAutoTimerEnabled && appSettings.showTimer) { if (globalTimerActions.stop) globalTimerActions.stop(); if (globalTimerActions.reset) globalTimerActions.reset(); }
 	practiceEnsure();
 	renderUI();
 }
@@ -7045,10 +7087,21 @@ function practiceCleanupFooter() {
 		document.body.style.removeProperty('--pr-k');
 		if (modules.settings) { modules.settings.applyInputBtnScale(); modules.settings.applyInputFontScale(); }
 	}
-	['practice-foot-machines', 'practice-ctrl'].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); });
+	['practice-foot-machines', 'practice-ctrl', 'practice-gest-slot'].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); });
 	document.body.classList.remove('practice-on', 'practice-split-active', 'practice-realistic-active', 'practice-hide-native');
 	if (prSig || prM.length) { practiceHardReset(); practiceLockNative(false); }
+	practiceGestureLayout();
 }
+/* In Practice Split the touch-gesture pad is confined to the input area (its slot in the footer). */
+function practiceGestureLayout() {
+	const gp = document.getElementById('gesture-pad-wrapper');
+	if (!gp) return;
+	const slot = document.getElementById('practice-gest-slot');
+	if (!slot || !document.body.classList.contains('practice-on') || !document.body.classList.contains('input-gestures-mode')) { ['top', 'left', 'width', 'height'].forEach(p => gp.style.removeProperty(p)); return; }
+	const r = slot.getBoundingClientRect();
+	[['top', r.top], ['left', r.left], ['width', r.width], ['height', r.height]].forEach(([p, v]) => gp.style.setProperty(p, Math.round(v) + 'px', 'important'));
+}
+window.addEventListener('resize', () => { if (document.body.classList.contains('practice-on')) requestAnimationFrame(practiceGestureLayout); });
 function prEl(tag, cls, text) {
 	const e = document.createElement(tag);
 	if (cls) e.className = cls;
@@ -7093,11 +7146,18 @@ function practicePiano(i) {
 }
 function practicePanel(i) {
 	const m = prM[i];
-	const p = prEl('div', 'pr-panel' + (prM.length > 1 && i === prTarget ? ' is-target' : ''));
+	const p = prEl('div', 'pr-panel' + (prM.length > 1 && i === prAct ? ' is-target' : ''));
 	const info = `M${i + 1} · R${m.round}` + (m.seq.length ? ` · ${m.playing ? '…' : m.ans + '/' + m.seq.length}` : '');
 	p.appendChild(prEl('div', 'pr-ph', info));
-	p.appendChild(practiceButtons(i));
+	p.appendChild(m.inter ? practiceInterBox(i) : practiceButtons(i));
 	return p;
+}
+function practiceInterBox(i) {
+	const m = prM[i], d = prEl('div', 'pr-inter');
+	const n = prEl('div', 'pr-inter-n', String(Math.max(0, Math.ceil((m.interEnd - Date.now()) / 1000))));
+	n.dataset.pm = String(i);
+	d.append(prEl('div', 'pr-inter-t', 'Intermission'), n);
+	return d;
 }
 function practiceSeqArea() {
 	const wrap = prEl('div', 'pr-seq');
@@ -7118,7 +7178,7 @@ function practiceSeqArea() {
 function practiceControls(col) {
 	const c = prEl('div', 'pr-ctrl' + (col ? ' pr-ctrl-col' : ''));
 	c.id = 'practice-ctrl';
-	const t = prM[Math.min(prTarget, prM.length - 1)];
+	const t = prM[Math.min(prAct, prM.length - 1)];
 	if (!col && prM.length === 1 && t.seq.length) c.appendChild(prEl('span', 'pr-stat', `R${t.round} · ${t.playing ? '…' : t.ans + '/' + t.seq.length}`));
 	const mk = (txt, title, fn, dis) => {
 		const b = prEl('button', 'pr-cb', txt);
@@ -7129,7 +7189,7 @@ function practiceControls(col) {
 	const anyIdle = prM.some(m => !m.seq.length && !m.starting);
 	c.append(
 		mk('▶', 'Start', practiceStartAll, !anyIdle),
-		mk('↻', 'Replay', practiceReplay, !t.seq.length || t.playing),
+		mk('↻', 'Replay', practiceReplay, !t.seq.length || t.playing || t.inter),
 		mk('⟲', 'Reset', practiceReset),
 		mk('⌫', 'Delete', practiceDelete),
 		mk('⚙️', 'Settings', () => { if (modules.settings) modules.settings.openSettings(); })
@@ -7148,7 +7208,8 @@ function renderPracticeUI(container) {
 	b.add('practice-on');
 	b.toggle('practice-split-active', split);
 	b.toggle('practice-realistic-active', real);
-	b.toggle('practice-hide-native', !nativeVis);
+	const nativeInter = !split && nativeVis && prM.length === 1 && prM[0].inter;
+	b.toggle('practice-hide-native', !nativeVis || nativeInter);
 	container.className = 'flex-grow w-full pt-2 flex flex-col items-center';
 	container.style.gridAutoRows = ''; container.style.alignContent = ''; container.style.minHeight = ''; container.style.overflowY = '';
 	const root = prEl('div', 'pr-root');
@@ -7158,11 +7219,21 @@ function renderPracticeUI(container) {
 		prM.forEach((m, i) => mach.appendChild(practicePanel(i)));
 		wrap.append(mach, practiceSeqArea());
 		root.appendChild(wrap);
+	} else if (nativeInter) {
+		const pn = prEl('div', 'pr-panel');
+		pn.appendChild(practiceInterBox(0));
+		pn.style.width = '100%'; pn.style.maxWidth = Math.round(260 * k) + 'px';
+		root.appendChild(pn);
 	}
 	container.appendChild(root);
 	const foot = document.getElementById('input-footer');
 	if (foot) {
-		['practice-foot-machines', 'practice-ctrl'].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); });
+		['practice-foot-machines', 'practice-ctrl', 'practice-gest-slot'].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); });
+		if (split && document.body.classList.contains('input-gestures-mode')) {
+			const gs = prEl('div', 'pr-gest-slot');
+			gs.id = 'practice-gest-slot';
+			foot.appendChild(gs);
+		}
 		if (!nativeVis) {
 			const host = prEl('div', 'pr-foot-machines pr-fm' + prM.length + (stack ? ' pr-stack' : ''));
 			host.id = 'practice-foot-machines';
@@ -7170,7 +7241,7 @@ function renderPracticeUI(container) {
 			foot.appendChild(host);
 		}
 		foot.appendChild(practiceControls(split));
-		requestAnimationFrame(() => document.documentElement.style.setProperty('--pr-footer-h', foot.offsetHeight + 'px'));
+		requestAnimationFrame(() => { document.documentElement.style.setProperty('--pr-footer-h', foot.offsetHeight + 'px'); practiceGestureLayout(); });
 	}
 	practiceLockNative(!split && nativeVis && !!prM[0] && prM[0].playing);
 }
@@ -7953,11 +8024,29 @@ function setupARLogic() {
 	const arPlaybackContainer = document.getElementById('ar-playback-container');
 	const arPlaybackVideo = document.getElementById('ar-playback-video');
 	let mediaRecorder, recordedChunks = [];
+	/* Practice + AR: the clip is cropped to the machine area (top of the screen) of the camera feed. */
+	let arCropRaf = 0;
+	function arPracticeCropStream() {
+		const v = arBackgroundVideo;
+		const host = document.querySelector('.pr-machines') || document.getElementById('practice-foot-machines');
+		if (!v || !v.videoWidth || !host) return null;
+		const r = host.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight;
+		const sc = Math.max(W / v.videoWidth, H / v.videoHeight);
+		const ox = (v.videoWidth * sc - W) / 2, oy = (v.videoHeight * sc - H) / 2;
+		const sx = Math.max(0, (r.left + ox) / sc), sy = Math.max(0, (r.top + oy) / sc);
+		const sw = Math.min(v.videoWidth - sx, r.width / sc), sh = Math.min(v.videoHeight - sy, r.height / sc);
+		if (sw < 8 || sh < 8) return null;
+		const c = document.createElement('canvas'); c.width = Math.round(sw); c.height = Math.round(sh);
+		const g = c.getContext('2d');
+		const draw = () => { g.drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height); arCropRaf = requestAnimationFrame(draw); };
+		draw();
+		return c.captureStream(30);
+	}
 	async function syncARState(isTargetActive) {
 		document.body.classList.toggle('ar-active', isTargetActive);
 		if (headerCam) headerCam.classList.toggle('header-btn-active', isTargetActive);
 		if (inputFooter) {
-			if (isTargetActive) inputFooter.classList.add('hidden');
+			if (isTargetActive && !document.body.classList.contains('practice-on')) inputFooter.classList.add('hidden');
 			else inputFooter.classList.remove('hidden');
 		}
 		if (arRecordBtn) {
@@ -8019,17 +8108,20 @@ function setupARLogic() {
 				recordedChunks = [];
 				const stream = arBackgroundVideo?.srcObject;
 				if (!stream) return showToast("Camera stream not ready 🛑");
+				let recStream = stream;
+				if (document.body.classList.contains('practice-on')) { try { recStream = arPracticeCropStream() || stream; } catch (_) { recStream = stream; } }
 				try {
-					mediaRecorder = new MediaRecorder(stream, {
+					mediaRecorder = new MediaRecorder(recStream, {
 							mimeType: 'video/webm'
 					});
 				} catch (err) {
-					mediaRecorder = new MediaRecorder(stream);
+					mediaRecorder = new MediaRecorder(recStream);
 				}
 				mediaRecorder.ondataavailable = ev => {
 					if (ev.data.size > 0) recordedChunks.push(ev.data);
 				};
 				mediaRecorder.onstop = () => {
+					cancelAnimationFrame(arCropRaf);
 					const blob = new Blob(recordedChunks, {
 							type: 'video/webm'
 					});
@@ -11170,13 +11262,34 @@ if ('serviceWorker' in navigator && !location.search.includes('vpPreview=1')) {
 			});
 	});
 }
+/* Screenshot viewer: edge arrows + swipe, endless loop, caption shown for a few seconds on each image. */
+let _lbItems = [], _lbIdx = 0, _lbCapTimer = null;
+function _lbCollect() {
+	_lbItems = [];
+	document.querySelectorAll('[onclick^="openLightbox("]').forEach(el => {
+		const m = /openLightbox\('([^']+)',\s*'([^']*)'\)/.exec(el.getAttribute('onclick') || '');
+		if (m) _lbItems.push({ src: m[1], cap: m[2] });
+	});
+}
+function _lbShow(i) {
+	const img = document.getElementById('lightbox-img'), cap = document.getElementById('lightbox-caption');
+	if (!img || !cap || !_lbItems.length) return;
+	_lbIdx = (i + _lbItems.length) % _lbItems.length;
+	const it = _lbItems[_lbIdx];
+	img.src = it.src; img.alt = it.cap;
+	cap.textContent = it.cap;
+	cap.style.opacity = '1';
+	clearTimeout(_lbCapTimer);
+	_lbCapTimer = setTimeout(() => { cap.style.opacity = '0'; }, 3500);
+}
+window.lightboxStep = function(d) { _lbShow(_lbIdx + d); };
 window.openLightbox = function(src, caption) {
 	const modal = document.getElementById('lightbox-modal');
-	const img = document.getElementById('lightbox-img');
-	const cap = document.getElementById('lightbox-caption');
-	if (!modal || !img || !cap) return;
-	img.src = src;
-	cap.textContent = caption;
+	if (!modal) return;
+	_lbCollect();
+	let i = _lbItems.findIndex(x => x.src === src);
+	if (i < 0) { _lbItems.push({ src, cap: caption }); i = _lbItems.length - 1; }
+	_lbShow(i);
 	modal.classList.remove('opacity-0', 'pointer-events-none');
 	if (window.lockBodyScroll) window.lockBodyScroll();
 };
@@ -11184,11 +11297,28 @@ window.closeLightbox = function() {
 	const modal = document.getElementById('lightbox-modal');
 	const img = document.getElementById('lightbox-img');
 	if (!modal || !img) return;
+	clearTimeout(_lbCapTimer);
 	modal.classList.add('opacity-0', 'pointer-events-none');
 	if (window.unlockBodyScroll) window.unlockBodyScroll();
-	// Clear the image source after the 300ms fade transition completes
 	setTimeout(() => { img.src = ''; }, 300);
 };
+(function () {
+	const m = document.getElementById('lightbox-modal');
+	if (!m) return;
+	let x0 = null;
+	m.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+	m.addEventListener('touchend', e => {
+		if (x0 === null) return;
+		const dx = e.changedTouches[0].clientX - x0; x0 = null;
+		if (Math.abs(dx) > 50) window.lightboxStep(dx < 0 ? 1 : -1);
+	}, { passive: true });
+	document.addEventListener('keydown', e => {
+		if (m.classList.contains('opacity-0')) return;
+		if (e.key === 'ArrowRight') window.lightboxStep(1);
+		else if (e.key === 'ArrowLeft') window.lightboxStep(-1);
+		else if (e.key === 'Escape') window.closeLightbox();
+	});
+})();
 // Tapping the dark background closes it
 const _lightboxModal = document.getElementById('lightbox-modal');
 if (_lightboxModal) {

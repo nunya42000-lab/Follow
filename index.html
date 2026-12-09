@@ -550,6 +550,22 @@
 								<select id="practice-timeout-select" class="settings-input rounded-md p-1 text-sm"><option value="0" selected>Unlimited</option><option value="2">2 sec (real piano)</option><option value="3">3 sec</option><option value="4">4 sec</option><option value="5">5 sec</option></select>
 							</label>
 							<label class="flex items-center justify-between gap-2 p-2 rounded-lg border border-custom settings-input">
+								<span class="font-bold text-sm">Tempo (time per number)</span>
+								<select id="practice-tempo-select" class="settings-input rounded-md p-1 text-sm"><option value="500">0.5 sec</option><option value="750">0.75 sec</option><option value="1000" selected>1 sec (default)</option><option value="1500">1.5 sec</option><option value="2000">2 sec</option><option value="3000">3 sec</option><option value="4000">4 sec</option><option value="5000">5 sec</option></select>
+							</label>
+							<label class="flex items-center justify-between gap-2 p-2 rounded-lg border border-custom settings-input">
+								<span class="font-bold text-sm">Intermission every</span>
+								<select id="practice-inter-every-select" class="settings-input rounded-md p-1 text-sm"><option value="0" selected>None</option><option value="1">1 round</option><option value="2">2 rounds</option><option value="3">3 rounds</option><option value="4">4 rounds</option><option value="5">5 rounds</option></select>
+							</label>
+							<label class="flex items-center justify-between gap-2 p-2 rounded-lg border border-custom settings-input">
+								<span class="font-bold text-sm">Intermission length</span>
+								<select id="practice-inter-sec-select" class="settings-input rounded-md p-1 text-sm"><option value="5">5 sec</option><option value="10">10 sec</option><option value="15">15 sec</option><option value="20">20 sec</option><option value="25">25 sec</option><option value="30" selected>30 sec</option></select>
+							</label>
+							<label class="flex items-center justify-between gap-2 p-2 rounded-lg border border-custom settings-input">
+								<span class="font-bold text-sm">Flash &amp; beep on my presses</span>
+								<input type="checkbox" id="practice-echo-toggle" class="h-5 w-5 accent-emerald-500">
+							</label>
+							<label class="flex items-center justify-between gap-2 p-2 rounded-lg border border-custom settings-input">
 								<span class="font-bold text-sm">Quick fail (one miss ends the run)</span>
 								<input type="checkbox" id="practice-quickfail-toggle" class="h-5 w-5 accent-red-500">
 							</label>
@@ -1712,7 +1728,7 @@
 <p><strong>Mode:</strong><br>• <em>Simon Says:</em> The sequence grows by one item each round and plays from the start.<br>• <em>Unique:</em> A fresh sequence each round.</p>
 <p><strong>Machines:</strong> How many independent sequences the normal game tracks, up to 4. Practice has its own Practice Machines setting.</p>
 <p><strong>Length:</strong> The longest sequence a machine will hold.</p>
-<p><strong>Speed:</strong> Playback speed multiplier, 75% to 150%. Practice uses it as well.</p>
+<p><strong>Speed:</strong> Playback speed multiplier, 75% to 150%. Practice ignores it and uses its own Tempo setting.</p>
 <p><strong>Pause / Chunk Size / Delay:</strong> Chunk Size breaks a readout into groups. Pause is the gap between one machine's chunk and the next machine's chunk. Delay is the gap before the readout moves on to the next chunk round.</p>
 <p><strong>Auto-Advance (Unique):</strong> Clears the sequence and starts the next round after playback finishes.</p>
 <p><strong>Font 🔤:</strong> Swaps the app's typeface.</p>
@@ -1720,7 +1736,7 @@
 <p><strong>AR Playback Speed:</strong> Speed of the recorded AR clips.</p>
 <p><strong>Resize Gesture:</strong> What pinching does: scale the whole UI, scale only the cards, or nothing.</p>
 <p><strong>Voice Trigger:</strong> The word the app listens for before a spoken number or command (for example "Set 1 2 3").</p>
-<p><strong>Practice settings:</strong> Practice Mode, Realistic Practice, Practice Split, Practice Machines, start offset, answer timeout and quick fail are covered in the 🎓 Practice section below.</p>
+<p><strong>Practice settings:</strong> Practice Mode, Realistic Practice, Practice Split, Practice Machines, start offset, tempo, intermissions, answer timeout, quick fail and press feedback are covered in the 🎓 Practice section below.</p>
 <p><strong>Touch to pause:</strong> While a sequence plays back, press and hold anywhere to pause it; lift to resume.</p>
 <p><strong>AR playback pause:</strong> Press and hold the video to pause AR playback; release to resume.</p>
 </div>
@@ -1731,10 +1747,15 @@
 <span class="group-open:rotate-180 transition-transform">▼</span>
 </summary>
 <div class="p-3 text-xs opacity-90 space-y-3 border-t border-gray-700 mt-2 pt-2">
-<p><strong>Practice Mode 🎓:</strong> Simulates the real machine so you can practice without paying for plays. The app plays a sequence, then you repeat it. Each number lights for 0.2 s followed by a 0.8 s pause (the Speed setting scales both), and every machine plays its whole sequence each round. Simon Says adds one item per correct round; Unique makes a fresh sequence each round. Practice has its own control strip: <strong>▶</strong> starts every machine that hasn't started (staggered by the start offset), <strong>↻</strong> replays the selected machine, <strong>⟲</strong> resets everything to round 1, <strong>⌫</strong> deletes and <strong>⚙️</strong> opens Settings.</p>
+<p><strong>Practice Mode 🎓:</strong> Simulates the real machine so you can practice without paying for plays. The app plays a sequence, then you repeat it. Numbers play at the Tempo you choose (default 1 second per number, each lit for 0.2 s), and every machine plays its whole sequence each round. Simon Says adds one item per correct round; Unique makes a fresh sequence each round. Practice has its own control strip: <strong>▶</strong> starts every machine that hasn't started (staggered by the start offset), <strong>↻</strong> replays the selected machine, <strong>⟲</strong> resets everything to round 1, <strong>⌫</strong> deletes and <strong>⚙️</strong> opens Settings.</p>
 <p><strong>Regular practice</strong> (Realistic and Split both off): the normal number pad is the machine, with no sequence area. With 2 to 4 machines, one button group per machine replaces the pad. Delete steps back your last answer press.</p>
 <p><strong>Realistic Practice:</strong> The machine looks like the real thing. On 9-Key it is nine colored lights, on Piano it is a keyboard. You answer by pressing the machine's own lights or keys, and with one machine each one plays its tone. Other layouts use regular practice.</p>
-<p><strong>Practice Split:</strong> Machine section on top (on the left in landscape), then a sequence area, then the input pad with the control strip to its right. You answer by pressing the machine section's buttons. The input pad never answers anything: it only records what you observe into the sequence area, as you would track a real machine, and you can record while the machine is still playing. With two machines, tap a machine's row in the sequence area to choose which one the pad records into. Simon Says keeps your recording between rounds; Unique clears it each round. In split, ⌫ deletes the last recorded entry.</p>
+<p><strong>Practice Split:</strong> Machine section on top (on the left in landscape), then a sequence area, then the input pad with the control strip to its right. You answer by pressing the machine section's buttons. The input pad never answers anything: it only records what you observe into the sequence area, as you would track a real machine, and you can record while the machine is still playing. With two machines the sequence areas sit side by side under their machines and the recording cursor alternates 1, 2, 1, 2 on its own after every entry (tap a row to move it). Simon Says keeps your recording between rounds; Unique clears it each round. In split, ⌫ deletes the last recorded entry. With touch gestures on, the gesture pad covers only the input area, so the machine buttons stay tappable.</p>
+<p><strong>Tempo:</strong> The time per number during playback: 0.5 to 5 seconds, 1 second by default. Real machines are slower to get through than you would think, so start slow at home and work your way down until you beat the real thing. Applies to every machine.</p>
+<p><strong>Intermissions:</strong> Real machines pause to break your rhythm. <em>Intermission every</em> (None by default, or 1 to 5 rounds) hides a machine's buttons after that many completed rounds and shows <em>Intermission</em> with a countdown. <em>Intermission length</em> is 5 to 30 seconds (30 by default). The next round starts when the countdown ends. Each machine counts its own rounds.</p>
+<p><strong>Flash &amp; beep on my presses:</strong> Off by default. When on, the machine's buttons light, and with one machine sound, when you press them, the same as during playback.</p>
+<p><strong>Timer:</strong> With Timer and Auto Timer enabled the clock starts by itself when you press ▶, and stops and resets with ⟲.</p>
+<p><strong>AR in Practice:</strong> The machines and input area stay on screen over the camera. Press and hold the red REC button at the right moment; the saved clip is cropped to the machine area at the top.</p>
 <p><strong>Answer timeout:</strong> Unlimited (default), or 2 to 5 seconds. Once the machine finishes, each number must be pressed within the time or you miss. Real piano mode times out after 2 seconds, so practice at 2 s. One machine only.</p>
 <p><strong>Quick fail:</strong> Off by default. When on, a miss (a wrong press or a timeout) ends that machine's run with no second chance and it goes back to round 1. When off, a miss replays the same round.</p>
 <p><strong>One-machine features:</strong> Sound (voice, tones, Correct/Wrong), the answer timeout and Autoplay only work with one machine. With 2 to 4 machines playback is lights only. <em>Autoplay</em> (General tab): with Split on and one machine, as soon as your recording is complete the app reads it back aloud and flashes the keys, so you can then play it on the machine.</p>
@@ -2106,6 +2127,66 @@
 										<img src="10.png" alt="Screenshot 10" class="w-full h-auto rounded shadow-sm border border-gray-600 pointer-events-none">
 										<span class="text-[10px] text-gray-400 mt-2 text-center">Piano mode playback in landscape</span>
 									</div>
+									<!-- 11 -->
+									<div class="flex flex-col items-center bg-black/20 p-2 rounded-lg border border-gray-700 cursor-pointer hover:bg-black/40 transition" onclick="openLightbox('11.png', 'Huge comprehensive help section')">
+										<img src="11.png" alt="Screenshot 11" class="w-full h-auto rounded shadow-sm border border-gray-600 pointer-events-none" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+										<div style="display:none" class="w-full aspect-[9/16] items-center justify-center text-center text-[10px] text-gray-500 border border-dashed border-gray-600 rounded p-2">Add 11.png</div>
+										<span class="text-[10px] text-gray-400 mt-2 text-center">Huge comprehensive help section</span>
+									</div>
+									<!-- 12 -->
+									<div class="flex flex-col items-center bg-black/20 p-2 rounded-lg border border-gray-700 cursor-pointer hover:bg-black/40 transition" onclick="openLightbox('12.png', 'So many settings to choose from')">
+										<img src="12.png" alt="Screenshot 12" class="w-full h-auto rounded shadow-sm border border-gray-600 pointer-events-none" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+										<div style="display:none" class="w-full aspect-[9/16] items-center justify-center text-center text-[10px] text-gray-500 border border-dashed border-gray-600 rounded p-2">Add 12.png</div>
+										<span class="text-[10px] text-gray-400 mt-2 text-center">So many settings to choose from</span>
+									</div>
+									<!-- 13 -->
+									<div class="flex flex-col items-center bg-black/20 p-2 rounded-lg border border-gray-700 cursor-pointer hover:bg-black/40 transition" onclick="openLightbox('13.png', 'Get started right with the welcome screen')">
+										<img src="13.png" alt="Screenshot 13" class="w-full h-auto rounded shadow-sm border border-gray-600 pointer-events-none" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+										<div style="display:none" class="w-full aspect-[9/16] items-center justify-center text-center text-[10px] text-gray-500 border border-dashed border-gray-600 rounded p-2">Add 13.png</div>
+										<span class="text-[10px] text-gray-400 mt-2 text-center">Get started right with the welcome screen</span>
+									</div>
+									<!-- 14 -->
+									<div class="flex flex-col items-center bg-black/20 p-2 rounded-lg border border-gray-700 cursor-pointer hover:bg-black/40 transition" onclick="openLightbox('14.png', 'Easy to share with all you friends')">
+										<img src="14.png" alt="Screenshot 14" class="w-full h-auto rounded shadow-sm border border-gray-600 pointer-events-none" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+										<div style="display:none" class="w-full aspect-[9/16] items-center justify-center text-center text-[10px] text-gray-500 border border-dashed border-gray-600 rounded p-2">Add 14.png</div>
+										<span class="text-[10px] text-gray-400 mt-2 text-center">Easy to share with all you friends</span>
+									</div>
+									<!-- 15 -->
+									<div class="flex flex-col items-center bg-black/20 p-2 rounded-lg border border-gray-700 cursor-pointer hover:bg-black/40 transition" onclick="openLightbox('15.png', 'Learn for free at home in practice mode')">
+										<img src="15.png" alt="Screenshot 15" class="w-full h-auto rounded shadow-sm border border-gray-600 pointer-events-none" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+										<div style="display:none" class="w-full aspect-[9/16] items-center justify-center text-center text-[10px] text-gray-500 border border-dashed border-gray-600 rounded p-2">Add 15.png</div>
+										<span class="text-[10px] text-gray-400 mt-2 text-center">Learn for free at home in practice mode</span>
+									</div>
+									<!-- 16 -->
+									<div class="flex flex-col items-center bg-black/20 p-2 rounded-lg border border-gray-700 cursor-pointer hover:bg-black/40 transition" onclick="openLightbox('16.png', 'Realistic practice with every real world setting')">
+										<img src="16.png" alt="Screenshot 16" class="w-full h-auto rounded shadow-sm border border-gray-600 pointer-events-none" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+										<div style="display:none" class="w-full aspect-[9/16] items-center justify-center text-center text-[10px] text-gray-500 border border-dashed border-gray-600 rounded p-2">Add 16.png</div>
+										<span class="text-[10px] text-gray-400 mt-2 text-center">Realistic practice with every real world setting</span>
+									</div>
+									<!-- 17 -->
+									<div class="flex flex-col items-center bg-black/20 p-2 rounded-lg border border-gray-700 cursor-pointer hover:bg-black/40 transition" onclick="openLightbox('17.png', 'Optional intermissions included')">
+										<img src="17.png" alt="Screenshot 17" class="w-full h-auto rounded shadow-sm border border-gray-600 pointer-events-none" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+										<div style="display:none" class="w-full aspect-[9/16] items-center justify-center text-center text-[10px] text-gray-500 border border-dashed border-gray-600 rounded p-2">Add 17.png</div>
+										<span class="text-[10px] text-gray-400 mt-2 text-center">Optional intermissions included</span>
+									</div>
+									<!-- 18 -->
+									<div class="flex flex-col items-center bg-black/20 p-2 rounded-lg border border-gray-700 cursor-pointer hover:bg-black/40 transition" onclick="openLightbox('18.png', 'Practice 2 machine mechanics on your phone')">
+										<img src="18.png" alt="Screenshot 18" class="w-full h-auto rounded shadow-sm border border-gray-600 pointer-events-none" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+										<div style="display:none" class="w-full aspect-[9/16] items-center justify-center text-center text-[10px] text-gray-500 border border-dashed border-gray-600 rounded p-2">Add 18.png</div>
+										<span class="text-[10px] text-gray-400 mt-2 text-center">Practice 2 machine mechanics on your phone</span>
+									</div>
+									<!-- 19 -->
+									<div class="flex flex-col items-center bg-black/20 p-2 rounded-lg border border-gray-700 cursor-pointer hover:bg-black/40 transition" onclick="openLightbox('19.png', 'Master doing 4 machines at a time')">
+										<img src="19.png" alt="Screenshot 19" class="w-full h-auto rounded shadow-sm border border-gray-600 pointer-events-none" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+										<div style="display:none" class="w-full aspect-[9/16] items-center justify-center text-center text-[10px] text-gray-500 border border-dashed border-gray-600 rounded p-2">Add 19.png</div>
+										<span class="text-[10px] text-gray-400 mt-2 text-center">Master doing 4 machines at a time</span>
+									</div>
+									<!-- 20 -->
+									<div class="flex flex-col items-center bg-black/20 p-2 rounded-lg border border-gray-700 cursor-pointer hover:bg-black/40 transition" onclick="openLightbox('20.png', 'Advanced audio and visual auto input modes')">
+										<img src="20.png" alt="Screenshot 20" class="w-full h-auto rounded shadow-sm border border-gray-600 pointer-events-none" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+										<div style="display:none" class="w-full aspect-[9/16] items-center justify-center text-center text-[10px] text-gray-500 border border-dashed border-gray-600 rounded p-2">Add 20.png</div>
+										<span class="text-[10px] text-gray-400 mt-2 text-center">Advanced audio and visual auto input modes</span>
+									</div>
 								</div>
 							</div>
 						</div>
@@ -2221,9 +2302,11 @@
 			<div id="lightbox-modal" style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 9999;" class="fixed inset-0 bg-black bg-opacity-95 flex flex-col items-center justify-center transition-opacity duration-300 opacity-0 pointer-events-none">
 				<button id="close-lightbox-btn" onclick="closeLightbox()" class="absolute top-4 right-4 bg-gray-800 text-white rounded-full w-12 h-12 flex items-center justify-center font-bold text-2xl shadow-lg border border-gray-600 active:bg-gray-700 z-50">✕</button>
 
+				<button id="lb-prev" onclick="lightboxStep(-1)" aria-label="Previous screenshot" class="absolute left-2 top-1/2 -translate-y-1/2 bg-gray-800 bg-opacity-80 text-white rounded-full w-12 h-12 flex items-center justify-center font-bold text-3xl shadow-lg border border-gray-600 active:bg-gray-700 z-50">‹</button>
+				<button id="lb-next" onclick="lightboxStep(1)" aria-label="Next screenshot" class="absolute right-2 top-1/2 -translate-y-1/2 bg-gray-800 bg-opacity-80 text-white rounded-full w-12 h-12 flex items-center justify-center font-bold text-3xl shadow-lg border border-gray-600 active:bg-gray-700 z-50">›</button>
 				<div class="relative w-full max-w-5xl h-[85vh] flex flex-col items-center justify-center p-4">
 					<img id="lightbox-img" src="" alt="Full size screenshot" class="max-w-full max-h-full object-contain rounded-lg shadow-2xl transition-transform duration-200">
-					<div id="lightbox-caption" class="text-white text-sm font-bold bg-gray-900 bg-opacity-80 px-6 py-2 rounded-full border border-gray-700 mt-4 text-center shadow-lg"></div>
+					<div id="lightbox-caption" class="text-white text-sm font-bold bg-gray-900 bg-opacity-80 px-6 py-2 rounded-full border border-gray-700 mt-4 text-center shadow-lg" style="transition: opacity .6s"></div>
 				</div>
 			</div>
 

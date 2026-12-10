@@ -478,7 +478,7 @@ jobs:
                   PackageManager pm = getContext().getPackageManager();
                   String pkg = getContext().getPackageName();
                   pm.setComponentEnabledSetting(new ComponentName(pkg, "app.followme.game.Icon" + slot), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
-                  for (int i = 0; i < 6; i++) {
+                  for (int i = 0; i < 9; i++) {
                       if (i == slot) continue;
                       pm.setComponentEnabledSetting(new ComponentName(pkg, "app.followme.game.Icon" + i), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
                   }
@@ -490,7 +490,7 @@ jobs:
                   PackageManager pm = getContext().getPackageManager();
                   String pkg = getContext().getPackageName();
                   int slot = 0;
-                  for (int i = 0; i < 6; i++) {
+                  for (int i = 0; i < 9; i++) {
                       int st = pm.getComponentEnabledSetting(new ComponentName(pkg, "app.followme.game.Icon" + i));
                       if (st == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) { slot = i; break; }
                   }
@@ -595,7 +595,7 @@ jobs:
           s = s.replace('</manifest>', perms + '</manifest>')
           s = s.replace('<category android:name="android.intent.category.LAUNCHER" />', '', 1)
           al = ''
-          for n in range(6):
+          for n in range(9):
               al += ('    <activity-alias android:name=".Icon%d" android:targetActivity=".MainActivity" android:enabled="%s" android:exported="true" '
                      'android:icon="@mipmap/ic_launcher_s%d" android:roundIcon="@mipmap/ic_launcher_s%d" android:label="@string/app_name">\n'
                      '        <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>\n'
@@ -619,29 +619,24 @@ jobs:
           if [ -f ../icon.png ]; then
             rm -rf $R/mipmap-anydpi-v26
             convert ../icon.png -resize 512x512 /tmp/i0.png
-            convert /tmp/i0.png -colorspace Gray -brightness-contrast -25x15 /tmp/i1.png
-            convert /tmp/i0.png -channel RGB -negate +channel /tmp/i2.png
-            convert /tmp/i0.png -modulate 100,120,150 /tmp/i3.png
-            convert /tmp/i0.png -modulate 100,120,200 /tmp/i4.png
-            convert /tmp/i0.png -modulate 100,120,50 /tmp/i5.png
-            for n in 1 2 3 4 5; do
-              [ -f "$GITHUB_WORKSPACE/icons/alt$n.png" ] && convert "$GITHUB_WORKSPACE/icons/alt$n.png" -resize 512x512 /tmp/i$n.png
+            for n in 1 2 3 4 5 6 7 8; do
+              if [ -f "$GITHUB_WORKSPACE/icons/alt$n.png" ]; then convert "$GITHUB_WORKSPACE/icons/alt$n.png" -resize 512x512 /tmp/i$n.png; else cp /tmp/i0.png /tmp/i$n.png; fi
             done
             for pair in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
               d=${pair%%:*}; z=${pair##*:}
               for n in ic_launcher ic_launcher_round ic_launcher_foreground; do
                 convert /tmp/i0.png -resize ${z}x${z} $R/mipmap-$d/$n.png
               done
-              for s in 0 1 2 3 4 5; do
+              for s in 0 1 2 3 4 5 6 7 8; do
                 convert /tmp/i$s.png -resize ${z}x${z} $R/mipmap-$d/ic_launcher_s$s.png
               done
             done
-            for s in 0 1 2 3 4 5; do convert /tmp/i$s.png -resize 192x192 $W/icons/ic_s$s.png; done
+            for s in 0 1 2 3 4 5 6 7 8; do convert /tmp/i$s.png -resize 192x192 $W/icons/ic_s$s.png; done
           else
             for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-              for s in 0 1 2 3 4 5; do cp $R/mipmap-$d/ic_launcher.png $R/mipmap-$d/ic_launcher_s$s.png; done
+              for s in 0 1 2 3 4 5 6 7 8; do cp $R/mipmap-$d/ic_launcher.png $R/mipmap-$d/ic_launcher_s$s.png; done
             done
-            for s in 0 1 2 3 4 5; do cp $R/mipmap-xxxhdpi/ic_launcher.png $W/icons/ic_s$s.png; done
+            for s in 0 1 2 3 4 5 6 7 8; do cp $R/mipmap-xxxhdpi/ic_launcher.png $W/icons/ic_s$s.png; done
           fi
           find $R -name 'splash.png' -exec convert -size 480x800 xc:'#111111' {} \;
         env:

@@ -106,7 +106,7 @@ if (FMN && !('webkitSpeechRecognition' in window) && !('SpeechRecognition' in wi
 	} catch (e) {}
 	window.SpeechRecognition = window.webkitSpeechRecognition = FMSpeech;
 }
-window.apkIconNames = ['Classic', 'Art Deco', 'Crystal', 'Papercraft', 'Celestial', 'Cyberpunk', 'Machine', 'Quantum', 'Industrial'];
+window.apkIconNames = ['Classic', 'Art Deco', 'Crystal', 'Papercraft', 'Celestial', 'Cyberpunk', 'Machine', 'Quantum', 'Industrial', 'Style 01', 'Style 02', 'Style 03', 'Style 04', 'Style 05', 'Style 06', 'Style 07', 'Style 08', 'Style 09', 'Style 10', 'Style 11', 'Style 12', 'Style 13', 'Style 14', 'Style 15', 'Style 16', 'Style 17', 'Style 18', 'Style 19', 'Style 20', 'Style 21', 'Style 22', 'Style 23', 'Style 24', 'Style 25', 'Style 26', 'Style 27', 'Style 28', 'Style 29', 'Style 30', 'Style 31', 'Style 32', 'Style 33', 'Style 34', 'Style 35', 'Style 36', 'Style 37', 'Style 38', 'Style 39', 'Style 40', 'Style 41', 'Style 42', 'Style 43', 'Style 44', 'Style 45', 'Style 46', 'Style 47', 'Style 48'];
 async function apkBuildIconGrid() {
 	const g = document.getElementById('apk-icon-grid');
 	if (!FMN || !g) return;

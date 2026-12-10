@@ -2,7 +2,7 @@
 // modal's live iframe, ?vpPreview=1&vpBucket=split66 (etc) forces detectViewportBucket() to
 // report that bucket regardless of the real device's screen/window ratio, so the preview can
 // show any bucket without physically resizing the browser window.
-window.__fmBuildMarker = 'v171-apk-bridge';
+window.__fmBuildMarker = 'v172-apk-update-icons-voice';
 
 /* ===== Android APK bridge (Capacitor). Inert in the browser / PWA: FMN stays null. ===== */
 const FMN = (() => {
@@ -67,6 +67,111 @@ function apkAutoEco(b) {
 	saveState();
 	showToast(low ? `Eco Mode on: battery ${b.level}% 🔋` : 'Eco Mode on: Battery Saver 🔋');
 }
+
+const fmShareUrl = () => window.FM_WEB_URL || window.location.href;
+window.fmShareUrl = fmShareUrl;
+/* Android has no Web Speech API inside a WebView: emulate it on top of the native recognizer. */
+if (FMN && !('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+	let cur = null;
+	class FMSpeech {
+		constructor() { this.continuous = false; this.interimResults = false; this.lang = 'en-US'; this.maxAlternatives = 1; this._on = false; }
+		start() { cur = this; this._on = true; this._run(true); }
+		stop() { this._on = false; fmn('speechStop'); }
+		abort() { this.stop(); }
+		_run(first) {
+			fmn('speechStart', { lang: this.lang || 'en-US' }).then(r => {
+				if (r === null && this._on) { this._on = false; if (this.onerror) this.onerror({ error: 'not-allowed' }); if (this.onend) this.onend(); }
+				else if (first && this.onstart) this.onstart();
+			});
+		}
+		_res(d) {
+			if (!this._on || (!d.final && !this.interimResults)) return;
+			const alt = { transcript: d.t, confidence: d.conf > 0 ? d.conf : 0.9 };
+			const item = { 0: alt, length: 1, isFinal: !!d.final, item: () => alt };
+			const results = [item]; results.item = i => results[i];
+			if (this.onresult) this.onresult({ resultIndex: 0, results });
+		}
+		_end(d) {
+			if (!this._on) { if (this.onend) this.onend(); return; }
+			const e = d && d.error;
+			if (e === 9) { this._on = false; if (this.onerror) this.onerror({ error: 'not-allowed' }); if (this.onend) this.onend(); return; }
+			if (this.continuous) { setTimeout(() => { if (this._on) this._run(false); }, e === 8 ? 600 : 200); return; }
+			this._on = false;
+			if (this.onend) this.onend();
+		}
+	}
+	try {
+		FMN.addListener('speech', d => cur && cur._res(d));
+		FMN.addListener('speechEnd', d => cur && cur._end(d));
+	} catch (e) {}
+	window.SpeechRecognition = window.webkitSpeechRecognition = FMSpeech;
+}
+window.apkIconNames = ['Classic', 'Shadow', 'Ghost', 'Remix 1', 'Remix 2', 'Remix 3'];
+async function apkBuildIconGrid() {
+	const g = document.getElementById('apk-icon-grid');
+	if (!FMN || !g) return;
+	const cur = await fmn('getIcon');
+	const slot = cur && typeof cur.slot === 'number' ? cur.slot : 0;
+	g.innerHTML = '';
+	window.apkIconNames.forEach((name, i) => {
+		const b = document.createElement('button');
+		b.type = 'button';
+		b.className = 'flex flex-col items-center gap-1 p-2 rounded-lg border text-[10px] font-bold ' + (i === slot ? 'border-indigo-400 bg-indigo-900 bg-opacity-40' : 'border-gray-600');
+		b.innerHTML = `<img src="icons/ic_s${i}.png" alt="" class="w-12 h-12 rounded-xl pointer-events-none"><span>${name}</span>`;
+		b.onclick = async () => { await fmn('setIcon', { slot: i }); showToast('Icon changed - your launcher may take a moment to refresh 🎨'); apkBuildIconGrid(); };
+		g.appendChild(b);
+	});
+}
+window.apkCheckUpdate = async function(silent) {
+	const info = await fmn('appInfo');
+	if (!info) return;
+	const repo = window.FM_APK_REPO;
+	if (!repo) { if (!silent) showToast('Update source unknown'); return; }
+	try {
+		const r = await fetch(`https://api.github.com/repos/${repo}/releases/tags/latest`, { cache: 'no-store' });
+		if (!r.ok) throw new Error('HTTP ' + r.status);
+		const j = await r.json();
+		const m = /Build (\d+)/.exec((j.body || '') + ' ' + (j.name || ''));
+		const n = m ? +m[1] : 0;
+		const asset = (j.assets || []).find(x => /\.apk$/i.test(x.name));
+		if (!asset || n <= info.versionCode) { if (!silent) showToast(`Up to date ✅ (build ${info.versionCode})`); return; }
+		if (silent) { showToast(`Update available (build ${n}) ⬆️ Settings → UPDATE APP`); return; }
+		if (!confirm(`Update from build ${info.versionCode} to build ${n}? It downloads, then Android asks you to install. Your settings and saved data are kept.`)) return;
+		const res = await fmn('installApk', { url: asset.browser_download_url });
+		if (res && res.needsPermission) showToast('Allow installs from Follow Me, come back and tap UPDATE APP again');
+		else if (res === null) showToast('Download failed - try again');
+		else showToast('Downloading update… ⬇️ Android will ask to install');
+	} catch (e) { if (!silent) showToast('Could not check for updates (offline?)'); }
+};
+document.addEventListener('click', e => {
+	const b = e.target.closest && e.target.closest('[data-action="update-app"]');
+	if (b) window.apkCheckUpdate(false);
+});
+window.addEventListener('load', async () => {
+	if (!FMN) return;
+	if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {});
+	if (window.caches) caches.keys().then(ks => ks.forEach(k => caches.delete(k))).catch(() => {});
+	const info = await fmn('appInfo');
+	const vl = document.getElementById('apk-version-line');
+	if (vl && info) vl.textContent = `Installed: v${info.versionName} (build ${info.versionCode})`;
+	apkBuildIconGrid();
+	try {
+		const last = +localStorage.getItem('fm_apk_upd') || 0;
+		if (Date.now() - last > 12 * 3600 * 1000) { localStorage.setItem('fm_apk_upd', String(Date.now())); setTimeout(() => window.apkCheckUpdate(true), 4000); }
+	} catch (e) {}
+	/* Back button: close the open dialog, otherwise press twice to leave. */
+	let lastBack = 0;
+	history.pushState({ fmBack: 1 }, '');
+	window.addEventListener('popstate', () => {
+		if (appSettings.isPinnedModeEnabled) return;
+		history.pushState({ fmBack: 1 }, '');
+		const open = _MODAL_IDS.map(id => document.getElementById(id)).find(el => el && !el.classList.contains('opacity-0') && !el.classList.contains('pointer-events-none') && !el.classList.contains('hidden'));
+		if (open) { const c = open.querySelector('[id*="close"]'); if (c) c.click(); return; }
+		if (Date.now() - lastBack < 2000) { fmn('exit'); return; }
+		lastBack = Date.now();
+		showToast('Press back again to exit');
+	});
+});
 window.addEventListener('load', () => {
 	if (!FMN) return;
 	try { FMN.addListener('pip', d => { document.body.classList.toggle('pip-native', !!(d && d.on)); if (typeof triggerRotationRecompute === 'function') setTimeout(triggerRotationRecompute, 150); }); } catch (e) {}
@@ -3854,12 +3959,12 @@ class SettingsManager {
 		if (this.dom.qrZoomOut) this.dom.qrZoomOut.onclick = () => { this.qrScale = Math.max(50, this.qrScale - 10); this.updateQR(); };
 		if (this.dom.openDonateBtn) this.dom.openDonateBtn.onclick = () => this.toggleDonate(true);
 		if (this.dom.closeDonateBtn) this.dom.closeDonateBtn.onclick = () => this.toggleDonate(false);
-		if (this.dom.copyLinkBtn) this.dom.copyLinkBtn.onclick = () => { navigator.clipboard.writeText(window.location.href).then(() => alert("Link Copied!")); };
+		if (this.dom.copyLinkBtn) this.dom.copyLinkBtn.onclick = () => { navigator.clipboard.writeText(fmShareUrl()).then(() => alert("Link Copied!")); };
 		if (this.dom.copyPromptBtn) this.dom.copyPromptBtn.onclick = () => { if (this.dom.promptDisplay) { this.dom.promptDisplay.select(); navigator.clipboard.writeText(this.dom.promptDisplay.value).then(() => alert("Prompt Copied!")); } };
 		if (this.dom.generatePromptBtn) this.dom.generatePromptBtn.onclick = () => { this.generatePrompt(); if (this.dom.promptDisplay) { this.dom.promptDisplay.style.opacity = '0.5'; setTimeout(() => this.dom.promptDisplay.style.opacity = '1', 150); } };
-		if (this.dom.nativeShareBtn) this.dom.nativeShareBtn.onclick = () => { if (navigator.share) { navigator.share({ title: "Follow Me", url: window.location.href }); } else { alert("Share not supported"); } };
-		if (this.dom.chatShareBtn) this.dom.chatShareBtn.onclick = () => { window.location.href = `sms:?body=Check%20out%20Follow%20Me:%20${window.location.href}`; };
-		if (this.dom.emailShareBtn) this.dom.emailShareBtn.onclick = () => { window.location.href = `mailto:?subject=Follow%20Me%20App&body=Check%20out%20Follow%20Me:%20${window.location.href}`; };
+		if (this.dom.nativeShareBtn) this.dom.nativeShareBtn.onclick = () => { if (FMN) { fmn('share', { title: 'Follow Me', text: 'Check out Follow Me', url: fmShareUrl() }); } else if (navigator.share) { navigator.share({ title: "Follow Me", url: window.location.href }); } else { alert("Share not supported"); } };
+		if (this.dom.chatShareBtn) this.dom.chatShareBtn.onclick = () => { fmShareUrl() = `sms:?body=Check%20out%20Follow%20Me:%20${fmShareUrl()}`; };
+		if (this.dom.emailShareBtn) this.dom.emailShareBtn.onclick = () => { fmShareUrl() = `mailto:?subject=Follow%20Me%20App&body=Check%20out%20Follow%20Me:%20${fmShareUrl()}`; };
 		if (this.dom.btnCashMain) this.dom.btnCashMain.onclick = () => { window.open('https://cash.app/$jwo83', '_blank'); };
 		if (this.dom.btnPaypalMain) this.dom.btnPaypalMain.onclick = () => { window.open('https://www.paypal.me/Oyster981', '_blank'); };
 		document.querySelectorAll('.donate-quick-btn').forEach(btn => {
@@ -11371,7 +11476,7 @@ const startApp = async () => {
 	window.addEventListener('orientationchange', () => setTimeout(apply, 150));
 })();
 document.addEventListener('DOMContentLoaded', startApp);
-if ('serviceWorker' in navigator && !location.search.includes('vpPreview=1')) {
+if ('serviceWorker' in navigator && !FMN && !location.search.includes('vpPreview=1')) {
 	window.addEventListener('load', () => {
 			navigator.serviceWorker.register('./sw.js').then(reg => {
 					reg.update().catch(() => {});

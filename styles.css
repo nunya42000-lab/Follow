@@ -1096,3 +1096,5 @@ html.is-apk .apk-only.flex { display: flex !important; }
 html.is-apk .pwa-only { display: none !important; }
 /* Native Picture-in-Picture: only the sequence area stays. */
 body.pip-native header, body.pip-native #input-footer, body.pip-native #practice-ctrl, body.pip-native #gesture-pad-wrapper { display: none !important; }
+
+html.is-apk button[data-action="nuke-app"] { display: none !important; }

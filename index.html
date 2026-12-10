@@ -139,7 +139,7 @@
 						<span>Don't show again</span>
 					</label>
 					<div class="flex items-center gap-2">
-						<a id="apk-download-link" href="https://github.com/nunya42000-lab/Ftest/releases/download/latest/FollowMe.apk" class="pwa-only px-3 py-3 bg-gray-700 hover:bg-gray-600 rounded-lg text-white font-bold text-sm transition text-center">⬇️ Android APK</a>
+						<a id="apk-download-link" href="https://github.com/nunya42000-lab/Follow/releases/download/latest/FollowMe.apk" class="pwa-only px-3 py-3 bg-gray-700 hover:bg-gray-600 rounded-lg text-white font-bold text-sm transition text-center">⬇️ Android APK</a>
 						<button id="close-game-setup-modal" class="px-8 py-3 text-white bg-primary-app hover:opacity-90 rounded-lg font-bold shadow-lg transition transform active:scale-95">PLAY</button>
 					</div>
 				</div>
@@ -1389,6 +1389,14 @@
 									<input type="checkbox" id="apk-autopip-toggle" class="h-5 w-5 accent-indigo-500">
 								</div>
 								<button id="apk-dnd-access-btn" type="button" class="w-full px-3 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-white font-bold text-sm">Open Do Not Disturb access settings 🔕</button>
+								<div>
+									<label class="block text-xs font-bold mb-1 text-muted-custom">App Icon 🎨</label>
+									<div id="apk-icon-grid" class="grid grid-cols-3 gap-2"></div>
+								</div>
+								<div class="flex items-center justify-between gap-2">
+									<span id="apk-version-line" class="text-[11px] text-gray-400"></span>
+									<button type="button" data-action="update-app" class="px-3 py-2 bg-emerald-800 hover:bg-emerald-600 rounded-lg text-white font-bold text-xs">⬆️ Update App</button>
+								</div>
 								<p class="text-[10px] text-gray-400">Pinned Mode uses Android screen pinning (confirm the prompt; to leave, hold Back and Overview together, or turn Pinned Mode off). Do Not Disturb needs the access above granted once. Orientation locks, Fullscreen and Picture-in-Picture are real Android controls here.</p>
 							</div>
 						</details>
@@ -1560,6 +1568,9 @@
 
 					</div>
 					<div class="mt-8 pt-4 border-t border-gray-700 flex justify-between items-center w-full gap-2 flex-wrap">
+						<button data-action="update-app" class="apk-only px-3 py-2 bg-emerald-800 hover:bg-emerald-600 text-white font-bold rounded shadow-lg border border-emerald-500 text-xs transition-colors">
+							⬆️ UPDATE APP
+						</button>
 						<button data-action="nuke-app" class="px-3 py-2 bg-red-900 hover:bg-red-700 text-white font-bold rounded shadow-lg border border-red-500 text-xs transition-colors">
 							☢️ NUKE
 						</button>
@@ -1812,6 +1823,10 @@
 <p><strong>Do Not Disturb 🔕:</strong> Silences calls and notifications but keeps the app's own sound. The first time, Android opens its Do Not Disturb access page: switch Follow Me on, come back and tap 🔕 again. Your previous setting is restored when you turn it off or close the app.</p>
 <p><strong>Orientation locks:</strong> Portrait Lock and Landscape Lock truly lock the screen. Landscape works on either side.</p>
 <p><strong>Picture-in-Picture:</strong> The PiP header button shrinks the app into a floating window. Settings → Advanced → Android App can enter it automatically when you leave the app.</p>
+<p><strong>Update App ⬆️:</strong> Replaces the old Nuke button inside the app. It checks for a newer build, downloads it and hands it to Android's installer. Your settings and data are kept. Allow installs from Follow Me the first time. The app also checks quietly once every 12 hours and shows a toast. To wipe everything, use Android's Clear data for the app, or Reset.</p>
+<p><strong>App Icon 🎨:</strong> Settings → Advanced → Android App lets you switch the launcher icon. Your launcher may take a few seconds to refresh.</p>
+<p><strong>Voice input 🎤:</strong> Uses Android's own speech recognizer, since the browser one doesn't exist in an app. It needs the microphone permission.</p>
+<p><strong>Back button:</strong> Closes the open window, otherwise press it twice to leave. Share sends the web app link. Offline use needs no service worker here, so there's no cache to refresh.</p>
 <p><strong>Eco Mode extras:</strong> Real screen brightness, a 60 Hz cap, a keep-awake limit that really lets the screen sleep, and Eco Mode turning itself on with Battery Saver or at 30, 20, 15 or 10% battery.</p>
 </div>
 </details>

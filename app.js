@@ -106,7 +106,7 @@ if (FMN && !('webkitSpeechRecognition' in window) && !('SpeechRecognition' in wi
 	} catch (e) {}
 	window.SpeechRecognition = window.webkitSpeechRecognition = FMSpeech;
 }
-window.apkIconNames = ['Classic', 'Shadow', 'Ghost', 'Remix 1', 'Remix 2', 'Remix 3'];
+window.apkIconNames = ['Classic', 'Art Deco', 'Crystal', 'Papercraft', 'Celestial', 'Cyberpunk', 'Machine', 'Quantum', 'Industrial'];
 async function apkBuildIconGrid() {
 	const g = document.getElementById('apk-icon-grid');
 	if (!FMN || !g) return;
@@ -3963,8 +3963,8 @@ class SettingsManager {
 		if (this.dom.copyPromptBtn) this.dom.copyPromptBtn.onclick = () => { if (this.dom.promptDisplay) { this.dom.promptDisplay.select(); navigator.clipboard.writeText(this.dom.promptDisplay.value).then(() => alert("Prompt Copied!")); } };
 		if (this.dom.generatePromptBtn) this.dom.generatePromptBtn.onclick = () => { this.generatePrompt(); if (this.dom.promptDisplay) { this.dom.promptDisplay.style.opacity = '0.5'; setTimeout(() => this.dom.promptDisplay.style.opacity = '1', 150); } };
 		if (this.dom.nativeShareBtn) this.dom.nativeShareBtn.onclick = () => { if (FMN) { fmn('share', { title: 'Follow Me', text: 'Check out Follow Me', url: fmShareUrl() }); } else if (navigator.share) { navigator.share({ title: "Follow Me", url: window.location.href }); } else { alert("Share not supported"); } };
-		if (this.dom.chatShareBtn) this.dom.chatShareBtn.onclick = () => { fmShareUrl() = `sms:?body=Check%20out%20Follow%20Me:%20${fmShareUrl()}`; };
-		if (this.dom.emailShareBtn) this.dom.emailShareBtn.onclick = () => { fmShareUrl() = `mailto:?subject=Follow%20Me%20App&body=Check%20out%20Follow%20Me:%20${fmShareUrl()}`; };
+		if (this.dom.chatShareBtn) this.dom.chatShareBtn.onclick = () => { window.location.href = `sms:?body=Check%20out%20Follow%20Me:%20${fmShareUrl()}`; };
+		if (this.dom.emailShareBtn) this.dom.emailShareBtn.onclick = () => { window.location.href = `mailto:?subject=Follow%20Me%20App&body=Check%20out%20Follow%20Me:%20${fmShareUrl()}`; };
 		if (this.dom.btnCashMain) this.dom.btnCashMain.onclick = () => { window.open('https://cash.app/$jwo83', '_blank'); };
 		if (this.dom.btnPaypalMain) this.dom.btnPaypalMain.onclick = () => { window.open('https://www.paypal.me/Oyster981', '_blank'); };
 		document.querySelectorAll('.donate-quick-btn').forEach(btn => {

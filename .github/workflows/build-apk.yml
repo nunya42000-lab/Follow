@@ -1,5 +1,6 @@
 name: Build Android APK
 
+# Single repo: the web app (GitHub Pages) lives here and this workflow wraps it as an Android APK and publishes it as the 'latest' release.
 on:
   workflow_dispatch:
   push:
@@ -12,6 +13,10 @@ permissions:
 concurrency:
   group: build-apk
   cancel-in-progress: true
+
+env:
+  WEB_REPO: ${{ github.repository }}
+  WEB_SHA: ${{ github.sha }}
 
 jobs:
   apk:
@@ -47,6 +52,9 @@ jobs:
           mkdir -p "$B/www"
           rsync -a --exclude '.git' --exclude '.github' --exclude 'signing' --exclude '*.md' ./ "$B/www/"
           cp icon512.png "$B/icon.png" 2>/dev/null || true
+          PAGES="https://$(echo "${WEB_REPO%%/*}" | tr 'A-Z' 'a-z').github.io/${WEB_REPO##*/}/"
+          sed -i "s#<script type=\"module\" src=\"app.js\">#<script>window.FM_APK_REPO=\"$GITHUB_REPOSITORY\";window.FM_WEB_URL=\"$PAGES\";</script>&#" "$B/www/index.html"
+          grep -q FM_APK_REPO "$B/www/index.html" || { echo "index.html script tag not found"; exit 1; }
           cd "$B"
           npm init -y >/dev/null
           npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
@@ -106,6 +114,22 @@ jobs:
           package app.followme.game;
 
           import android.app.Activity;
+          import android.Manifest;
+          import android.app.DownloadManager;
+          import android.content.ComponentName;
+          import android.media.AudioManager;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.os.Environment;
+          import android.speech.RecognitionListener;
+          import android.speech.RecognizerIntent;
+          import android.speech.SpeechRecognizer;
+          import androidx.core.content.ContextCompat;
+          import com.getcapacitor.PermissionState;
+          import com.getcapacitor.annotation.Permission;
+          import com.getcapacitor.annotation.PermissionCallback;
+          import java.io.File;
+          import java.util.ArrayList;
           import android.app.ActivityManager;
           import android.app.NotificationManager;
           import android.app.PictureInPictureParams;
@@ -131,7 +155,7 @@ jobs:
           import com.getcapacitor.PluginMethod;
           import com.getcapacitor.annotation.CapacitorPlugin;
 
-          @CapacitorPlugin(name = "FMNative")
+          @CapacitorPlugin(name = "FMNative", permissions = { @Permission(alias = "mic", strings = { Manifest.permission.RECORD_AUDIO }) })
           public class FMNativePlugin extends Plugin {
               static FMNativePlugin inst;
               static boolean autoPip = false;
@@ -153,6 +177,7 @@ jobs:
               protected void handleOnDestroy() {
                   try { getContext().unregisterReceiver(batt); } catch (Exception e) { }
                   restoreDnd();
+                  killSpeech();
               }
 
               private SharedPreferences sp() { return getContext().getSharedPreferences("fm_native", Context.MODE_PRIVATE); }
@@ -360,17 +385,223 @@ jobs:
                   }});
                   call.resolve();
               }
+
+              /* ---------- app info, links, share ---------- */
+              @PluginMethod
+              public void appInfo(PluginCall call) {
+                  try {
+                      PackageManager pm = getContext().getPackageManager();
+                      android.content.pm.PackageInfo pi = pm.getPackageInfo(getContext().getPackageName(), 0);
+                      JSObject o = new JSObject();
+                      o.put("versionCode", Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : (long) pi.versionCode);
+                      o.put("versionName", pi.versionName);
+                      o.put("canInstall", pm.canRequestPackageInstalls());
+                      call.resolve(o);
+                  } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+              }
+
+              @PluginMethod
+              public void openUrl(PluginCall call) {
+                  try {
+                      Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(call.getString("url", "")));
+                      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                      getContext().startActivity(i);
+                      call.resolve();
+                  } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+              }
+
+              @PluginMethod
+              public void share(PluginCall call) {
+                  try {
+                      String title = call.getString("title", "Follow Me");
+                      Intent s = new Intent(Intent.ACTION_SEND);
+                      s.setType("text/plain");
+                      s.putExtra(Intent.EXTRA_SUBJECT, title);
+                      s.putExtra(Intent.EXTRA_TEXT, call.getString("text", "") + " " + call.getString("url", ""));
+                      Intent c = Intent.createChooser(s, title);
+                      c.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                      getContext().startActivity(c);
+                      call.resolve();
+                  } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+              }
+
+              @PluginMethod
+              public void exit(PluginCall call) {
+                  getActivity().runOnUiThread(new Runnable() { public void run() { getActivity().finish(); }});
+                  call.resolve();
+              }
+
+              /* ---------- in-app update: download the APK, then hand it to the installer ---------- */
+              @PluginMethod
+              public void installApk(PluginCall call) {
+                  final Context ctx = getContext();
+                  if (!ctx.getPackageManager().canRequestPackageInstalls()) {
+                      Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.getPackageName()));
+                      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                      ctx.startActivity(i);
+                      JSObject o = new JSObject();
+                      o.put("needsPermission", true);
+                      call.resolve(o);
+                      return;
+                  }
+                  try {
+                      final DownloadManager dm = (DownloadManager) ctx.getSystemService(Context.DOWNLOAD_SERVICE);
+                      File f = new File(ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "FollowMe-update.apk");
+                      if (f.exists()) f.delete();
+                      DownloadManager.Request r = new DownloadManager.Request(Uri.parse(call.getString("url", "")));
+                      r.setTitle("Follow Me update");
+                      r.setMimeType("application/vnd.android.package-archive");
+                      r.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                      r.setDestinationInExternalFilesDir(ctx, Environment.DIRECTORY_DOWNLOADS, "FollowMe-update.apk");
+                      final long id = dm.enqueue(r);
+                      BroadcastReceiver rc = new BroadcastReceiver() {
+                          @Override public void onReceive(Context c, Intent in) {
+                              if (in.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1) != id) return;
+                              try { c.unregisterReceiver(this); } catch (Exception e) { }
+                              Uri u = dm.getUriForDownloadedFile(id);
+                              if (u == null) return;
+                              Intent inst = new Intent(Intent.ACTION_VIEW);
+                              inst.setDataAndType(u, "application/vnd.android.package-archive");
+                              inst.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                              c.startActivity(inst);
+                          }
+                      };
+                      ContextCompat.registerReceiver(ctx, rc, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), ContextCompat.RECEIVER_EXPORTED);
+                      call.resolve();
+                  } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+              }
+
+              /* ---------- switchable launcher icon (activity-aliases Icon0..Icon5) ---------- */
+              @PluginMethod
+              public void setIcon(PluginCall call) {
+                  int slot = call.getInt("slot", 0);
+                  PackageManager pm = getContext().getPackageManager();
+                  String pkg = getContext().getPackageName();
+                  pm.setComponentEnabledSetting(new ComponentName(pkg, "app.followme.game.Icon" + slot), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
+                  for (int i = 0; i < 6; i++) {
+                      if (i == slot) continue;
+                      pm.setComponentEnabledSetting(new ComponentName(pkg, "app.followme.game.Icon" + i), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+                  }
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void getIcon(PluginCall call) {
+                  PackageManager pm = getContext().getPackageManager();
+                  String pkg = getContext().getPackageName();
+                  int slot = 0;
+                  for (int i = 0; i < 6; i++) {
+                      int st = pm.getComponentEnabledSetting(new ComponentName(pkg, "app.followme.game.Icon" + i));
+                      if (st == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) { slot = i; break; }
+                  }
+                  JSObject o = new JSObject();
+                  o.put("slot", slot);
+                  call.resolve(o);
+              }
+
+              /* ---------- native speech recognition (WebView has no Web Speech API) ---------- */
+              private SpeechRecognizer sr;
+              private boolean beepMuted = false;
+
+              private void muteBeep(boolean on) {
+                  if (on == beepMuted) return;
+                  beepMuted = on;
+                  AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+                  int[] streams = { AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_SYSTEM };
+                  for (int s : streams) {
+                      try { am.adjustStreamVolume(s, on ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE, 0); } catch (Exception e) { }
+                  }
+              }
+
+              private void killSpeech() {
+                  if (sr != null) { try { sr.cancel(); sr.destroy(); } catch (Exception e) { } sr = null; }
+                  muteBeep(false);
+              }
+
+              private void emitSpeech(boolean fin, Bundle b) {
+                  ArrayList<String> l = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                  if (l == null || l.isEmpty()) return;
+                  float[] c = b.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES);
+                  JSObject o = new JSObject();
+                  o.put("t", l.get(0));
+                  o.put("final", fin);
+                  o.put("conf", c != null && c.length > 0 ? c[0] : 0);
+                  notifyListeners("speech", o);
+              }
+
+              private void speechDone(int err) {
+                  killSpeech();
+                  JSObject o = new JSObject();
+                  o.put("error", err);
+                  notifyListeners("speechEnd", o);
+              }
+
+              @PluginMethod
+              public void speechStart(PluginCall call) {
+                  if (getPermissionState("mic") != PermissionState.GRANTED) { requestPermissionForAlias("mic", call, "micPerm"); return; }
+                  startSpeech(call);
+              }
+
+              @PermissionCallback
+              private void micPerm(PluginCall call) {
+                  if (getPermissionState("mic") == PermissionState.GRANTED) startSpeech(call); else call.reject("no_mic");
+              }
+
+              private void startSpeech(final PluginCall call) {
+                  final String lang = call.getString("lang", "en-US");
+                  getActivity().runOnUiThread(new Runnable() { public void run() {
+                      try {
+                          if (!SpeechRecognizer.isRecognitionAvailable(getContext())) { call.reject("no_recognizer"); return; }
+                          killSpeech();
+                          sr = SpeechRecognizer.createSpeechRecognizer(getContext());
+                          sr.setRecognitionListener(new RecognitionListener() {
+                              public void onReadyForSpeech(Bundle p) { }
+                              public void onBeginningOfSpeech() { }
+                              public void onRmsChanged(float v) { }
+                              public void onBufferReceived(byte[] b) { }
+                              public void onEndOfSpeech() { }
+                              public void onError(int e) { speechDone(e); }
+                              public void onResults(Bundle b) { emitSpeech(true, b); speechDone(0); }
+                              public void onPartialResults(Bundle b) { emitSpeech(false, b); }
+                              public void onEvent(int t, Bundle b) { }
+                          });
+                          Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                          i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                          i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+                          i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
+                          i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+                          muteBeep(true);
+                          sr.startListening(i);
+                          call.resolve();
+                      } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+                  }});
+              }
+
+              @PluginMethod
+              public void speechStop(PluginCall call) {
+                  getActivity().runOnUiThread(new Runnable() { public void run() { killSpeech(); }});
+                  call.resolve();
+              }
           }
           EOF
           python3 - <<'EOF'
           p = 'app/src/main/AndroidManifest.xml'
           s = open(p, encoding='utf-8').read()
           perms = ''.join('    <uses-permission android:name="android.permission.%s" />\n' % x for x in
-              ['CAMERA', 'RECORD_AUDIO', 'MODIFY_AUDIO_SETTINGS', 'VIBRATE', 'WAKE_LOCK', 'ACCESS_NOTIFICATION_POLICY'])
+              ['CAMERA', 'RECORD_AUDIO', 'MODIFY_AUDIO_SETTINGS', 'VIBRATE', 'WAKE_LOCK', 'ACCESS_NOTIFICATION_POLICY', 'REQUEST_INSTALL_PACKAGES'])
           perms += '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n'
           assert '<activity' in s and '</manifest>' in s
           s = s.replace('<activity', '<activity android:supportsPictureInPicture="true" android:resizeableActivity="true"', 1)
           s = s.replace('</manifest>', perms + '</manifest>')
+          s = s.replace('<category android:name="android.intent.category.LAUNCHER" />', '', 1)
+          al = ''
+          for n in range(6):
+              al += ('    <activity-alias android:name=".Icon%d" android:targetActivity=".MainActivity" android:enabled="%s" android:exported="true" '
+                     'android:icon="@mipmap/ic_launcher_s%d" android:roundIcon="@mipmap/ic_launcher_s%d" android:label="@string/app_name">\n'
+                     '        <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>\n'
+                     '    </activity-alias>\n') % (n, 'true' if n == 0 else 'false', n, n)
+          s = s.replace('</application>', al + '</application>')
+          s = s.replace('<application', '<queries><intent><action android:name="android.speech.RecognitionService" /></intent></queries>\n    <application', 1)
           open(p, 'w', encoding='utf-8').write(s)
           g = 'variables.gradle'
           v = open(g, encoding='utf-8').read().replace('minSdkVersion = 22', 'minSdkVersion = 26')
@@ -383,14 +614,34 @@ jobs:
           open(b, 'w', encoding='utf-8').write(t)
           EOF
           R=app/src/main/res
+          W=../www
+          mkdir -p $W/icons
           if [ -f ../icon.png ]; then
             rm -rf $R/mipmap-anydpi-v26
+            convert ../icon.png -resize 512x512 /tmp/i0.png
+            convert /tmp/i0.png -colorspace Gray -brightness-contrast -25x15 /tmp/i1.png
+            convert /tmp/i0.png -channel RGB -negate +channel /tmp/i2.png
+            convert /tmp/i0.png -modulate 100,120,150 /tmp/i3.png
+            convert /tmp/i0.png -modulate 100,120,200 /tmp/i4.png
+            convert /tmp/i0.png -modulate 100,120,50 /tmp/i5.png
+            for n in 1 2 3 4 5; do
+              [ -f "$GITHUB_WORKSPACE/icons/alt$n.png" ] && convert "$GITHUB_WORKSPACE/icons/alt$n.png" -resize 512x512 /tmp/i$n.png
+            done
             for pair in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
-              d=${pair%%:*}; s=${pair##*:}
+              d=${pair%%:*}; z=${pair##*:}
               for n in ic_launcher ic_launcher_round ic_launcher_foreground; do
-                convert ../icon.png -resize ${s}x${s} $R/mipmap-$d/$n.png
+                convert /tmp/i0.png -resize ${z}x${z} $R/mipmap-$d/$n.png
+              done
+              for s in 0 1 2 3 4 5; do
+                convert /tmp/i$s.png -resize ${z}x${z} $R/mipmap-$d/ic_launcher_s$s.png
               done
             done
+            for s in 0 1 2 3 4 5; do convert /tmp/i$s.png -resize 192x192 $W/icons/ic_s$s.png; done
+          else
+            for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+              for s in 0 1 2 3 4 5; do cp $R/mipmap-$d/ic_launcher.png $R/mipmap-$d/ic_launcher_s$s.png; done
+            done
+            for s in 0 1 2 3 4 5; do cp $R/mipmap-xxxhdpi/ic_launcher.png $W/icons/ic_s$s.png; done
           fi
           find $R -name 'splash.png' -exec convert -size 480x800 xc:'#111111' {} \;
         env:
@@ -417,6 +668,7 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           gh release delete latest --cleanup-tag -y || true
-          gh release create latest FollowMe.apk --title "Follow Me (latest APK)" --notes "Build ${{ github.run_number }}" --latest
+          gh release create latest FollowMe.apk --title "Follow Me (latest APK)" --notes "$(printf 'Build %s\nweb:%s\nbuilder:%s' "${{ github.run_number }}" "$WEB_SHA" "$GITHUB_SHA")" --latest

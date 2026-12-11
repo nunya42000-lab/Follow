@@ -2,7 +2,7 @@
 // modal's live iframe, ?vpPreview=1&vpBucket=split66 (etc) forces detectViewportBucket() to
 // report that bucket regardless of the real device's screen/window ratio, so the preview can
 // show any bucket without physically resizing the browser window.
-window.__fmBuildMarker = 'v172-apk-update-icons-voice';
+window.__fmBuildMarker = 'v175-apk-real-toggles';
 
 /* ===== Android APK bridge (Capacitor). Inert in the browser / PWA: FMN stays null. ===== */
 const FMN = (() => {
@@ -54,11 +54,15 @@ window.apkApplyEco = function(active, cfg) {
 		if (active && cfg.limitWakeLock) window.__apkAwakeTimer = setTimeout(() => fmn('keepAwake', { on: false }), (cfg.wakeLockLimitSeconds || 300) * 1000);
 	}
 };
+let _apkBattLow = false, _apkBattSaver = false;
 function apkAutoEco(b) {
+	if (!b) return;
 	const cfg = appSettings.ecoModeConfig || {};
-	if (!b || appSettings.isEcoModeEnabled || b.charging) return;
 	const low = (cfg.autoBattPct || 0) > 0 && b.level >= 0 && b.level <= cfg.autoBattPct;
-	if (!(low || (cfg.autoOnSaver && b.saver))) return;
+	const saver = !!b.saver;
+	const crossed = (low && !_apkBattLow) || (saver && !_apkBattSaver && !!cfg.autoOnSaver);
+	_apkBattLow = low; _apkBattSaver = saver;
+	if (!crossed || b.charging || appSettings.isEcoModeEnabled) return;
 	appSettings.isEcoModeEnabled = true;
 	document.body.classList.add('eco-mode');
 	const t = document.getElementById('ecoToggle'); if (t) t.checked = true;
@@ -116,8 +120,9 @@ async function apkBuildIconGrid() {
 	window.apkIconNames.forEach((name, i) => {
 		const b = document.createElement('button');
 		b.type = 'button';
-		b.className = 'flex flex-col items-center gap-1 p-2 rounded-lg border text-[10px] font-bold ' + (i === slot ? 'border-indigo-400 bg-indigo-900 bg-opacity-40' : 'border-gray-600');
-		b.innerHTML = `<img src="icons/ic_s${i}.png" alt="" class="w-12 h-12 rounded-xl pointer-events-none"><span>${name}</span>`;
+		b.className = 'p-1 rounded-xl border-2 ' + (i === slot ? 'border-indigo-400 bg-indigo-900 bg-opacity-40' : 'border-transparent');
+		b.title = name; b.setAttribute('aria-label', 'Icon: ' + name);
+		b.innerHTML = `<img src="icons/ic_s${i}.png" alt="" style="width:48px;height:48px;display:block" class="rounded-xl pointer-events-none">`;
 		b.onclick = async () => { await fmn('setIcon', { slot: i }); showToast('Icon changed - your launcher may take a moment to refresh 🎨'); apkBuildIconGrid(); };
 		g.appendChild(b);
 	});
@@ -147,6 +152,28 @@ document.addEventListener('click', e => {
 	const b = e.target.closest && e.target.closest('[data-action="update-app"]');
 	if (b) window.apkCheckUpdate(false);
 });
+const _MODAL_CLOSE = { 'settings-modal': 'close-settings', 'help-modal': 'close-help', 'share-modal': 'close-share', 'comment-modal': 'close-comment-modal', 'redeem-modal': 'close-redeem-btn', 'donate-modal': 'close-donate-btn', 'theme-editor-modal': 'cancel-theme-btn', 'game-setup-modal': 'close-game-setup-modal', 'lightbox-modal': 'close-lightbox-btn' };
+let _fmLastBack = 0;
+/* Called natively on the back key. Returns 1 = closed a window, 0 = nothing to do / hint shown, 2 = exit now. */
+window.fmBackKey = function() {
+	if (appSettings.isPinnedModeEnabled) return 0;
+	const open = _MODAL_IDS.find(id => {
+		const el = document.getElementById(id);
+		if (!el) return false;
+		const cs = getComputedStyle(el);
+		return cs.display !== 'none' && cs.visibility !== 'hidden' && cs.pointerEvents !== 'none' && !el.classList.contains('opacity-0');
+	});
+	if (open) {
+		const btn = document.getElementById(_MODAL_CLOSE[open] || '');
+		if (btn) btn.click();
+		else document.getElementById(open).classList.add('opacity-0', 'pointer-events-none');
+		return 1;
+	}
+	if (Date.now() - _fmLastBack < 2000) return 2;
+	_fmLastBack = Date.now();
+	showToast('Press back again to exit');
+	return 0;
+};
 window.addEventListener('load', async () => {
 	if (!FMN) return;
 	if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {});
@@ -159,24 +186,13 @@ window.addEventListener('load', async () => {
 		const last = +localStorage.getItem('fm_apk_upd') || 0;
 		if (Date.now() - last > 12 * 3600 * 1000) { localStorage.setItem('fm_apk_upd', String(Date.now())); setTimeout(() => window.apkCheckUpdate(true), 4000); }
 	} catch (e) {}
-	/* Back button: close the open dialog, otherwise press twice to leave. */
-	let lastBack = 0;
-	history.pushState({ fmBack: 1 }, '');
-	window.addEventListener('popstate', () => {
-		if (appSettings.isPinnedModeEnabled) return;
-		history.pushState({ fmBack: 1 }, '');
-		const open = _MODAL_IDS.map(id => document.getElementById(id)).find(el => el && !el.classList.contains('opacity-0') && !el.classList.contains('pointer-events-none') && !el.classList.contains('hidden'));
-		if (open) { const c = open.querySelector('[id*="close"]'); if (c) c.click(); return; }
-		if (Date.now() - lastBack < 2000) { fmn('exit'); return; }
-		lastBack = Date.now();
-		showToast('Press back again to exit');
-	});
+	/* Back key is handled natively: MainActivity.onBackPressed calls window.fmBackKey(). */
 });
 window.addEventListener('load', () => {
 	if (!FMN) return;
 	try { FMN.addListener('pip', d => { document.body.classList.toggle('pip-native', !!(d && d.on)); if (typeof triggerRotationRecompute === 'function') setTimeout(triggerRotationRecompute, 150); }); } catch (e) {}
 	try { FMN.addListener('battery', d => apkAutoEco(d)); } catch (e) {}
-	fmn('pipAuto', { on: !!appSettings.apkAutoPip });
+	fmn('pipAuto', { on: !!appSettings.apkTruePip });
 	fmn('battery').then(apkAutoEco);
 	window.apkApplyEco(!!appSettings.isEcoModeEnabled, appSettings.ecoModeConfig);
 	if (appSettings.isWakeLockEnabled) fmn('keepAwake', { on: true });
@@ -191,6 +207,185 @@ window.addEventListener('load', () => {
 		}
 	} catch (e) {}
 })();
+/* ===== v173 APK layout + pop-up. Everything here is inert in the browser (FMN is null). ===== */
+window.fmGo = (u) => {
+	if (FMN) { fmn('openUrl', { url: u }); return; }
+	if (/^https?:/.test(u)) window.open(u, '_blank'); else window.location.href = u;
+};
+function apkApplyUiWidth() {
+	if (!FMN) return;
+	const m = document.querySelector('meta[name="viewport"]');
+	if (!m) return;
+	const ref = Number(appSettings.apkUiWidth ?? 450) || 0;
+	let w = 'device-width';
+	if (ref > 0) {
+		const sw = screen.width, sh = screen.height;
+		w = String(sw > sh ? Math.round(ref * Math.max(sw, sh) / Math.max(1, Math.min(sw, sh))) : ref);
+	}
+	const c = `width=${w}, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover`;
+	if (m.getAttribute('content') !== c) m.setAttribute('content', c);
+}
+let _apkFitRaf = 0, _apkFitOn = false;
+function apkFitLayout() { cancelAnimationFrame(_apkFitRaf); _apkFitRaf = requestAnimationFrame(apkFitNow); }
+function apkFitNow() {
+	const app = document.getElementById('app'), foot = document.getElementById('input-footer');
+	if (!app) return;
+	const pip = document.body.classList.contains('pip-native');
+	const on = !!FMN && (pip || window.innerHeight < 560);
+	if (!on) {
+		if (_apkFitOn) {
+			_apkFitOn = false;
+			document.body.classList.remove('apk-fit');
+			app.style.zoom = ''; app.style.paddingBottom = '';
+			if (foot) { foot.style.transform = ''; foot.style.transformOrigin = ''; foot.style.width = ''; }
+		}
+		return;
+	}
+	if (!_apkFitOn) { _apkFitOn = true; document.body.classList.add('apk-fit'); }
+	app.style.zoom = '1';
+	app.style.paddingBottom = '0px';
+	if (foot) { foot.style.transform = 'none'; foot.style.width = ''; }
+	const W = window.innerWidth, H = window.innerHeight;
+	const footH = !pip && foot ? foot.offsetHeight : 0;
+	const cH = Math.max(1, app.scrollHeight), cW = Math.max(1, app.scrollWidth);
+	const z = Math.max(0.3, Math.floor(Math.min(1, H / (cH + footH), W / cW) * 100) / 100);
+	app.style.zoom = String(z);
+	if (foot && !pip) {
+		foot.style.transformOrigin = 'left bottom';
+		foot.style.width = (W / z) + 'px';
+		foot.style.transform = `scale(${z})`;
+	}
+}
+let _apkOvKey = '';
+function apkOverlaySync() {
+	if (!FMN) return;
+	let on = false, seq = '';
+	const keys = document.body.dataset.inputMode === 'key12' ? 12 : 9;
+	try {
+		const s = getProfileSettings();
+		const leave = appSettings.apkLeaveMode || 'none';
+		on = leave === 'overlay' && !!s && s.machineCount === 1 && !appSettings.runtimeSettings.isPracticeModeEnabled;
+		if (on) seq = (((getState().sequences || [])[0]) || []).join(' ') || '—';
+	} catch (e) { on = false; }
+	const payload = { on, keys, layout: appSettings.apkOverlayLayout || 'side', seq, title: 'Follow Me' };
+	const k = JSON.stringify(payload);
+	if (k === _apkOvKey) return;
+	_apkOvKey = k;
+	fmn('overlaySync', payload);
+}
+function apkOverlayKey(d) {
+	if (!d) return;
+	if (d.action === 'backspace') { const b = document.querySelector('#input-footer button[data-action="backspace"]'); if (b) b.click(); return; }
+	if (d.action === 'play') { const b = document.querySelector('#input-footer button[data-action="play-demo"]'); if (b) b.click(); return; }
+	if (d.value !== undefined && typeof addValue === 'function') addValue(String(d.value));
+}
+async function apkRefreshOverlayStatus() {
+	const el = document.getElementById('apk-overlay-status');
+	if (!el || !FMN) return;
+	const p = await fmn('overlayPerm');
+	el.textContent = p && p.granted ? 'Pop-up permission: on ✅' : 'Pop-up permission: off. Tap "Allow pop-up" below.';
+}
+function apkTurnOnGeneral(id) {
+	const g = document.getElementById(id);
+	if (g && !g.checked) { g.checked = true; g.dispatchEvent(new Event('change')); }
+}
+function apkWireTrueToggles() {
+	const pin = document.getElementById('apk-true-pinned');
+	if (pin) {
+		pin.checked = !!appSettings.apkTruePinned;
+		pin.onchange = async () => {
+			appSettings.apkTruePinned = pin.checked; saveState();
+			if (pin.checked) apkTurnOnGeneral('pinnedModeToggle');
+			else if (appSettings.isPinnedModeEnabled) {
+				appSettings.isPinnedModeEnabled = false; saveState();
+				const hb = document.getElementById('headerpinnedbtn'); if (hb) hb.classList.remove('ring-2', 'ring-emerald-500');
+				await exitPinnedMode();
+			}
+		};
+	}
+	const dnd = document.getElementById('apk-true-dnd');
+	if (dnd) {
+		dnd.checked = !!appSettings.apkTrueDnd;
+		dnd.onchange = async () => {
+			appSettings.apkTrueDnd = dnd.checked; saveState();
+			if (dnd.checked) apkTurnOnGeneral('dndToggle');
+			else if (appSettings.isDndEnabled) {
+				await fmn('dndSet', { on: false });
+				appSettings.isDndEnabled = false; saveState();
+				const hb = document.getElementById('headerdndbtn'); if (hb) hb.classList.remove('ring-2', 'ring-emerald-500');
+				showToast('Do Not Disturb off');
+			}
+		};
+	}
+	const pip = document.getElementById('apk-true-pip');
+	if (pip) {
+		pip.checked = !!appSettings.apkTruePip;
+		pip.onchange = () => {
+			appSettings.apkTruePip = pip.checked; appSettings.apkAutoPip = pip.checked; saveState();
+			fmn('pipAuto', { on: pip.checked });
+		};
+	}
+}
+function apkWireSettings() {
+	if (!FMN) return;
+	if (appSettings.apkLeaveMode === 'pip' || appSettings.apkAutoPip) { appSettings.apkLeaveMode = 'none'; appSettings.apkTruePip = true; appSettings.apkAutoPip = true; saveState(); }
+	fmn('pipAuto', { on: !!appSettings.apkTruePip });
+	const ls = document.getElementById('apk-leave-select');
+	if (ls) {
+		ls.value = appSettings.apkLeaveMode || 'none';
+		ls.onchange = async () => {
+			appSettings.apkLeaveMode = ls.value; saveState();
+			if (ls.value === 'overlay') {
+				const p = await fmn('overlayPerm');
+				if (!p || !p.granted) { showToast('Allow "Display over other apps" for Follow Me, then come back'); fmn('overlayRequest'); }
+			}
+			_apkOvKey = ''; apkOverlaySync(); apkRefreshOverlayStatus();
+		};
+	}
+	const lay = document.getElementById('apk-overlay-layout');
+	if (lay) { lay.value = appSettings.apkOverlayLayout || 'side'; lay.onchange = () => { appSettings.apkOverlayLayout = lay.value; _apkOvKey = ''; apkOverlaySync(); saveState(); }; }
+	const wsel = document.getElementById('apk-width-select');
+	if (wsel) { wsel.value = String(appSettings.apkUiWidth ?? 450); wsel.onchange = () => { appSettings.apkUiWidth = +wsel.value; apkApplyUiWidth(); saveState(); }; }
+	const now = document.getElementById('apk-overlay-now-btn');
+	if (now) now.onclick = async () => {
+		_apkOvKey = ''; apkOverlaySync();
+		const r = await fmn('overlayNow');
+		if (r === null) showToast('Pop-up needs: "Floating pop-up" selected, Display over other apps allowed, and single machine mode');
+	};
+	const perm = document.getElementById('apk-overlay-perm-btn');
+	if (perm) perm.onclick = async () => {
+		const p = await fmn('overlayPerm');
+		if (p && p.granted) showToast('Pop-up permission is on ✅');
+		else { fmn('overlayRequest'); showToast('Turn on "Display over other apps" for Follow Me'); }
+		apkRefreshOverlayStatus();
+	};
+	const cam = document.getElementById('apk-camera-perm-btn');
+	if (cam) cam.onclick = () => { if (typeof window.grantAllPermissions === 'function') window.grantAllPermissions(); };
+	apkWireTrueToggles();
+	apkRefreshOverlayStatus();
+}
+function apkInitFit() {
+	const sc = document.getElementById('sequence-container');
+	const foot = document.getElementById('input-footer');
+	try {
+		const mo = new MutationObserver(() => { apkFitLayout(); apkOverlaySync(); });
+		if (sc) mo.observe(sc, { childList: true, subtree: true, characterData: true });
+		if (foot) mo.observe(foot, { childList: true, subtree: true });
+		new MutationObserver(() => apkFitLayout()).observe(document.body, { attributes: true, attributeFilter: ['class', 'data-input-mode', 'data-viewport-bucket', 'data-rotate'] });
+	} catch (e) {}
+	window.addEventListener('resize', () => { apkApplyUiWidth(); apkFitLayout(); });
+	window.addEventListener('orientationchange', () => { apkApplyUiWidth(); apkFitLayout(); });
+	document.addEventListener('visibilitychange', () => { if (document.hidden) apkOverlaySync(); else apkFitLayout(); });
+	apkFitLayout();
+}
+window.addEventListener('load', () => {
+	if (!FMN) return;
+	apkApplyUiWidth();
+	apkWireSettings();
+	try { FMN.addListener('overlayKey', apkOverlayKey); } catch (e) {}
+	apkInitFit();
+	apkOverlaySync();
+});
 const TONE_TABLE = [
 	{ n: 1, f: 261.63, name: 'C' },
 	{ n: 2, f: 293.66, name: 'D' },
@@ -799,6 +994,12 @@ const DEFAULT_APP = {
 	isDndEnabled: false,
 	isPinnedModeEnabled: false,
 	apkAutoPip: false,
+	apkLeaveMode: 'none',
+	apkOverlayLayout: 'side',
+	apkUiWidth: 450,
+	apkTruePinned: false,
+	apkTrueDnd: false,
+	apkTruePip: false,
 	showHeaderUndoBtn: false,
 	showHeaderLandscapeLockBtn: false,
 	lastSequence: null,
@@ -2853,7 +3054,7 @@ class SettingsManager {
 				: (st.state === 'absent' ? 'no voice pack — browser voice' : 'loading…');
 		}
 	}
-	testVoice() { if (window.speechSynthesis) { window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance("Testing 1 2 3."); /* Chromium garbage-collects an utterance nothing still references, which can cut the audio off mid-sentence; parking it on a field keeps it alive until the next test replaces it. */ this._testUtterance = u; if (this.appSettings.runtimeSettings.selectedVoice) { const v = window.speechSynthesis.getVoices().find(voice => voice.name === this.appSettings.runtimeSettings.selectedVoice); if (v) u.voice = v; } let p = parseFloat(this.dom.voicePitch.value); let r = parseFloat(this.dom.voiceRate.value); let v = parseFloat(this.dom.voiceVolume.value); u.pitch = p; u.rate = r; u.volume = v; window.speechSynthesis.speak(u); } }
+	testVoice() { if (!window.speechSynthesis && FMN) { fmn('tts', { text: 'Testing 1 2 3.' }); return; } if (window.speechSynthesis) { window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance("Testing 1 2 3."); /* Chromium garbage-collects an utterance nothing still references, which can cut the audio off mid-sentence; parking it on a field keeps it alive until the next test replaces it. */ this._testUtterance = u; if (this.appSettings.runtimeSettings.selectedVoice) { const v = window.speechSynthesis.getVoices().find(voice => voice.name === this.appSettings.runtimeSettings.selectedVoice); if (v) u.voice = v; } let p = parseFloat(this.dom.voicePitch.value); let r = parseFloat(this.dom.voiceRate.value); let v = parseFloat(this.dom.voiceVolume.value); u.pitch = p; u.rate = r; u.volume = v; window.speechSynthesis.speak(u); } }
 	openShare() {
 		this.qrScale = 100;
 		if (this.updateQR) this.updateQR();
@@ -3963,16 +4164,16 @@ class SettingsManager {
 		if (this.dom.copyPromptBtn) this.dom.copyPromptBtn.onclick = () => { if (this.dom.promptDisplay) { this.dom.promptDisplay.select(); navigator.clipboard.writeText(this.dom.promptDisplay.value).then(() => alert("Prompt Copied!")); } };
 		if (this.dom.generatePromptBtn) this.dom.generatePromptBtn.onclick = () => { this.generatePrompt(); if (this.dom.promptDisplay) { this.dom.promptDisplay.style.opacity = '0.5'; setTimeout(() => this.dom.promptDisplay.style.opacity = '1', 150); } };
 		if (this.dom.nativeShareBtn) this.dom.nativeShareBtn.onclick = () => { if (FMN) { fmn('share', { title: 'Follow Me', text: 'Check out Follow Me', url: fmShareUrl() }); } else if (navigator.share) { navigator.share({ title: "Follow Me", url: window.location.href }); } else { alert("Share not supported"); } };
-		if (this.dom.chatShareBtn) this.dom.chatShareBtn.onclick = () => { window.location.href = `sms:?body=Check%20out%20Follow%20Me:%20${fmShareUrl()}`; };
-		if (this.dom.emailShareBtn) this.dom.emailShareBtn.onclick = () => { window.location.href = `mailto:?subject=Follow%20Me%20App&body=Check%20out%20Follow%20Me:%20${fmShareUrl()}`; };
-		if (this.dom.btnCashMain) this.dom.btnCashMain.onclick = () => { window.open('https://cash.app/$jwo83', '_blank'); };
-		if (this.dom.btnPaypalMain) this.dom.btnPaypalMain.onclick = () => { window.open('https://www.paypal.me/Oyster981', '_blank'); };
+		if (this.dom.chatShareBtn) this.dom.chatShareBtn.onclick = () => { fmGo(`sms:?body=Check%20out%20Follow%20Me:%20${fmShareUrl()}`); };
+		if (this.dom.emailShareBtn) this.dom.emailShareBtn.onclick = () => { fmGo(`mailto:?subject=Follow%20Me%20App&body=Check%20out%20Follow%20Me:%20${fmShareUrl()}`); };
+		if (this.dom.btnCashMain) this.dom.btnCashMain.onclick = () => { fmGo('https://cash.app/$jwo83'); };
+		if (this.dom.btnPaypalMain) this.dom.btnPaypalMain.onclick = () => { fmGo('https://www.paypal.me/Oyster981'); };
 		document.querySelectorAll('.donate-quick-btn').forEach(btn => {
 				btn.onclick = () => {
 					const app = btn.dataset.app;
 					const amt = btn.dataset.amount;
-					if (app === 'cash') window.open(`https://cash.app/$jwo83/${amt}`, '_blank');
-					if (app === 'paypal') window.open(`https://www.paypal.me/Oyster981/${amt}`, '_blank');
+					if (app === 'cash') fmGo(`https://cash.app/$jwo83/${amt}`);
+					if (app === 'paypal') fmGo(`https://www.paypal.me/Oyster981/${amt}`);
 				};
 		});
 		if (this.dom.restoreBtn) {
@@ -6366,7 +6567,7 @@ function speak(text) {
 	const ecoMult = ecoOn ? Math.max(0.05, (appSettings.ecoModeConfig.volumePct || 100) / 100) : 1;
 	const vol = (appSettings.runtimeSettings.voiceVolume || 1.0) * ecoMult;
 	if (speakFromPack(text, vol)) return;
-	if (!window.speechSynthesis) return;
+	if (!window.speechSynthesis) { if (FMN) fmn('tts', { text, rate: appSettings.runtimeSettings.voiceRate || 1, pitch: appSettings.runtimeSettings.voicePitch || 1, volume: vol }); return; }
 	window.speechSynthesis.cancel();
 	const u = new SpeechSynthesisUtterance(text);
 	u.lang = 'en-US';
@@ -6514,6 +6715,7 @@ window.updateProximitySensorState = function(silent) {
 	}
 };
 window.grantAllPermissions = async function() {
+	if (FMN) await fmn('camMic');
 	if (typeof showToast === 'function') showToast('Checking permissions... 🔐');
 	try {
 		await navigator.clipboard.readText();
@@ -10352,10 +10554,11 @@ function disarmPinnedBackTrap() {
 	pinnedPopHandler = null;
 }
 async function enterPinnedMode() {
+	const real = !!FMN && !!appSettings.apkTruePinned;
 	document.body.classList.add('pinned-mode');
 	armPinnedBackTrap();
 	await requestAppFullscreen();
-	if (FMN) { await fmn('pinStart'); apkPinWatch(true); showToast('Pinned 📌 - confirm Android screen pinning'); return; }
+	if (real) { await fmn('pinStart'); apkPinWatch(true); showToast('Pinned 📌 - confirm Android screen pinning'); return; }
 	showToast('Pinned 📌 - back gesture is blocked');
 }
 async function exitPinnedMode() {
@@ -11015,7 +11218,7 @@ const startApp = async () => {
 	if (headerdndbtn) {
 		headerdndbtn.onclick = async () => {
 			const enabling = !appSettings.isDndEnabled;
-			if (FMN) {
+			if (FMN && appSettings.apkTrueDnd) {
 				const acc = await fmn('dndAccess');
 				if (!acc || !acc.granted) { showToast('Allow Follow Me under Do Not Disturb access, then tap 🔕 again'); fmn('dndSettings'); return; }
 				await fmn('dndSet', { on: enabling });
@@ -11030,7 +11233,7 @@ const startApp = async () => {
 	const headerpipbtn = document.getElementById('headerpipbtn');
 	if (headerpipbtn) {
 		headerpipbtn.onclick = async () => {
-			if (FMN) { const r = Math.max(0.45, Math.min(2.3, window.innerWidth / Math.max(1, window.innerHeight))); await fmn('pipEnter', { w: Math.round(r * 100), h: 100 }); return; }
+			if (FMN && !document.pictureInPictureEnabled) { const r = Math.max(0.45, Math.min(2.3, window.innerWidth / Math.max(1, window.innerHeight))); await fmn('pipEnter', { w: Math.round(r * 100), h: 100 }); return; }
 			if (document.pictureInPictureElement) {
 				await exitPipMode();
 				headerpipbtn.classList.remove('ring-2', 'ring-emerald-500');

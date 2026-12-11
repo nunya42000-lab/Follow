@@ -1098,3 +1098,11 @@ html.is-apk .pwa-only { display: none !important; }
 body.pip-native header, body.pip-native #input-footer, body.pip-native #practice-ctrl, body.pip-native #gesture-pad-wrapper { display: none !important; }
 
 html.is-apk button[data-action="nuke-app"] { display: none !important; }
+
+/* ===== v173: APK PiP fix + split/short-window fit (JS sets body.apk-fit and zoom) ===== */
+body.pip-native, body.pip-native html { overflow: hidden !important; }
+body.pip-native #app { max-width: none !important; width: 100% !important; margin: 0 !important; padding-left: 0 !important; padding-right: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; min-height: 0 !important; }
+body.pip-native #sequence-container { margin: 0 !important; padding-top: .25rem !important; padding-bottom: 0 !important; width: 100%; }
+body.apk-fit #app { min-height: 0 !important; }
+body.apk-fit #sequence-container { margin-bottom: 0 !important; }
+body.apk-fit .btn-pad-number { font-size: 1.1rem; }

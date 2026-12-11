@@ -179,6 +179,12 @@ jobs:
           import android.provider.Settings;
           import android.util.Rational;
           import android.graphics.PixelFormat;
+          import android.hardware.Sensor;
+          import android.hardware.SensorEvent;
+          import android.hardware.SensorEventListener;
+          import android.hardware.SensorManager;
+          import android.content.ClipData;
+          import android.content.ClipboardManager;
           import android.graphics.Typeface;
           import android.graphics.drawable.GradientDrawable;
           import android.speech.tts.TextToSpeech;
@@ -206,6 +212,8 @@ jobs:
               private BroadcastReceiver batt;
               private TextToSpeech ttsEngine;
               private boolean ttsReady = false;
+              private SensorManager sensorMgr;
+              private SensorEventListener lightL, proxL;
 
               @Override
               public void load() {
@@ -228,6 +236,7 @@ jobs:
               protected void handleOnDestroy() {
                   try { getContext().unregisterReceiver(batt); } catch (Exception e) { }
                   try { if (ttsEngine != null) ttsEngine.shutdown(); } catch (Exception e) { }
+                  try { if (sensorMgr != null) { if (lightL != null) sensorMgr.unregisterListener(lightL); if (proxL != null) sensorMgr.unregisterListener(proxL); } } catch (Exception e) { }
                   restoreDnd();
                   killSpeech();
               }
@@ -251,6 +260,76 @@ jobs:
 
               @PluginMethod
               public void battery(PluginCall call) { call.resolve(batteryObj()); }
+
+              /* ---------- native sensors + clipboard ---------- */
+              private SensorManager smgr() {
+                  if (sensorMgr == null) sensorMgr = (SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
+                  return sensorMgr;
+              }
+
+              @PluginMethod
+              public void sensorStart(PluginCall call) {
+                  final boolean prox = "prox".equals(call.getString("type", "light"));
+                  SensorManager m = smgr();
+                  JSObject res = new JSObject();
+                  if (m == null) { res.put("available", false); call.resolve(res); return; }
+                  final Sensor s = m.getDefaultSensor(prox ? Sensor.TYPE_PROXIMITY : Sensor.TYPE_LIGHT);
+                  if (s == null) { res.put("available", false); call.resolve(res); return; }
+                  res.put("available", true);
+                  if ((prox ? proxL : lightL) != null) { call.resolve(res); return; }
+                  SensorEventListener l = new SensorEventListener() {
+                      public void onSensorChanged(SensorEvent e) {
+                          JSObject o = new JSObject();
+                          double v = e.values.length > 0 ? (double) e.values[0] : 0.0;
+                          if (prox) { o.put("value", v); o.put("near", v < (double) s.getMaximumRange()); notifyListeners("prox", o); }
+                          else { o.put("lux", v); notifyListeners("light", o); }
+                      }
+                      public void onAccuracyChanged(Sensor sn, int a) { }
+                  };
+                  if (prox) proxL = l; else lightL = l;
+                  m.registerListener(l, s, 500000);
+                  call.resolve(res);
+              }
+
+              @PluginMethod
+              public void sensorStop(PluginCall call) {
+                  boolean prox = "prox".equals(call.getString("type", "light"));
+                  SensorManager m = smgr();
+                  if (m != null) {
+                      if (prox) { if (proxL != null) { m.unregisterListener(proxL); proxL = null; } }
+                      else { if (lightL != null) { m.unregisterListener(lightL); lightL = null; } }
+                  }
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void clipWrite(final PluginCall call) {
+                  final String t = call.getString("text", "");
+                  getActivity().runOnUiThread(new Runnable() { public void run() {
+                      try {
+                          ClipboardManager cm = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+                          cm.setPrimaryClip(ClipData.newPlainText("Follow Me", t));
+                          call.resolve();
+                      } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+                  }});
+              }
+
+              @PluginMethod
+              public void clipRead(final PluginCall call) {
+                  getActivity().runOnUiThread(new Runnable() { public void run() {
+                      try {
+                          ClipboardManager cm = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+                          String out = "";
+                          if (cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0) {
+                              CharSequence c = cm.getPrimaryClip().getItemAt(0).coerceToText(getContext());
+                              if (c != null) out = c.toString();
+                          }
+                          JSObject o = new JSObject();
+                          o.put("text", out);
+                          call.resolve(o);
+                      } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+                  }});
+              }
 
               /* ---------- screen pinning ---------- */
               @PluginMethod

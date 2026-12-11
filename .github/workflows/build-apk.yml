@@ -120,6 +120,23 @@ jobs:
               }
 
               @Override
+              public void onBackPressed() {
+                  FMNativePlugin.onBackKey(this);
+              }
+
+              @Override
+              public void onResume() {
+                  super.onResume();
+                  FMNativePlugin.onFront(this);
+              }
+
+              @Override
+              public void onPause() {
+                  FMNativePlugin.onBack();
+                  super.onPause();
+              }
+
+              @Override
               public void onWindowFocusChanged(boolean hasFocus) {
                   super.onWindowFocusChanged(hasFocus);
                   if (hasFocus) FMNativePlugin.reapply(this);
@@ -161,6 +178,16 @@ jobs:
           import android.os.PowerManager;
           import android.provider.Settings;
           import android.util.Rational;
+          import android.graphics.PixelFormat;
+          import android.graphics.Typeface;
+          import android.graphics.drawable.GradientDrawable;
+          import android.speech.tts.TextToSpeech;
+          import android.view.Gravity;
+          import android.view.MotionEvent;
+          import android.view.ViewGroup;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+          import com.getcapacitor.Bridge;
           import android.view.Display;
           import android.view.View;
           import android.view.Window;
@@ -171,12 +198,14 @@ jobs:
           import com.getcapacitor.PluginMethod;
           import com.getcapacitor.annotation.CapacitorPlugin;
 
-          @CapacitorPlugin(name = "FMNative", permissions = { @Permission(alias = "mic", strings = { Manifest.permission.RECORD_AUDIO }) })
+          @CapacitorPlugin(name = "FMNative", permissions = { @Permission(alias = "mic", strings = { Manifest.permission.RECORD_AUDIO }), @Permission(alias = "camera", strings = { Manifest.permission.CAMERA }) })
           public class FMNativePlugin extends Plugin {
               static FMNativePlugin inst;
               static boolean autoPip = false;
               static boolean immersiveOn = false;
               private BroadcastReceiver batt;
+              private TextToSpeech ttsEngine;
+              private boolean ttsReady = false;
 
               @Override
               public void load() {
@@ -187,11 +216,18 @@ jobs:
                   IntentFilter f = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
                   f.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
                   getContext().registerReceiver(batt, f);
+                  new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { public void run() { applyWebSettings(); } });
+                  try {
+                      ttsEngine = new TextToSpeech(getContext(), new TextToSpeech.OnInitListener() {
+                          public void onInit(int status) { ttsReady = status == TextToSpeech.SUCCESS; }
+                      });
+                  } catch (Exception e) { }
               }
 
               @Override
               protected void handleOnDestroy() {
                   try { getContext().unregisterReceiver(batt); } catch (Exception e) { }
+                  try { if (ttsEngine != null) ttsEngine.shutdown(); } catch (Exception e) { }
                   restoreDnd();
                   killSpeech();
               }
@@ -322,7 +358,7 @@ jobs:
               public void pipAuto(PluginCall call) { autoPip = call.getBoolean("on", false); call.resolve(); }
 
               static void onLeave(Activity a) {
-                  if (!autoPip) return;
+                  if (!autoPip) { showOverlayNow(a); return; }
                   try { a.enterPictureInPictureMode(pipParams(9, 16)); } catch (Exception e) { }
               }
 
@@ -331,6 +367,295 @@ jobs:
                   JSObject o = new JSObject();
                   o.put("on", on);
                   inst.notifyListeners("pip", o);
+              }
+
+              /* ---------- back key: web decides (close window / hint / exit) ---------- */
+              static void onBackKey(final Activity a) {
+                  FMNativePlugin p = inst;
+                  if (p == null || p.getBridge() == null || p.getBridge().getWebView() == null) { a.moveTaskToBack(true); return; }
+                  p.getBridge().getWebView().evaluateJavascript("(typeof window.fmBackKey === 'function') ? window.fmBackKey() : -1", new android.webkit.ValueCallback<String>() {
+                      @Override public void onReceiveValue(String v) {
+                          if ("2".equals(v)) a.finish();
+                          else if ("-1".equals(v) || "null".equals(v)) a.moveTaskToBack(true);
+                      }
+                  });
+              }
+
+              /* ---------- WebView: fixed standard width support ---------- */
+              void applyWebSettings() {
+                  try {
+                      android.webkit.WebSettings ws = getBridge().getWebView().getSettings();
+                      ws.setUseWideViewPort(true);
+                      ws.setLoadWithOverviewMode(true);
+                      ws.setTextZoom(100);
+                  } catch (Exception e) { }
+              }
+
+              void wakeWeb() {
+                  try {
+                      Bridge b = getBridge();
+                      if (b != null && b.getWebView() != null) { b.getWebView().onResume(); b.getWebView().resumeTimers(); }
+                  } catch (Exception e) { }
+              }
+
+              /* ---------- text-to-speech (WebView has no speechSynthesis) ---------- */
+              @PluginMethod
+              public void tts(PluginCall call) {
+                  if (ttsEngine == null || !ttsReady) { call.reject("no_tts"); return; }
+                  String text = call.getString("text", "");
+                  float rate = call.getDouble("rate", 1.0).floatValue();
+                  float pitch = call.getDouble("pitch", 1.0).floatValue();
+                  float vol = call.getDouble("volume", 1.0).floatValue();
+                  ttsEngine.setSpeechRate(Math.max(0.1f, Math.min(4f, rate)));
+                  ttsEngine.setPitch(Math.max(0.1f, Math.min(2f, pitch)));
+                  Bundle p = new Bundle();
+                  p.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, Math.max(0f, Math.min(1f, vol)));
+                  ttsEngine.speak(text, TextToSpeech.QUEUE_FLUSH, p, "fm");
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void ttsStop(PluginCall call) {
+                  try { if (ttsEngine != null) ttsEngine.stop(); } catch (Exception e) { }
+                  call.resolve();
+              }
+
+              /* ---------- camera + microphone runtime permissions (for AR and voice-free video) ---------- */
+              @PluginMethod
+              public void camMic(PluginCall call) {
+                  if (getPermissionState("camera") == PermissionState.GRANTED && getPermissionState("mic") == PermissionState.GRANTED) { call.resolve(); return; }
+                  requestPermissionForAliases(new String[] { "camera", "mic" }, call, "camMicCb");
+              }
+
+              @PermissionCallback
+              private void camMicCb(PluginCall call) { call.resolve(); }
+
+              /* ---------- floating pop-up over other apps (sequence + number keys) ---------- */
+              static boolean overlayOn = false;
+              static int ovKeys = 9, ovBuiltKeys = -1;
+              static String ovLayout = "side", ovBuiltLayout = "", ovSeqText = "", ovTitle = "Follow Me";
+              static View ovRoot = null;
+              static TextView ovSeq = null;
+              static WindowManager ovWm = null;
+              static WindowManager.LayoutParams ovLp = null;
+
+              private static int dp(Context c, int v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
+
+              private static GradientDrawable box(int color, int radius) {
+                  GradientDrawable g = new GradientDrawable();
+                  g.setColor(color);
+                  g.setCornerRadius(radius);
+                  return g;
+              }
+
+              private static TextView chip(Context c, String label, int bg, int sp, Runnable onTap) {
+                  TextView t = new TextView(c);
+                  t.setText(label);
+                  t.setTextColor(0xFFFFFFFF);
+                  t.setTextSize(sp);
+                  t.setGravity(Gravity.CENTER);
+                  t.setBackground(box(bg, dp(c, 10)));
+                  t.setOnClickListener(v -> onTap.run());
+                  return t;
+              }
+
+              private static LinearLayout.LayoutParams cellLp(Context c, int size) {
+                  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(c, size), dp(c, size));
+                  lp.setMargins(dp(c, 2), dp(c, 2), dp(c, 2), dp(c, 2));
+                  return lp;
+              }
+
+              private static void sendKey(int n) {
+                  FMNativePlugin p = inst;
+                  if (p == null) return;
+                  JSObject o = new JSObject();
+                  o.put("value", n);
+                  p.notifyListeners("overlayKey", o);
+              }
+
+              private static void sendAction(String action) {
+                  FMNativePlugin p = inst;
+                  if (p == null) return;
+                  JSObject o = new JSObject();
+                  o.put("action", action);
+                  p.notifyListeners("overlayKey", o);
+              }
+
+              static void removeOverlay() {
+                  try { if (ovWm != null && ovRoot != null) ovWm.removeViewImmediate(ovRoot); } catch (Exception e) { }
+                  ovRoot = null;
+                  ovSeq = null;
+              }
+
+              static void expandApp(Activity a) {
+                  try {
+                      Intent i = a.getPackageManager().getLaunchIntentForPackage(a.getPackageName());
+                      if (i != null) {
+                          i.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                          a.startActivity(i);
+                      }
+                  } catch (Exception e) { }
+              }
+
+              static void buildOverlay(final Activity a) {
+                  if (ovRoot != null && ovBuiltKeys == ovKeys && ovBuiltLayout.equals(ovLayout)) {
+                      if (ovSeq != null) ovSeq.setText(ovSeqText);
+                      return;
+                  }
+                  removeOverlay();
+                  final Context c = a;
+                  final boolean stack = "stack".equals(ovLayout);
+                  final WindowManager wm = (WindowManager) c.getSystemService(Context.WINDOW_SERVICE);
+
+                  LinearLayout root = new LinearLayout(c);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setPadding(dp(c, 8), dp(c, 6), dp(c, 8), dp(c, 8));
+                  root.setBackground(box(0xE6181826, dp(c, 16)));
+
+                  LinearLayout head = new LinearLayout(c);
+                  head.setOrientation(LinearLayout.HORIZONTAL);
+                  head.setGravity(Gravity.CENTER_VERTICAL);
+                  TextView title = new TextView(c);
+                  title.setText("⠿ " + ovTitle);
+                  title.setTextColor(0xFFBBBBCC);
+                  title.setTextSize(11);
+                  head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                  head.addView(chip(c, "⤢", 0xFF374151, 14, () -> expandApp(a)), cellLp(c, 30));
+                  head.addView(chip(c, "✕", 0xFF7F1D1D, 14, () -> removeOverlay()), cellLp(c, 30));
+                  head.setOnTouchListener(new View.OnTouchListener() {
+                      private int sx, sy;
+                      private float tx, ty;
+                      @Override public boolean onTouch(View v, MotionEvent e) {
+                          if (ovLp == null) return false;
+                          switch (e.getActionMasked()) {
+                              case MotionEvent.ACTION_DOWN:
+                                  sx = ovLp.x; sy = ovLp.y; tx = e.getRawX(); ty = e.getRawY();
+                                  return true;
+                              case MotionEvent.ACTION_MOVE:
+                                  ovLp.x = sx + Math.round(e.getRawX() - tx);
+                                  ovLp.y = sy + Math.round(e.getRawY() - ty);
+                                  try { wm.updateViewLayout(ovRoot, ovLp); } catch (Exception ex) { }
+                                  return true;
+                              default:
+                                  return false;
+                          }
+                      }
+                  });
+                  root.addView(head);
+
+                  LinearLayout body = new LinearLayout(c);
+                  body.setOrientation(stack ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+                  body.setGravity(Gravity.CENTER);
+
+                  TextView seq = new TextView(c);
+                  seq.setTextColor(0xFFFFFFFF);
+                  seq.setTextSize(15);
+                  seq.setTypeface(Typeface.DEFAULT_BOLD);
+                  seq.setGravity(Gravity.CENTER);
+                  seq.setPadding(dp(c, 6), dp(c, 6), dp(c, 6), dp(c, 6));
+                  seq.setBackground(box(0xFF0F0F1A, dp(c, 12)));
+                  seq.setText(ovSeqText);
+                  LinearLayout.LayoutParams sp = stack
+                      ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(c, 52))
+                      : new LinearLayout.LayoutParams(dp(c, 120), ViewGroup.LayoutParams.MATCH_PARENT);
+                  sp.setMargins(dp(c, 2), dp(c, 2), dp(c, 2), dp(c, 2));
+                  body.addView(seq, sp);
+
+                  LinearLayout pad = new LinearLayout(c);
+                  pad.setOrientation(LinearLayout.VERTICAL);
+                  int size = ovKeys == 12 ? 38 : 44;
+                  int cols = ovKeys == 12 ? 4 : 3;
+                  for (int r = 0; r < 3; r++) {
+                      LinearLayout row = new LinearLayout(c);
+                      for (int k = 0; k < cols; k++) {
+                          final int n = r * cols + k + 1;
+                          row.addView(chip(c, String.valueOf(n), 0xFF4F46E5, 16, () -> sendKey(n)), cellLp(c, size));
+                      }
+                      pad.addView(row);
+                  }
+                  LinearLayout ctl = new LinearLayout(c);
+                  ctl.addView(chip(c, "←", 0xFF374151, 16, () -> sendAction("backspace")), cellLp(c, size));
+                  ctl.addView(chip(c, "▶", 0xFF047857, 16, () -> sendAction("play")), cellLp(c, size));
+                  pad.addView(ctl);
+                  body.addView(pad);
+                  root.addView(body);
+
+                  if (ovLp == null) {
+                      ovLp = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                          WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                          WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                          PixelFormat.TRANSLUCENT);
+                      ovLp.gravity = Gravity.TOP | Gravity.START;
+                      ovLp.x = dp(c, 8);
+                      ovLp.y = dp(c, 120);
+                  }
+                  wm.addView(root, ovLp);
+                  ovWm = wm;
+                  ovRoot = root;
+                  ovSeq = seq;
+                  ovBuiltKeys = ovKeys;
+                  ovBuiltLayout = ovLayout;
+              }
+
+              static void showOverlayNow(final Activity a) {
+                  if (!overlayOn || Build.VERSION.SDK_INT < 26 || !Settings.canDrawOverlays(a)) return;
+                  a.runOnUiThread(new Runnable() { public void run() {
+                      try { if (inst != null) inst.wakeWeb(); buildOverlay(a); } catch (Exception e) { }
+                  }});
+              }
+
+              static void onFront(Activity a) {
+                  removeOverlay();
+                  if (inst != null) inst.applyWebSettings();
+              }
+
+              static void onBack() {
+                  if (inst == null) return;
+                  inst.killSpeech();
+                  try { if (inst.ttsEngine != null) inst.ttsEngine.stop(); } catch (Exception e) { }
+              }
+
+              @PluginMethod
+              public void overlaySync(PluginCall call) {
+                  overlayOn = call.getBoolean("on", false);
+                  ovKeys = call.getInt("keys", 9);
+                  ovLayout = call.getString("layout", "side");
+                  ovSeqText = call.getString("seq", "");
+                  ovTitle = call.getString("title", "Follow Me");
+                  final Activity a = getActivity();
+                  a.runOnUiThread(new Runnable() { public void run() {
+                      try {
+                          if (!overlayOn) removeOverlay();
+                          else if (ovRoot != null) buildOverlay(a);
+                      } catch (Exception e) { }
+                  }});
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void overlayPerm(PluginCall call) {
+                  JSObject o = new JSObject();
+                  o.put("granted", Settings.canDrawOverlays(getContext()));
+                  call.resolve(o);
+              }
+
+              @PluginMethod
+              public void overlayRequest(PluginCall call) {
+                  Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getContext().getPackageName()));
+                  i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                  getContext().startActivity(i);
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void overlayNow(PluginCall call) {
+                  final Activity a = getActivity();
+                  if (!overlayOn) { call.reject("off"); return; }
+                  if (!Settings.canDrawOverlays(a)) { call.reject("no_permission"); return; }
+                  a.runOnUiThread(new Runnable() { public void run() {
+                      try { wakeWeb(); buildOverlay(a); a.moveTaskToBack(true); } catch (Exception e) { }
+                  }});
+                  call.resolve();
               }
 
               /* ---------- fullscreen / immersive ---------- */
@@ -604,7 +929,7 @@ jobs:
           p = 'app/src/main/AndroidManifest.xml'
           s = open(p, encoding='utf-8').read()
           perms = ''.join('    <uses-permission android:name="android.permission.%s" />\n' % x for x in
-              ['CAMERA', 'RECORD_AUDIO', 'MODIFY_AUDIO_SETTINGS', 'VIBRATE', 'WAKE_LOCK', 'ACCESS_NOTIFICATION_POLICY', 'REQUEST_INSTALL_PACKAGES'])
+              ['CAMERA', 'RECORD_AUDIO', 'MODIFY_AUDIO_SETTINGS', 'VIBRATE', 'WAKE_LOCK', 'ACCESS_NOTIFICATION_POLICY', 'REQUEST_INSTALL_PACKAGES', 'SYSTEM_ALERT_WINDOW'])
           perms += '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n'
           assert '<activity' in s and '</manifest>' in s
           s = s.replace('<activity', '<activity android:supportsPictureInPicture="true" android:resizeableActivity="true"', 1)
@@ -617,6 +942,7 @@ jobs:
                      '        <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>\n'
                      '    </activity-alias>\n') % (n, 'true' if n == 0 else 'false', n, n)
           s = s.replace('</application>', al + '</application>')
+          s = s.replace('<application', '<application android:enableOnBackInvokedCallback="false"', 1)
           s = s.replace('<application', '<queries><intent><action android:name="android.speech.RecognitionService" /></intent></queries>\n    <application', 1)
           open(p, 'w', encoding='utf-8').write(s)
           g = 'variables.gradle'

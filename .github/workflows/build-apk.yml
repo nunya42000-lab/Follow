@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, master]
-    paths-ignore: ['signing/**', '**.md']
+    paths-ignore: ['**.md']
 
 permissions:
   contents: write
@@ -33,17 +33,33 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Create signing key (first run only)
+      - name: Load signing key (GitHub Secrets)
+        env:
+          KS_B64: ${{ secrets.FM_KEYSTORE_B64 }}
+          KS_PASS_SECRET: ${{ secrets.FM_KEYSTORE_PASS }}
+          ADMIN: ${{ secrets.FM_ADMIN_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          if [ ! -f signing/fm.keystore ]; then
-            mkdir -p signing
-            keytool -genkeypair -keystore signing/fm.keystore -storepass followme-sideload -keypass followme-sideload \
+          set -e
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS_SECRET" ]; then
+            if [ -z "$ADMIN" ]; then
+              echo "::error::No signing key. Add repo secret FM_ADMIN_TOKEN (fine-grained token, this repo only, Secrets: read+write) for the one-time key setup, then re-run."
+              exit 1
+            fi
+            PASS=$(openssl rand -hex 24)
+            echo "::add-mask::$PASS"
+            keytool -genkeypair -keystore "$RUNNER_TEMP/fm.keystore" -storepass "$PASS" -keypass "$PASS" \
               -alias fm -keyalg RSA -keysize 2048 -validity 36500 -dname "CN=Follow Me"
-            git config user.name "github-actions"
-            git config user.email "actions@github.com"
-            git add signing/fm.keystore
-            git commit -m "Add APK signing key"
-            git push
+            B64=$(base64 -w0 "$RUNNER_TEMP/fm.keystore")
+            echo "::add-mask::$B64"
+            GH_TOKEN="$ADMIN" gh secret set FM_KEYSTORE_B64 --body "$B64"
+            GH_TOKEN="$ADMIN" gh secret set FM_KEYSTORE_PASS --body "$PASS"
+            echo "KS_PASS=$PASS" >> "$GITHUB_ENV"
+            echo "::notice::New signing key created and stored in repo secrets. Now delete the FM_ADMIN_TOKEN secret and revoke the token."
+          else
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/fm.keystore"
+            echo "::add-mask::$KS_PASS_SECRET"
+            echo "KS_PASS=$KS_PASS_SECRET" >> "$GITHUB_ENV"
           fi
 
       - name: Prepare web files and Capacitor project
@@ -651,8 +667,8 @@ jobs:
           ./gradlew assembleRelease -x lintVitalRelease --no-daemon
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/zipalign" -p -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$B/aligned.apk"
-          "$BT/apksigner" sign --ks "$GITHUB_WORKSPACE/signing/fm.keystore" --ks-pass pass:followme-sideload \
-            --key-pass pass:followme-sideload --ks-key-alias fm --out "$GITHUB_WORKSPACE/FollowMe.apk" "$B/aligned.apk"
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/fm.keystore" --ks-pass env:KS_PASS \
+            --key-pass env:KS_PASS --ks-key-alias fm --out "$GITHUB_WORKSPACE/FollowMe.apk" "$B/aligned.apk"
           "$BT/apksigner" verify "$GITHUB_WORKSPACE/FollowMe.apk"
 
       - uses: actions/upload-artifact@v4
@@ -665,5 +681,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release delete latest --cleanup-tag -y || true
-          gh release create latest FollowMe.apk --title "Follow Me (latest APK)" --notes "$(printf 'Build %s\nweb:%s\nbuilder:%s' "${{ github.run_number }}" "$WEB_SHA" "$GITHUB_SHA")" --latest
+          NOTES="$(printf 'Build %s\nweb:%s\nbuilder:%s' "${{ github.run_number }}" "$WEB_SHA" "$GITHUB_SHA")"
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest FollowMe.apk --clobber
+            gh release edit latest --notes "$NOTES"
+          else
+            gh release create latest FollowMe.apk --title "Follow Me (latest APK)" --notes "$NOTES" --latest
+          fi

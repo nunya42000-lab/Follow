@@ -2,7 +2,7 @@
 // modal's live iframe, ?vpPreview=1&vpBucket=split66 (etc) forces detectViewportBucket() to
 // report that bucket regardless of the real device's screen/window ratio, so the preview can
 // show any bucket without physically resizing the browser window.
-window.__fmBuildMarker = 'v175-apk-real-toggles';
+window.__fmBuildMarker = 'v176-apk-native-sensors-clip';
 
 /* ===== Android APK bridge (Capacitor). Inert in the browser / PWA: FMN stays null. ===== */
 const FMN = (() => {
@@ -109,6 +109,30 @@ if (FMN && !('webkitSpeechRecognition' in window) && !('SpeechRecognition' in wi
 		FMN.addListener('speechEnd', d => cur && cur._end(d));
 	} catch (e) {}
 	window.SpeechRecognition = window.webkitSpeechRecognition = FMSpeech;
+}
+/* WebView has no Generic Sensor API or reliable clipboard: back them with the native SensorManager and ClipboardManager. */
+if (FMN) {
+	const mkSensor = (type, evName, fill) => class {
+		constructor() { this._l = {}; this._h = null; this._on = false; this.activated = false; this.hasReading = false; }
+		addEventListener(n, f) { (this._l[n] = this._l[n] || []).push(f); }
+		removeEventListener(n, f) { this._l[n] = (this._l[n] || []).filter(x => x !== f); }
+		_emit(n, ev) { (this._l[n] || []).forEach(f => { try { f(ev || {}); } catch (e) {} }); const h = this['on' + n]; if (typeof h === 'function') h(ev || {}); }
+		start() {
+			if (this._on) return; this._on = true;
+			try { Promise.resolve(FMN.addListener(evName, d => { fill(this, d); this.hasReading = true; this._emit('reading'); })).then(h => { if (this._on) this._h = h; else if (h && h.remove) h.remove(); }); } catch (e) {}
+			fmn('sensorStart', { type }).then(r => { if (!r || r.available === false) this._emit('error', { error: { name: 'NotReadableError', message: 'Sensor not available' } }); else { this.activated = true; this._emit('activate'); } });
+		}
+		stop() { if (!this._on) return; this._on = false; this.activated = false; try { if (this._h && this._h.remove) this._h.remove(); } catch (e) {} this._h = null; fmn('sensorStop', { type }); }
+	};
+	window.AmbientLightSensor = mkSensor('light', 'light', (o, d) => { o.illuminance = d.lux; });
+	window.ProximitySensor = mkSensor('prox', 'prox', (o, d) => { o.near = !!d.near; o.distance = d.value; });
+	try {
+		const orig = navigator.clipboard;
+		Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+			writeText: async t => { const r = await fmn('clipWrite', { text: String(t) }); if (r === null && orig && orig.writeText) return orig.writeText(t); },
+			readText: async () => { const r = await fmn('clipRead'); if (r) return r.text || ''; if (orig && orig.readText) return orig.readText(); throw new DOMException('Clipboard unavailable', 'NotAllowedError'); }
+		} });
+	} catch (e) {}
 }
 window.apkIconNames = ['Classic', 'Art Deco', 'Crystal', 'Papercraft', 'Celestial', 'Cyberpunk', 'Machine', 'Quantum', 'Industrial', 'Style 01', 'Style 02', 'Style 03', 'Style 04', 'Style 05', 'Style 06', 'Style 07', 'Style 08', 'Style 09', 'Style 10', 'Style 11', 'Style 12', 'Style 13', 'Style 14', 'Style 15', 'Style 16', 'Style 17', 'Style 18', 'Style 19', 'Style 20', 'Style 21', 'Style 22', 'Style 23', 'Style 24', 'Style 25', 'Style 26', 'Style 27', 'Style 28', 'Style 29', 'Style 30', 'Style 31', 'Style 32', 'Style 33', 'Style 34', 'Style 35', 'Style 36', 'Style 37', 'Style 38', 'Style 39', 'Style 40', 'Style 41', 'Style 42', 'Style 43', 'Style 44', 'Style 45', 'Style 46', 'Style 47', 'Style 48'];
 async function apkBuildIconGrid() {
@@ -222,7 +246,8 @@ function apkApplyUiWidth() {
 		const sw = screen.width, sh = screen.height;
 		w = String(sw > sh ? Math.round(ref * Math.max(sw, sh) / Math.max(1, Math.min(sw, sh))) : ref);
 	}
-	const c = `width=${w}, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover`;
+	/* A fixed width must NOT carry initial-scale=1: that pins 1 css px = 1 dp, so the 450px layout overflows a 411dp screen and Autosize measures the wrong width. Without it the browser fits the layout width to the screen. */
+	const c = ref > 0 ? `width=${w}, user-scalable=no, viewport-fit=cover` : `width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover`;
 	if (m.getAttribute('content') !== c) m.setAttribute('content', c);
 }
 let _apkFitRaf = 0, _apkFitOn = false;
@@ -362,6 +387,7 @@ function apkWireSettings() {
 	const cam = document.getElementById('apk-camera-perm-btn');
 	if (cam) cam.onclick = () => { if (typeof window.grantAllPermissions === 'function') window.grantAllPermissions(); };
 	apkWireTrueToggles();
+	if (!appSettings.apkVpFixed) { appSettings.apkVpFixed = true; appSettings.isAutosizeEnabled = true; saveState(); }
 	apkRefreshOverlayStatus();
 }
 function apkInitFit() {

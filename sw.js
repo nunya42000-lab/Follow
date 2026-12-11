@@ -1,4 +1,4 @@
-const CACHE_NAME = 'follow-me-v252';
+const CACHE_NAME = 'follow-me-v253';
 
 const CRITICAL_ASSETS = [
     './',

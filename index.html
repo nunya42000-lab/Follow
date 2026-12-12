@@ -125,7 +125,7 @@
 							<label class="font-semibold" for="quick-autosize-toggle">Autosize 📐</label>
 							<input type="checkbox" id="quick-autosize-toggle" class="h-6 w-6 rounded accent-indigo-500">
 						</div>
-						<button id="grant-permissions-btn" class="w-full h-full flex items-center justify-center settings-input p-3 rounded-lg border border-custom font-semibold hover:opacity-90 transition text-sm">Grant Permissions 🔐</button>
+						<button id="grant-permissions-btn" class="w-full h-full flex items-center justify-center settings-input p-3 rounded-lg border border-custom font-semibold hover:opacity-90 transition text-sm">Permissions 🔐</button>
 					</div>
 					<div class="grid grid-cols-2 gap-4 mb-2">
 						<button id="quick-open-help" class="w-full px-4 py-3 bg-gray-700 hover:bg-gray-600 rounded-lg text-white font-bold transition">Help 📚</button>
@@ -1607,6 +1607,38 @@
 								</div>
 						</div>
 
+						<div class="p-3 rounded-lg border border-custom settings-input space-y-2">
+	<div class="text-xs font-bold text-primary-app">Hardware controls 🎛️</div>
+	<label class="block text-[11px] font-bold">Vibration strength <span class="font-normal opacity-70">(same pattern, softer buzz)</span></label>
+	<select id="apk-haptic-select" class="settings-input w-full p-2 rounded text-sm font-semibold shadow-sm"><option value="255">Full</option><option value="160">Medium</option><option value="90">Soft</option><option value="40">Quiet</option></select>
+	<label class="block text-[11px] font-bold">Volume keys <span class="font-normal opacity-70">(each tap and hold can run any action)</span></label>
+	<div id="apk-vol-map"></div>
+	<p class="text-[10px] text-gray-400">"Normal" leaves that press as phone volume. Holding repeats adjust actions (volume, speed, sizes, brightness). Only works while Follow Me is open.</p>
+</div>
+
+						<div class="p-3 rounded-lg border border-custom settings-input space-y-2">
+							<div class="text-xs font-bold text-primary-app">Saved setups 💾</div>
+							<p class="text-[10px] text-gray-400">Whole-settings snapshots you can switch between instantly. Your sequences are not changed.</p>
+							<div id="apk-setups-list" class="space-y-2"></div>
+							<button type="button" id="apk-setup-save" class="w-full px-3 py-2 rounded bg-emerald-700 text-white text-xs font-bold">Save current settings as…</button>
+							<label class="block text-[11px] font-bold" for="apk-alt-setup">Alternate setup <span class="font-normal opacity-70">(for the quick tile and the shortcut)</span></label>
+							<select id="apk-alt-setup" class="settings-input w-full p-2 rounded text-sm font-semibold shadow-sm"></select>
+						</div>
+
+						<div class="p-3 rounded-lg border border-custom settings-input space-y-2">
+							<div class="text-xs font-bold text-primary-app">Notification action bar 🔔</div>
+							<label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" id="apk-bar-on"> Show a silent bar in the notification shade</label>
+							<div id="apk-bar-list" class="space-y-2"></div>
+							<p class="text-[10px] text-gray-400">Tap a button in the shade and Follow Me comes forward and runs it (phone media volume runs without opening the app).</p>
+						</div>
+
+						<div class="p-3 rounded-lg border border-custom settings-input space-y-2">
+							<div class="text-xs font-bold text-primary-app">Home-screen widgets 🧩</div>
+							<label class="block text-[11px] font-bold" for="apk-widget-play">Widget playback sound</label>
+							<select id="apk-widget-play" class="settings-input w-full p-2 rounded text-sm font-semibold shadow-sm"><option value="tones">Tones</option><option value="voice">Voice</option><option value="silent">Silent</option></select>
+							<p class="text-[10px] text-gray-400">Long-press your home screen → Widgets → Follow Me. Five to choose from.</p>
+						</div>
+
 						<details class="rounded-lg border border-custom settings-input">
 							<summary class="cursor-pointer p-3 text-xs font-bold select-none text-primary-app">Choose app icon 🎨</summary>
 							<div class="p-3 pt-0">
@@ -1618,20 +1650,20 @@
 							<span id="apk-version-line" class="text-[11px] text-gray-400"></span>
 							<button type="button" data-action="update-app" class="px-3 py-2 bg-emerald-800 hover:bg-emerald-600 rounded-lg text-white font-bold text-xs">⬆️ Update App</button>
 						</div>
-						<button id="apk-camera-perm-btn" type="button" class="w-full px-3 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-white font-bold text-xs">Allow camera & microphone 🎥🎤</button>
+						<button id="apk-camera-perm-btn" type="button" class="w-full px-3 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-white font-bold text-xs">Permissions 🔐</button>
 					</div>
 					
 					<div class="mt-8 pt-4 border-t border-gray-700 flex justify-between items-center w-full gap-2 flex-wrap">
 						<button data-action="update-app" class="apk-only px-3 py-2 bg-emerald-800 hover:bg-emerald-600 text-white font-bold rounded shadow-lg border border-emerald-500 text-xs transition-colors">
 							⬆️ UPDATE APP
 						</button>
-						<button data-action="nuke-app" class="px-3 py-2 bg-red-900 hover:bg-red-700 text-white font-bold rounded shadow-lg border border-red-500 text-xs transition-colors">
+						<button data-action="nuke-app" class="pwa-only px-3 py-2 bg-red-900 hover:bg-red-700 text-white font-bold rounded shadow-lg border border-red-500 text-xs transition-colors">
 							☢️ NUKE
 						</button>
-						<button data-action="force-refresh" class="px-3 py-2 bg-blue-900 hover:bg-blue-700 text-white font-bold rounded shadow-lg border border-blue-500 text-xs transition-colors">
+						<button data-action="force-refresh" class="pwa-only px-3 py-2 bg-blue-900 hover:bg-blue-700 text-white font-bold rounded shadow-lg border border-blue-500 text-xs transition-colors">
 							🔄 REFRESH
 						</button>
-						<button data-action="restore-defaults" class="px-3 py-2 bg-yellow-700 hover:bg-yellow-600 text-white font-bold rounded shadow-lg text-xs transition-colors">
+						<button data-action="restore-defaults" class="pwa-only px-3 py-2 bg-yellow-700 hover:bg-yellow-600 text-white font-bold rounded shadow-lg text-xs transition-colors">
 							⚠️ RESET
 						</button>
 						<button id="close-settings" class="px-8 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded font-bold transition shadow ml-auto">Exit</button>
@@ -1656,12 +1688,17 @@
 						<img id="qr-img" src="qr.jpg" alt="Scan to open Follow Me" class="w-full h-full object-contain transition-transform duration-200" onerror="this.style.display='none'">
 					</div>
 
-					<!-- Absolute positioning removed, shrink-0 added -->
+					<!-- zoom controls -->
 					<div class="flex flex-col gap-4 shrink-0">
 						<button id="qr-zoom-in" type="button" class="bg-gray-800 text-white rounded-full w-12 h-12 font-bold text-2xl shadow-lg border border-gray-600 active:bg-gray-700">+</button>
 						<button id="qr-zoom-out" type="button" class="bg-gray-800 text-white rounded-full w-12 h-12 font-bold text-2xl shadow-lg border border-gray-600 active:bg-gray-700">-</button>
 					</div>
 
+				</div>
+
+				<div class="px-5 pb-1 text-center">
+					<div id="share-caption" class="text-xs font-bold text-gray-200 mb-2"></div>
+					<button id="share-switch-btn" type="button" class="px-4 py-2 rounded-lg bg-gray-700 text-white text-xs font-bold border border-gray-600 active:bg-gray-600">🔄</button>
 				</div>
 
 				<!-- Share Options Grid (Unchanged) -->
@@ -1711,7 +1748,7 @@
 					<h3 class="text-2xl font-bold">Manual 📘</h3>
 					<button id="close-help" class="text-2xl text-gray-400 hover:text-white leading-none">&times;</button>
 				</div>
-				<div class="help-tab-bar grid grid-cols-5 border-b border-custom bg-black bg-opacity-10"><div class="tab-btn active" data-tab="help-about">Basics</div><div class="tab-btn" data-tab="help-buttons">Buttons</div><div class="tab-btn" data-tab="help-settings">Settings</div><div class="tab-btn" data-tab="help-vision">Hand</div><div class="tab-btn" data-tab="help-gestures">Touch</div><div class="tab-btn" data-tab="help-voice">Voice</div><div class="tab-btn" data-tab="help-tone">Tone</div><div class="tab-btn" data-tab="help-visual">Visual</div><div class="tab-btn" data-tab="help-gallery">Gallery</div><div class="tab-btn" data-tab="help-android">Android</div>
+				<div class="help-tab-bar grid grid-cols-5 border-b border-custom bg-black bg-opacity-10"><div class="tab-btn active" data-tab="help-about">Basics</div><div class="tab-btn" data-tab="help-buttons">Buttons</div><div class="tab-btn" data-tab="help-settings">Settings</div><div class="tab-btn" data-tab="help-vision">Hand</div><div class="tab-btn" data-tab="help-gestures">Touch</div><div class="tab-btn" data-tab="help-audio">Audio</div><div class="tab-btn" data-tab="help-visual">Visual</div><div class="tab-btn" data-tab="help-gallery">Gallery</div><div class="tab-btn" data-tab="help-android">Android</div>
                 </div>
 				<div class="p-5 overflow-y-auto leading-relaxed space-y-4 text-sm flex-grow min-h-0" style="touch-action: pan-y;">
 					<div id="tab-help-about" class="tab-content active space-y-4">
@@ -1802,8 +1839,8 @@
 								<li class="flex items-center gap-2"><span class="bg-gray-800 p-1.5 rounded border border-gray-600">🐇±</span> <strong>Speed:</strong> Two buttons that raise/lower playback speed, same value the twist-gesture and voice "faster"/"slower" commands adjust. Long-press either one to jump straight to its max or min instead of stepping.</li>
 								<li class="flex items-center gap-2"><span class="bg-gray-800 p-1.5 rounded border border-gray-600">🔀</span> <strong>Cycle Input:</strong> Step through 9-Key → 12-Key → Piano layouts.</li>
 								<li class="flex items-center gap-2"><span class="bg-gray-800 p-1.5 rounded border border-gray-600">♻️</span> <strong>Reset:</strong> Factory reset - restores default settings (asks to confirm first).</li>
-								<li class="flex items-center gap-2"><span class="bg-gray-800 p-1.5 rounded border border-gray-600">🔄</span> <strong>Refresh:</strong> Clears the browser cache and cached app files, then force-reloads the newest version - without touching your saved settings, sequences, or comments. Use this first if something seems stuck or out of date.</li>
-								<li class="flex items-center gap-2"><span class="bg-gray-800 p-1.5 rounded border border-gray-600">☢️</span> <strong>Nuke:</strong> Full wipe - clears saved data, browser cache, and forces a fresh reload (asks to confirm first). Use if the app is behaving strangely after an update.</li>
+								<li class="pwa-only flex items-center gap-2"><span class="bg-gray-800 p-1.5 rounded border border-gray-600">🔄</span> <strong>Refresh:</strong> Clears the browser cache and cached app files, then force-reloads the newest version - without touching your saved settings, sequences, or comments. Use this first if something seems stuck or out of date.</li>
+								<li class="pwa-only flex items-center gap-2"><span class="bg-gray-800 p-1.5 rounded border border-gray-600">☢️</span> <strong>Nuke:</strong> Full wipe - clears saved data, browser cache, and forces a fresh reload (asks to confirm first). Use if the app is behaving strangely after an update.</li>
 								<li class="flex items-center gap-2"><span class="bg-gray-800 p-1.5 rounded border border-gray-600">↩️</span> <strong>Undo:</strong> Brings back the last thing you deleted - a single backspace or an entire sequence wiped via clear/reset, whichever happened most recently.</li>
 								<li class="flex items-center gap-2"><span class="bg-gray-800 p-1.5 rounded border border-gray-600">🔒</span> <strong>Portrait Lock:</strong> Keeps the layout in portrait no matter how you physically rotate the device.</li>
 								<li class="flex items-center gap-2"><span class="bg-gray-800 p-1.5 rounded border border-gray-600">🔐</span> <strong>Landscape Lock:</strong> The landscape counterpart to Portrait Lock - keeps the layout in landscape regardless of physical rotation. Only one of the two locks can be active at a time.</li>
@@ -1813,8 +1850,8 @@
 						</div>
 						<p class="text-[10px] text-gray-500 italic">Each icon above only appears in the header once its matching toggle is turned on in Settings → General. When enough are on to overflow one row, the header becomes a horizontally-scrolling toolbar - drag left or right, it loops continuously in both directions.</p>
 						<p class="text-[11px] mt-2 pwa-only"><strong>App won't even load? ☢️</strong> Long-press the Follow Me icon on your home screen and tap "Nuke App." This is the exact same full reset as the in-app Nuke button above - it wipes your settings and saved data, clears every cached file, and forces a fresh download - just reachable from your home screen even when the app is too broken to open and tap the button yourself. If you just want the latest code without losing anything, use "Refresh App" instead - it force-reloads without touching your saved settings.</p><p class="text-[11px] mt-2 apk-only"><strong>App won't even load? ☢️</strong> In the app, open Android Settings → Apps → Follow Me → Storage and tap Clear data. That wipes settings and saved data. The NUKE button is not used in the app.</p>
-						<p class="text-[11px] mt-2"><strong>Two more home-screen shortcuts (long-press the icon):</strong> "Restore Defaults" resets every setting back to factory defaults (asks to confirm first, doesn't touch saved sequences or comments). "View Help" opens the app straight to this manual. Note: newly added or changed shortcuts can take Android/Chrome a little while to appear after an update - they don't show up the instant the app changes.</p>
-						<p class="text-[11px] mt-2"><strong>Grant Permissions 🔐 (on the welcome screen):</strong> Briefly checks clipboard access, then the microphone, then the front camera, then the back camera, one at a time, so your browser prompts for all of them right away instead of the first time each feature actually needs one. Also checks the ambient light and proximity sensors where the browser supports them. Nothing is recorded or saved - it's just the fastest way to confirm what your phone and browser will allow.</p>
+						<p class="text-[11px] mt-2 pwa-only"><strong>Two more home-screen shortcuts (long-press the icon):</strong> "Restore Defaults" resets every setting back to factory defaults (asks to confirm first, doesn't touch saved sequences or comments). "View Help" opens the app straight to this manual. Note: newly added or changed shortcuts can take Android/Chrome a little while to appear after an update - they don't show up the instant the app changes.</p>
+						<p class="text-[11px] mt-2"><strong>Permissions 🔐 (welcome screen, and Settings → Android in the app):</strong> A checklist of everything Follow Me can use - camera, microphone, clipboard, light and proximity sensors, plus in the Android app: pop-up over other apps, Do Not Disturb access and installing updates. Each row shows whether it is on, not asked yet, or blocked, with its own Allow button. "Allow everything missing" walks through them one at a time. Nothing is recorded or saved.</p>
 					</div>
 					<div id="tab-help-settings" class="tab-content space-y-3">
 <p class="text-xs opacity-80 mb-3">Settings has three tabs: <strong>Game</strong>, <strong>General</strong> and <strong>Advanced</strong>. The icons along the top open the welcome screen 🏠, donations ☕, your redeem code 🆔, sharing 📤, feedback 💬 and this manual ❓. Along the bottom, ☢️ NUKE, 🔄 REFRESH and ⚠️ RESET are recovery tools (see the Buttons tab) and Exit closes Settings. Everything saves the moment you change it.</p>
@@ -1980,7 +2017,10 @@
 								<tr class="border-b border-gray-800"><td class="py-1 pr-2">Brightness and 60 Hz</td><td class="py-1 pr-2">On-screen dim only</td><td class="py-1">Real screen brightness and refresh cap</td></tr>
 								<tr class="border-b border-gray-800"><td class="py-1 pr-2">Voice and speech</td><td class="py-1 pr-2">Depends on browser</td><td class="py-1">Android recognizer and text-to-speech</td></tr>
 								<tr class="border-b border-gray-800"><td class="py-1 pr-2">Launcher icons</td><td class="py-1 pr-2">Not available</td><td class="py-1">57 switchable icons</td></tr>
-								<tr><td class="py-1 pr-2">Updates</td><td class="py-1 pr-2">Refresh the page</td><td class="py-1">UPDATE APP button</td></tr>
+								<tr class="border-b border-gray-800"><td class="py-1 pr-2">Permissions</td><td class="py-1 pr-2">Browser prompts</td><td class="py-1">One checklist, incl. pop-up, DND, installs</td></tr>
+								<tr class="border-b border-gray-800"><td class="py-1 pr-2">Light and proximity</td><td class="py-1 pr-2">Usually unavailable</td><td class="py-1">Real phone sensors</td></tr>
+								<tr class="border-b border-gray-800"><td class="py-1 pr-2">Clipboard</td><td class="py-1 pr-2">Needs permission prompts</td><td class="py-1">Native, always works</td></tr>
+								<tr><td class="py-1 pr-2">Updates, reset</td><td class="py-1 pr-2">Refresh, Nuke, Reset buttons</td><td class="py-1">UPDATE APP replaces all three</td></tr>
 							</table>
 						</div>
 						<div class="pwa-only p-3 rounded-lg border border-emerald-700 bg-emerald-900 bg-opacity-20 text-xs space-y-2">
@@ -1998,9 +2038,16 @@
 							<p><strong>Orientation locks:</strong> Portrait Lock and Landscape Lock truly lock the screen.</p>
 							<p><strong>Eco extras 🔋:</strong> Real screen brightness, a 60 Hz cap, a keep-awake limit that lets the screen sleep, and Eco Mode turning itself on with Battery Saver or at 30, 20, 15 or 10% battery (once per crossing).</p>
 							<p><strong>Voice and speech:</strong> Uses Android's own speech recognizer and text-to-speech. Allow the microphone when asked.</p>
-							<p><strong>Updates ⬆️:</strong> UPDATE APP checks for a newer build and hands it to Android's installer. Your settings and data are kept. The app checks quietly every 12 hours.</p>
+							<p><strong>Updates ⬆️:</strong> UPDATE APP checks for a newer build and hands it to Android's installer. Your settings and data are kept. The app checks quietly every 12 hours and skips the check while you're offline.</p>
 							<p><strong>App icon 🎨:</strong> Settings → Android → App icon. Your launcher may take a few seconds to refresh.</p>
 							<p><strong>Back button:</strong> Closes the open window, otherwise press it twice to leave.</p>
+							<p><strong>Hardware controls 🎛️:</strong> Vibration strength softens every buzz without changing its pattern. Volume keys are fully programmable: tap and hold on each key can run any adjust, switch or shortcut action. Anything left on Normal changes the phone volume.</p>
+							<p><strong>Saved setups 💾:</strong> Save your whole settings as a named snapshot and switch in one tap. Pick one as the Alternate setup for the quick tile and shortcut. Sequences are never touched. "Before last switch" is saved automatically.</p>
+							<p><strong>Quick Settings tiles:</strong> Swipe down twice, tap the pencil, and drag in Share Follow Me app, Share Follow Me web, and Follow Me alt.</p>
+							<p><strong>App shortcuts:</strong> Long-press the Follow Me icon for Update app, Restore defaults, the alternate setup, and What's new (this screen). Drag one out to put it on your home screen.</p>
+							<p><strong>Notification bar 🔔:</strong> Pick up to 12 buttons from Settings → Android. Allow Notifications in the Permission Center first.</p>
+							<p><strong>Widgets 🧩:</strong> Tracker (2x3), Dots (2x2), Piano (3x2), Pad (2x2) and a Pop-up launcher (1x1). Tapping a dot or key adds it and plays the whole sequence. Widgets can tap only (no swipes), so the Pad uses a 3x3 grid of tap zones. What you enter in a widget joins your sequence next time Follow Me opens.</p>
+							<p><strong>Offline:</strong> Once installed, hand tracking, voice, fonts and the sequence work with no internet. Comments and UPDATE APP need a connection.</p>
 						</div>
 					</div>
 					<div id="tab-help-vision" class="tab-content space-y-4">
@@ -2137,7 +2184,8 @@
 							</div>
 						</details>
 					</div>
-					<div id="tab-help-voice" class="tab-content">
+					<div id="tab-help-audio" class="tab-content space-y-4">
+						<h4 class="font-bold text-lg text-primary-app">Voice 🎤</h4>
 						<div class="bg-blue-900/30 p-3 rounded-lg border border-blue-500/30 mb-4">
 							<strong class="text-blue-300 block mb-1">🎤 In-App Voice Input</strong>
 							<p class="text-xs opacity-90 mb-2">Turn on "Voice Input" in Settings → General, then tap the 🎤 header icon to start listening. Say your Voice Trigger word (default "Set"), then a number, letter, or command in the same breath.</p>
@@ -2154,8 +2202,8 @@
 							<button id="generate-prompt-btn" class="bg-green-600 hover:bg-green-500 text-white text-xs font-bold px-4 py-2 rounded shadow">🔄 Update</button>
 							<button id="copy-prompt-btn" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-4 py-2 rounded shadow">📋 Copy</button>
 						</div>
-					</div>
-					<div id="tab-help-tone" class="tab-content space-y-4">
+					<h4 class="font-bold text-lg text-primary-app pt-3 border-t border-gray-700">Tone 🎵</h4>
+					
 						<div class="bg-blue-900/30 p-3 rounded-lg border border-blue-500/30">
 							<strong class="text-blue-300 block mb-1">🎵 Tone Cadence</strong>
 							<p class="text-xs opacity-90">Hum or whistle the machine's notes to enter 1–9. Enable Tone Cadence Mode in Settings → General, then tap the 🎵 header button during a game. It can also be used in Practice Mode. <strong>9-Key layout only</strong>; switching to 12-Key or Piano makes Tone Cadence unavailable.</p>

@@ -2,7 +2,7 @@
 // modal's live iframe, ?vpPreview=1&vpBucket=split66 (etc) forces detectViewportBucket() to
 // report that bucket regardless of the real device's screen/window ratio, so the preview can
 // show any bucket without physically resizing the browser window.
-window.__fmBuildMarker = 'v176-apk-native-sensors-clip';
+window.__fmBuildMarker = 'v179-apk-keys-widgets';
 
 /* ===== Android APK bridge (Capacitor). Inert in the browser / PWA: FMN stays null. ===== */
 const FMN = (() => {
@@ -72,7 +72,19 @@ function apkAutoEco(b) {
 	showToast(low ? `Eco Mode on: battery ${b.level}% 🔋` : 'Eco Mode on: Battery Saver 🔋');
 }
 
-const fmShareUrl = () => window.FM_WEB_URL || window.location.href;
+const FM_APK_URL = 'https://github.com/nunya42000-lab/Follow/releases/download/latest/FollowMe.apk';
+const FM_APK_QR = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MTAiIGhlaWdodD0iNDEwIiBjbGFzcz0ic2Vnbm8iPjxnIHRyYW5zZm9ybT0ic2NhbGUoMTApIj48cGF0aCBmaWxsPSIjZmZmIiBkPSJNMCAwaDQxdjQxaC00MXoiLz48cGF0aCBjbGFzcz0icXJsaW5lIiBzdHJva2U9IiMwMDAiIGQ9Ik0yIDIuNWg3bTEgMGgxbTMgMGgxbTIgMGgxbTUgMGgybTIgMGgybTEgMGgxbTEgMGg3bS0zNyAxaDFtNSAwaDFtMiAwaDJtMiAwaDZtMSAwaDFtMSAwaDFtMiAwaDFtNCAwaDFtNSAwaDFtLTM3IDFoMW0xIDBoM20xIDBoMW0xIDBoMm0xIDBoMW0yIDBoMW0yIDBoMW0xIDBoNG0yIDBoMW0xIDBoMW0yIDBoMW0xIDBoM20xIDBoMW0tMzcgMWgxbTEgMGgzbTEgMGgxbTMgMGgxbTUgMGgxbTEgMGgxbTIgMGgxbTIgMGgzbTMgMGgxbTEgMGgzbTEgMGgxbS0zNyAxaDFtMSAwaDNtMSAwaDFtNSAwaDJtMSAwaDFtMSAwaDJtMSAwaDFtMyAwaDFtMSAwaDFtMyAwaDFtMSAwaDNtMSAwaDFtLTM3IDFoMW01IDBoMW0xIDBoMW0xIDBoMW0zIDBoMW02IDBoMm0xIDBoM20zIDBoMW01IDBoMW0tMzcgMWg3bTEgMGgxbTEgMGgxbTEgMGgxbTEgMGgxbTEgMGgxbTEgMGgxbTEgMGgxbTEgMGgxbTEgMGgxbTEgMGgxbTEgMGgxbTEgMGg3bS0yNiAxaDRtNCAwaDFtMiAwaDFtMyAwaDNtLTI5IDFoMW0xIDBoMW0zIDBoMm0xIDBoMm0xIDBoMW0zIDBoMW0yIDBoMm0yIDBoMm0zIDBoMW0yIDBoMW0yIDBoMW0xIDBoMW0tMzcgMWgxbTEgMGgzbTMgMGgxbTEgMGgzbTEgMGgxbTEgMGgxbTIgMGgybTMgMGgybTEgMGgybTEgMGgybTEgMGgxbTEgMGgybS0zMiAxaDVtMiAwaDJtMiAwaDFtMiAwaDJtMSAwaDJtMyAwaDFtMiAwaDNtMSAwaDFtMSAwaDFtLTM3IDFoMW00IDBoMW0yIDBoMm00IDBoM20yIDBoMm0yIDBoMm0xIDBoMW0yIDBoM20xIDBoMW0tMzQgMWgxbTEgMGg1bTQgMGgzbTYgMGgxbTEgMGgxbTEgMGgxbTIgMGgybTEgMGgybTEgMGgxbTIgMGgxbS0zNyAxaDNtMSAwaDJtMyAwaDFtMyAwaDFtMSAwaDNtMSAwaDdtMSAwaDFtMiAwaDJtMSAwaDFtMiAwaDFtLTM3IDFoM20xIDBoMW0xIDBoMm0xIDBoMW0yIDBoMW0yIDBoMW0yIDBoMm0xIDBoMW0xIDBoMW0xIDBoMW0xIDBoMm00IDBoMm0xIDBoMW0tMzcgMWg0bTQgMGgxbTEgMGgybTIgMGgzbTEgMGgxbTggMGgxbTEgMGg1bS0zMyAxaDFtMyAwaDdtNSAwaDRtMyAwaDFtMiAwaDJtMSAwaDJtLTMyIDFoMW0yIDBoMW0xIDBoMW0xIDBoMW0xIDBoMW0xIDBoM20zIDBoMW0xIDBoMW0zIDBoMW0xIDBoMW0xIDBoNW0zIDBoMm0tMzQgMWg1bTEgMGgxbTEgMGgxbTEgMGgzbTMgMGgxbTEgMGg1bTEgMGgxbTEgMGgxbTQgMGgxbTEgMGgxbS0zNyAxaDFtMiAwaDJtMTMgMGgxbTEgMGgxbTMgMGgxbTEgMGg0bTEgMGgzbS0zMyAxaDFtMiAwaDFtMSAwaDJtMSAwaDJtMSAwaDFtMSAwaDNtMiAwaDJtMSAwaDJtMiAwaDFtMSAwaDFtMSAwaDJtMyAwaDFtLTM2IDFoMm0xIDBoMm0yIDBoM20xIDBoMW0xIDBoM20zIDBoNm0yIDBoNG01IDBoMW0tMzYgMWgzbTIgMGgzbTEgMGgybTMgMGgxbTEgMGg1bTEgMGg1bTIgMGgxbTIgMGgybTEgMGgxbS0zNyAxaDFtMiAwaDFtMSAwaDFtMiAwaDFtMSAwaDRtMSAwaDJtMyAwaDFtMiAwaDJtMSAwaDFtMSAwaDZtMSAwaDFtLTM2IDFoMW0xIDBoMm0xIDBoM20zIDBoMW0xIDBoMW0xIDBoNG0xIDBoMW02IDBoMm0xIDBoMm00IDBoMW0tMzYgMWgxbTIgMGgybTEgMGgxbTEgMGgxbTMgMGgxbTIgMGgybTEgMGgybTIgMGg2bTEgMGgxbTUgMGgxbS0zNyAxaDJtMSAwaDFtMiAwaDFtMSAwaDJtMSAwaDJtMSAwaDFtMSAwaDJtMSAwaDFtMSAwaDNtMyAwaDJtMSAwaDFtNSAwaDFtLTM1IDFoMW02IDBoMW0xIDBoMW0xIDBoNG0zIDBoMW0yIDBoMW0yIDBoMW0xIDBoMW00IDBoMW0yIDBoMW0tMzcgMWgybTEgMGgybTEgMGgxbTEgMGgybTEgMGg0bTUgMGgxbTEgMGgzbTMgMGg2bS0yNiAxaDFtMSAwaDFtMSAwaDZtMSAwaDZtMiAwaDJtMyAwaDFtMyAwaDFtLTM3IDFoN20xIDBoNW0yIDBoMW0zIDBoMW0zIDBoMW0xIDBoMW0yIDBoMW0xIDBoMW0xIDBoMW0zIDBoMW0tMzcgMWgxbTUgMGgxbTYgMGgxbTEgMGgzbTIgMGgxbTEgMGgxbTEgMGgxbTIgMGgybTMgMGgxbTMgMGgxbS0zNyAxaDFtMSAwaDNtMSAwaDFtMyAwaDNtNCAwaDFtMiAwaDFtMiAwaDFtMyAwaDZtMiAwaDJtLTM3IDFoMW0xIDBoM20xIDBoMW01IDBoM20yIDBoMW0yIDBoMW0xIDBoNG0zIDBoMW0yIDBoMm0tMzQgMWgxbTEgMGgzbTEgMGgxbTEgMGgxbTEgMGgybTIgMGgybTEgMGgxbTEgMGgxbTEgMGgzbTMgMGgxbTEgMGgxbTEgMGgybTEgMGgxbTEgMGgxbS0zNyAxaDFtNSAwaDFtNCAwaDFtMiAwaDFtNCAwaDJtMyAwaDFtMyAwaDNtMSAwaDJtLTM0IDFoN20xIDBoNm0xIDBoMm0yIDBoMm0xIDBoMm00IDBoMm0xIDBoMW00IDBoMSIvPjwvZz48L3N2Zz4=';
+let _fmShareMode = null;
+const fmShareMode = () => _fmShareMode || (FMN ? 'apk' : 'pwa');
+const fmShareUrl = () => fmShareMode() === 'apk' ? FM_APK_URL : (window.FM_WEB_URL || window.location.href);
+window.fmShareRefresh = function(reset) {
+	if (reset) _fmShareMode = null;
+	const apk = fmShareMode() === 'apk';
+	const img = document.getElementById('qr-img'), cap = document.getElementById('share-caption'), btn = document.getElementById('share-switch-btn');
+	if (img) { img.style.display = ''; img.src = apk ? FM_APK_QR : 'qr.jpg'; }
+	if (cap) cap.textContent = apk ? '🤖 Android app (APK) link and QR' : '🌐 Web app (PWA) link and QR';
+	if (btn) { btn.textContent = apk ? '🔄 Show web app instead' : '🔄 Show Android app instead'; btn.onclick = () => { _fmShareMode = apk ? 'pwa' : 'apk'; window.fmShareRefresh(); }; }
+};
 window.fmShareUrl = fmShareUrl;
 /* Android has no Web Speech API inside a WebView: emulate it on top of the native recognizer. */
 if (FMN && !('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
@@ -134,6 +146,88 @@ if (FMN) {
 		} });
 	} catch (e) {}
 }
+/* Hardware controls (APK): vibration strength and volume keys. */
+if (FMN && navigator.vibrate) navigator.vibrate = p => { const a = Array.isArray(p) ? p : [p]; fmn('buzz', { pattern: a, amp: appSettings.apkHapticAmp ?? 255 }); return true; };
+/* ===== Action registry: shared by volume keys, notification bar and launch actions. ===== */
+function fmTapEl(el) { if (!el) return; const o = { bubbles: true, cancelable: true, button: 0 }; ['mousedown', 'mouseup'].forEach(t => el.dispatchEvent(new MouseEvent(t, o))); }
+const fmTapId = id => fmTapEl(document.getElementById(id));
+const fmClickId = id => { const e = document.getElementById(id); if (e) e.click(); };
+const fmFooter = a => document.querySelector('#input-footer button[data-action="' + a + '"]');
+const fmRS = () => (appSettings && appSettings.runtimeSettings) || {};
+const fmBright = d => {
+	const c = appSettings.ecoModeConfig = appSettings.ecoModeConfig || {};
+	let p = c.hwBrightPct || 50;
+	p = Math.max(5, Math.min(100, p + d)); c.hwBrightPct = p; saveState();
+	fmn('brightness', { pct: p }); showToast('Brightness ' + p + '%');
+};
+const FM_ACTION_LIST = [
+	{ g: 'Play and edit', items: [
+		{ id: 'play', e: '▶️', t: 'Play sequence', run: () => { const b = fmFooter('play-demo'); if (b) fmTapEl(b); else fmTapId('headerplaybtn'); } },
+		{ id: 'delete', e: '⌫', t: 'Delete last', rep: 1, run: () => { snapshotForUndo(); handleBackspace(null); } },
+		{ id: 'undo', e: '↩️', t: 'Undo', run: () => performUndo() },
+		{ id: 'clear', e: '🧹', t: 'Clear sequence', run: () => { snapshotForUndo(); resetCurrentMachine(); } }
+	] },
+	{ g: 'Adjust', items: [
+		{ id: 'vol-up', e: '🔊', t: 'Voice volume +', rep: 1, run: () => { fmTapId('headervolupbtn'); setTimeout(() => showToast('Voice ' + Math.round((fmRS().voiceVolume ?? 1) * 100) + '%'), 60); } },
+		{ id: 'vol-down', e: '🔉', t: 'Voice volume −', rep: 1, run: () => { fmTapId('headervoldownbtn'); setTimeout(() => showToast('Voice ' + Math.round((fmRS().voiceVolume ?? 1) * 100) + '%'), 60); } },
+		{ id: 'speed-up', e: '⏩', t: 'Speed +', rep: 1, run: () => { fmTapId('headerspeedupbtn'); setTimeout(() => showToast('Speed ' + (+fmRS().playbackSpeed || 1).toFixed(1) + 'x'), 60); } },
+		{ id: 'speed-down', e: '⏪', t: 'Speed −', rep: 1, run: () => { fmTapId('headerspeeddownbtn'); setTimeout(() => showToast('Speed ' + (+fmRS().playbackSpeed || 1).toFixed(1) + 'x'), 60); } },
+		{ id: 'card-up', e: '🔼', t: 'Card size +', rep: 1, run: () => fmTapId('headersequpbtn') },
+		{ id: 'card-down', e: '🔽', t: 'Card size −', rep: 1, run: () => fmTapId('headerseqdownbtn') },
+		{ id: 'ui-up', e: '➕', t: 'UI size +', rep: 1, run: () => fmTapId('headeruiupbtn') },
+		{ id: 'ui-down', e: '➖', t: 'UI size −', rep: 1, run: () => fmTapId('headeruidownbtn') },
+		{ id: 'bright-up', e: '🔆', t: 'Brightness + (app)', rep: 1, apk: 1, run: () => fmBright(5) },
+		{ id: 'bright-down', e: '🔅', t: 'Brightness − (app)', rep: 1, apk: 1, run: () => fmBright(-5) },
+		{ id: 'media-up', e: '📢', t: 'Phone media volume +', rep: 1, apk: 1, run: () => fmn('adjustVolume', { dir: 1 }) },
+		{ id: 'media-down', e: '🔈', t: 'Phone media volume −', rep: 1, apk: 1, run: () => fmn('adjustVolume', { dir: -1 }) }
+	] },
+	{ g: 'Switches', items: [
+		{ id: 'sound', e: '🎵', t: 'Sound on/off', run: () => fmClickId('audio-toggle') },
+		{ id: 'haptics', e: '📳', t: 'Haptics on/off', run: () => fmClickId('hapticsToggle') },
+		{ id: 'autoplay', e: '🔁', t: 'Auto-play on/off', run: () => fmClickId('autoplay-toggle') },
+		{ id: 'eco', e: '🔋', t: 'Eco mode on/off', run: () => fmClickId('ecoToggle') },
+		{ id: 'wake', e: '☀️', t: 'Keep screen on', run: () => fmClickId('wakelockToggle') },
+		{ id: 'pinned', e: '📌', t: 'Pinned mode', run: () => fmClickId('headerpinnedbtn') },
+		{ id: 'dnd', e: '🔕', t: 'Do Not Disturb', run: () => fmClickId('headerdndbtn') },
+		{ id: 'pip', e: '🪟', t: 'Picture-in-picture', run: () => fmClickId('headerpipbtn') },
+		{ id: 'fullscreen', e: '⛶', t: 'Fullscreen', run: () => fmClickId('headerfullscreenbtn') },
+		{ id: 'upside', e: '🙃', t: 'Upside-down', run: () => fmClickId('headerupsidedownbtn') },
+		{ id: 'autofit', e: '📐', t: 'Auto-fit', run: () => fmClickId('headerautofitbtn') },
+		{ id: 'theme', e: '🎨', t: 'Cycle theme', run: () => fmClickId('headerthemecyclebtn') }
+	] },
+	{ g: 'Open', items: [
+		{ id: 'notepad', e: '📝', t: 'Notepad', run: () => fmClickId('headernotepadbtn') },
+		{ id: 'timer', e: '⏱️', t: 'Timer', run: () => fmClickId('headertimerbtn') },
+		{ id: 'counter', e: '#️⃣', t: 'Counter', run: () => fmClickId('headercounterbtn') },
+		{ id: 'settings', e: '⚙️', t: 'Settings', run: () => fmClickId('headersettingsbtn') },
+		{ id: 'help', e: '❓', t: 'Help', run: () => fmClickId('headerhelpbtn') },
+		{ id: 'share', e: '📤', t: 'Share', run: () => fmClickId('headersharebtn') },
+		{ id: 'overlay', e: '🫧', t: 'Floating pop-up', apk: 1, run: () => { fmn('overlayNow'); setTimeout(() => fmn('toBack'), 300); } },
+		{ id: 'update', e: '⬆️', t: 'Check for update', apk: 1, run: () => window.apkCheckUpdate(false) }
+	] }
+];
+const FM_ACT = {};
+FM_ACTION_LIST.forEach(g => g.items.forEach(i => { i.g = g.g; FM_ACT[i.id] = i; }));
+window.FM_ACTION_LIST = FM_ACTION_LIST;
+window.fmRunAction = function(id) { const a = FM_ACT[id]; if (!a) return false; try { a.run(); } catch (e) { console.warn('action', id, e); } return true; };
+/* Volume keys: four bindings (up/down x press/hold). Unbound = normal phone volume. */
+const FM_VOL_KEYS = ['upPress', 'upHold', 'downPress', 'downHold'];
+let _volRep = null;
+const fmVolStop = () => { if (_volRep) { clearInterval(_volRep); _volRep = null; } };
+window.fmVolKey = function(dir, phase) {
+	const m = appSettings.apkVolMap || {};
+	if (phase === 'release') { fmVolStop(); return; }
+	const id = m[(dir > 0 ? 'up' : 'down') + (phase === 'hold' ? 'Hold' : 'Press')];
+	if (!id || id === 'none' || !FM_ACT[id]) return;
+	fmRunAction(id);
+	if (phase === 'hold' && FM_ACT[id].rep) { fmVolStop(); let n = 0; _volRep = setInterval(() => { if (++n > 80) { fmVolStop(); return; } fmRunAction(id); }, 220); }
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden) fmVolStop(); });
+window.fmVolSync = function() {
+	const m = appSettings.apkVolMap || {}, o = {};
+	FM_VOL_KEYS.forEach(k => { o[k] = !!(m[k] && m[k] !== 'none' && FM_ACT[m[k]]); });
+	fmn('volKeys', o);
+};
 window.apkIconNames = ['Classic', 'Art Deco', 'Crystal', 'Papercraft', 'Celestial', 'Cyberpunk', 'Machine', 'Quantum', 'Industrial', 'Style 01', 'Style 02', 'Style 03', 'Style 04', 'Style 05', 'Style 06', 'Style 07', 'Style 08', 'Style 09', 'Style 10', 'Style 11', 'Style 12', 'Style 13', 'Style 14', 'Style 15', 'Style 16', 'Style 17', 'Style 18', 'Style 19', 'Style 20', 'Style 21', 'Style 22', 'Style 23', 'Style 24', 'Style 25', 'Style 26', 'Style 27', 'Style 28', 'Style 29', 'Style 30', 'Style 31', 'Style 32', 'Style 33', 'Style 34', 'Style 35', 'Style 36', 'Style 37', 'Style 38', 'Style 39', 'Style 40', 'Style 41', 'Style 42', 'Style 43', 'Style 44', 'Style 45', 'Style 46', 'Style 47', 'Style 48'];
 async function apkBuildIconGrid() {
 	const g = document.getElementById('apk-icon-grid');
@@ -152,6 +246,7 @@ async function apkBuildIconGrid() {
 	});
 }
 window.apkCheckUpdate = async function(silent) {
+	if (silent && !navigator.onLine) return;
 	const info = await fmn('appInfo');
 	if (!info) return;
 	const repo = window.FM_APK_REPO;
@@ -176,7 +271,7 @@ document.addEventListener('click', e => {
 	const b = e.target.closest && e.target.closest('[data-action="update-app"]');
 	if (b) window.apkCheckUpdate(false);
 });
-const _MODAL_CLOSE = { 'settings-modal': 'close-settings', 'help-modal': 'close-help', 'share-modal': 'close-share', 'comment-modal': 'close-comment-modal', 'redeem-modal': 'close-redeem-btn', 'donate-modal': 'close-donate-btn', 'theme-editor-modal': 'cancel-theme-btn', 'game-setup-modal': 'close-game-setup-modal', 'lightbox-modal': 'close-lightbox-btn' };
+const _MODAL_CLOSE = { 'permissions-modal': 'perm-close-btn', 'settings-modal': 'close-settings', 'help-modal': 'close-help', 'share-modal': 'close-share', 'comment-modal': 'close-comment-modal', 'redeem-modal': 'close-redeem-btn', 'donate-modal': 'close-donate-btn', 'theme-editor-modal': 'cancel-theme-btn', 'game-setup-modal': 'close-game-setup-modal', 'lightbox-modal': 'close-lightbox-btn' };
 let _fmLastBack = 0;
 /* Called natively on the back key. Returns 1 = closed a window, 0 = nothing to do / hint shown, 2 = exit now. */
 window.fmBackKey = function() {
@@ -292,6 +387,7 @@ function apkOverlaySync() {
 		on = leave === 'overlay' && !!s && s.machineCount === 1 && !appSettings.runtimeSettings.isPracticeModeEnabled;
 		if (on) seq = (((getState().sequences || [])[0]) || []).join(' ') || '—';
 	} catch (e) { on = false; }
+	fmWidgetPush();
 	const payload = { on, keys, layout: appSettings.apkOverlayLayout || 'side', seq, title: 'Follow Me' };
 	const k = JSON.stringify(payload);
 	if (k === _apkOvKey) return;
@@ -300,8 +396,8 @@ function apkOverlaySync() {
 }
 function apkOverlayKey(d) {
 	if (!d) return;
-	if (d.action === 'backspace') { const b = document.querySelector('#input-footer button[data-action="backspace"]'); if (b) b.click(); return; }
-	if (d.action === 'play') { const b = document.querySelector('#input-footer button[data-action="play-demo"]'); if (b) b.click(); return; }
+	if (d.action === 'backspace') { fmRunAction('delete'); return; }
+	if (d.action === 'play') { fmRunAction('play'); return; }
 	if (d.value !== undefined && typeof addValue === 'function') addValue(String(d.value));
 }
 async function apkRefreshOverlayStatus() {
@@ -351,6 +447,158 @@ function apkWireTrueToggles() {
 		};
 	}
 }
+function apkActionOptions(sel, cur, withNone) {
+	sel.innerHTML = '';
+	if (withNone) { const o = document.createElement('option'); o.value = 'none'; o.textContent = 'Normal (phone volume)'; sel.appendChild(o); }
+	FM_ACTION_LIST.forEach(g => {
+		const og = document.createElement('optgroup'); og.label = g.g;
+		g.items.forEach(a => { if (a.apk && !FMN) return; const o = document.createElement('option'); o.value = a.id; o.textContent = a.e + ' ' + a.t; og.appendChild(o); });
+		sel.appendChild(og);
+	});
+	sel.value = cur || 'none';
+	if (sel.value !== (cur || 'none')) sel.value = withNone ? 'none' : sel.options[0].value;
+}
+function apkBuildVolMap() {
+	const box = document.getElementById('apk-vol-map');
+	if (!box) return;
+	box.innerHTML = '';
+	const labels = { upPress: 'Volume up - tap', upHold: 'Volume up - hold', downPress: 'Volume down - tap', downHold: 'Volume down - hold' };
+	FM_VOL_KEYS.forEach(k => {
+		const l = document.createElement('label'); l.className = 'block text-[11px] font-bold'; l.textContent = labels[k];
+		const sel = document.createElement('select'); sel.className = 'settings-input w-full p-2 rounded text-sm font-semibold shadow-sm mb-1';
+		apkActionOptions(sel, (appSettings.apkVolMap || {})[k], true);
+		sel.onchange = () => { appSettings.apkVolMap = Object.assign({}, appSettings.apkVolMap, { [k]: sel.value }); saveState(); fmVolSync(); };
+		box.appendChild(l); box.appendChild(sel);
+	});
+	fmVolSync();
+}
+/* Saved setups: whole-settings snapshots (not sequences), kept in their own storage key. */
+const FM_SETUP_KEY = 'fm_setups';
+const FM_SETUP_KEEP = ['apkAltSetup', 'apkBar', 'apkVpFixed', 'apkVolMap', 'apkHapticAmp', 'apkLeaveMode'];
+function fmSetups() { try { const j = JSON.parse(localStorage.getItem(FM_SETUP_KEY) || '{}'); return { order: j.order || [], items: j.items || {} }; } catch (e) { return { order: [], items: {} }; } }
+function fmSetupsPut(s) { try { localStorage.setItem(FM_SETUP_KEY, JSON.stringify(s)); } catch (e) { showToast('Could not save (storage full?)'); } }
+function fmSetupSave(name, id) {
+	const s = fmSetups(); id = id || ('s' + Date.now().toString(36));
+	if (!s.items[id]) s.order.push(id);
+	s.items[id] = { name: String(name || 'Setup').slice(0, 30), data: JSON.stringify(appSettings) };
+	fmSetupsPut(s); return id;
+}
+function fmSetupApply(id) {
+	const s = fmSetups(), it = s.items[id];
+	if (!it) { showToast('Setup not found'); return false; }
+	try {
+		saveState();
+		fmSetupSave('Before last switch', 'auto');
+		const d = JSON.parse(it.data);
+		FM_SETUP_KEEP.forEach(k => { if (appSettings[k] !== undefined) d[k] = appSettings[k]; });
+		window.__fmNoSave = true;
+		localStorage.setItem(CONFIG.STORAGE_KEY_SETTINGS, JSON.stringify(d));
+		localStorage.setItem('fm_active_setup', id);
+		location.reload();
+		return true;
+	} catch (e) { window.__fmNoSave = false; showToast('Could not switch setup'); return false; }
+}
+function apkSyncExtras() {
+	const s = fmSetups(), alt = s.items[appSettings.apkAltSetup];
+	fmn('extras', { m: 'config', args: { altName: alt ? alt.name : '' } });
+	const bar = appSettings.apkBar || {};
+	fmn('extras', { m: 'bar', args: { on: !!bar.on, items: (bar.ids || []).filter(i => FM_ACT[i]).slice(0, 12).map(i => ({ id: i, e: FM_ACT[i].e, t: FM_ACT[i].t })) } });
+}
+window.apkSyncExtras = apkSyncExtras;
+function apkBuildSetups() {
+	const list = document.getElementById('apk-setups-list'), sel = document.getElementById('apk-alt-setup'), sv = document.getElementById('apk-setup-save');
+	if (!list) return;
+	const s = fmSetups(), active = localStorage.getItem('fm_active_setup');
+	list.innerHTML = '';
+	if (!s.order.length) list.innerHTML = '<p class="text-[10px] text-gray-400">No saved setups yet.</p>';
+	s.order.forEach(id => {
+		const it = s.items[id]; if (!it) return;
+		const row = document.createElement('div'); row.className = 'flex items-center gap-2';
+		const n = document.createElement('div'); n.className = 'flex-1 text-xs font-bold truncate'; n.textContent = (id === active ? '✅ ' : '') + it.name;
+		const go = document.createElement('button'); go.type = 'button'; go.className = 'px-3 py-2 rounded bg-indigo-600 text-white text-xs font-bold'; go.textContent = 'Switch';
+		go.onclick = () => { if (confirm('Switch to "' + it.name + '"? The app reloads. Your sequences are kept.')) fmSetupApply(id); };
+		const ov = document.createElement('button'); ov.type = 'button'; ov.className = 'px-3 py-2 rounded bg-gray-700 text-white text-xs font-bold'; ov.textContent = 'Update';
+		ov.onclick = () => { if (confirm('Overwrite "' + it.name + '" with your current settings?')) { fmSetupSave(it.name, id); localStorage.setItem('fm_active_setup', id); showToast('Updated'); apkBuildSetups(); } };
+		const del = document.createElement('button'); del.type = 'button'; del.className = 'px-3 py-2 rounded bg-red-700 text-white text-xs font-bold'; del.textContent = '✕';
+		del.onclick = () => { if (!confirm('Delete "' + it.name + '"?')) return; const t = fmSetups(); delete t.items[id]; t.order = t.order.filter(x => x !== id); fmSetupsPut(t); if (appSettings.apkAltSetup === id) { appSettings.apkAltSetup = ''; saveState(); } apkBuildSetups(); apkSyncExtras(); };
+		row.appendChild(n); row.appendChild(go); if (id !== 'auto') row.appendChild(ov); row.appendChild(del); list.appendChild(row);
+	});
+	if (sel) {
+		sel.innerHTML = '<option value="">None</option>';
+		s.order.forEach(id => { const o = document.createElement('option'); o.value = id; o.textContent = s.items[id].name; sel.appendChild(o); });
+		sel.value = appSettings.apkAltSetup || '';
+		sel.onchange = () => { appSettings.apkAltSetup = sel.value; saveState(); apkSyncExtras(); };
+	}
+	if (sv) sv.onclick = () => { const n = prompt('Name this setup', 'Setup ' + (s.order.length + 1)); if (!n) return; const id = fmSetupSave(n); localStorage.setItem('fm_active_setup', id); apkBuildSetups(); apkSyncExtras(); showToast('Saved ✅'); };
+	apkSyncExtras();
+}
+/* Notification action bar config */
+function apkBuildBar() {
+	const box = document.getElementById('apk-bar-list'), on = document.getElementById('apk-bar-on');
+	if (!box || !on) return;
+	const bar = appSettings.apkBar = appSettings.apkBar || { on: false, ids: [] };
+	on.checked = !!bar.on;
+	on.onchange = async () => {
+		bar.on = on.checked; saveState();
+		if (bar.on) { const p = await fmn('permStates'); if (p && p.notif && p.notif !== 'granted') { await fmn('notifRequest'); } }
+		apkSyncExtras();
+	};
+	const draw = () => {
+		box.innerHTML = '';
+		const cnt = document.createElement('div'); cnt.className = 'text-[10px] text-gray-400'; cnt.textContent = (bar.ids || []).length + ' of 12 chosen. Shown in the order you tap them.'; box.appendChild(cnt);
+		const wrap = document.createElement('div'); wrap.className = 'flex flex-wrap gap-1';
+		FM_ACTION_LIST.forEach(g => g.items.forEach(a => {
+			const b = document.createElement('button'); b.type = 'button';
+			const i = (bar.ids || []).indexOf(a.id);
+			b.className = 'px-2 py-1 rounded text-[11px] font-bold ' + (i >= 0 ? 'bg-indigo-600 text-white' : 'bg-gray-700 text-gray-200');
+			b.textContent = (i >= 0 ? (i + 1) + '. ' : '') + a.e + ' ' + a.t;
+			b.onclick = () => {
+				bar.ids = bar.ids || [];
+				const k = bar.ids.indexOf(a.id);
+				if (k >= 0) bar.ids.splice(k, 1); else if (bar.ids.length < 12) bar.ids.push(a.id); else { showToast('Max 12'); return; }
+				saveState(); draw(); apkSyncExtras();
+			};
+			wrap.appendChild(b);
+		}));
+		box.appendChild(wrap);
+	};
+	draw();
+}
+/* Launch actions from shortcuts, tiles, widgets and the notification bar */
+window.fmHandleLaunch = function(act) {
+	if (!act) return;
+	if (act === 'alt') { const id = appSettings.apkAltSetup; if (!id) { showToast('No alternate setup chosen. Settings > Android > Saved setups'); return; } if (localStorage.getItem('fm_active_setup') !== id) fmSetupApply(id); return; }
+	if (act === 'update') { window.apkCheckUpdate(false); return; }
+	if (act === 'restore-defaults') { const b = document.querySelector('button[data-action="restore-defaults"]'); if (b) b.click(); return; }
+	if (act === 'whats-new') { fmClickId('headersettingsbtn'); setTimeout(() => { const t = document.querySelector('.tab-btn[data-tab="android"]'); if (t) t.click(); }, 250); return; }
+	if (act === 'overlay') { fmn('overlayNow'); setTimeout(() => fmn('toBack'), 400); return; }
+	if (act.indexOf('act:') === 0) { fmRunAction(act.slice(4)); return; }
+};
+window.fmPoll = async function() { await fmWidgetPull(); const r = await fmn('takeAction'); if (r && r.action) window.fmHandleLaunch(r.action); };
+/* Home-screen widgets: they keep their own copy of the sequence; ops made there are replayed here, snapshots are pushed back. */
+let _wTimer = null;
+async function fmWidgetPull() {
+	const r = await fmn('extras', { m: 'pull', args: {} });
+	if (!r || !r.r) return;
+	let o; try { o = JSON.parse(r.r); } catch (e) { return; }
+	(o.ops || []).forEach(op => {
+		try {
+			if (op === 'd') { snapshotForUndo(); handleBackspace(null); }
+			else if (op === 'c') { snapshotForUndo(); resetCurrentMachine(); }
+			else if (op.charAt(0) === 'a') addValue(op.slice(2));
+		} catch (e) {}
+	});
+}
+function fmWidgetPush() {
+	if (!FMN) return;
+	clearTimeout(_wTimer);
+	_wTimer = setTimeout(() => {
+		let seq = [];
+		try { seq = (((getState().sequences || [])[0]) || []).map(String); } catch (e) {}
+		fmn('extras', { m: 'seq', args: { seq, speed: +fmRS().playbackSpeed || 1, wmode: appSettings.apkWidgetPlay || 'tones' } });
+	}, 350);
+}
+window.fmWidgetPush = fmWidgetPush;
 function apkWireSettings() {
 	if (!FMN) return;
 	if (appSettings.apkLeaveMode === 'pip' || appSettings.apkAutoPip) { appSettings.apkLeaveMode = 'none'; appSettings.apkTruePip = true; appSettings.apkAutoPip = true; saveState(); }
@@ -385,7 +633,13 @@ function apkWireSettings() {
 		apkRefreshOverlayStatus();
 	};
 	const cam = document.getElementById('apk-camera-perm-btn');
-	if (cam) cam.onclick = () => { if (typeof window.grantAllPermissions === 'function') window.grantAllPermissions(); };
+	if (cam) cam.onclick = () => { if (typeof window.openPermissionCenter === 'function') window.openPermissionCenter(); };
+	const hs = document.getElementById('apk-haptic-select');
+	if (hs) { hs.value = String(appSettings.apkHapticAmp ?? 255); hs.onchange = () => { appSettings.apkHapticAmp = +hs.value; saveState(); }; }
+	apkBuildVolMap();
+	{ const wp = document.getElementById('apk-widget-play'); if (wp) { wp.value = appSettings.apkWidgetPlay || 'tones'; wp.onchange = () => { appSettings.apkWidgetPlay = wp.value; saveState(); fmWidgetPush(); }; } }
+	apkBuildSetups();
+	apkBuildBar();
 	apkWireTrueToggles();
 	if (!appSettings.apkVpFixed) { appSettings.apkVpFixed = true; appSettings.isAutosizeEnabled = true; saveState(); }
 	apkRefreshOverlayStatus();
@@ -401,7 +655,7 @@ function apkInitFit() {
 	} catch (e) {}
 	window.addEventListener('resize', () => { apkApplyUiWidth(); apkFitLayout(); });
 	window.addEventListener('orientationchange', () => { apkApplyUiWidth(); apkFitLayout(); });
-	document.addEventListener('visibilitychange', () => { if (document.hidden) apkOverlaySync(); else apkFitLayout(); });
+	document.addEventListener('visibilitychange', () => { if (document.hidden) { apkOverlaySync(); fmWidgetPush(); } else { apkFitLayout(); window.fmPoll(); } });
 	apkFitLayout();
 }
 window.addEventListener('load', () => {
@@ -410,6 +664,7 @@ window.addEventListener('load', () => {
 	apkWireSettings();
 	try { FMN.addListener('overlayKey', apkOverlayKey); } catch (e) {}
 	apkInitFit();
+	setTimeout(() => window.fmPoll(), 900);
 	apkOverlaySync();
 });
 const TONE_TABLE = [
@@ -1026,6 +1281,12 @@ const DEFAULT_APP = {
 	apkTruePinned: false,
 	apkTrueDnd: false,
 	apkTruePip: false,
+	apkHapticAmp: 255,
+	apkVpFixed: false,
+	apkVolMap: { upPress: 'none', upHold: 'none', downPress: 'none', downHold: 'none' },
+	apkAltSetup: '',
+	apkBar: { on: false, ids: [] },
+	apkWidgetPlay: 'tones',
 	showHeaderUndoBtn: false,
 	showHeaderLandscapeLockBtn: false,
 	lastSequence: null,
@@ -1245,7 +1506,7 @@ const DEFAULT_MAPPINGS = {
 const BACKUP_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%()*+,-./:;=?@[]^_`{}';
 const AMBIENT_LIGHT_NIGHT_LUX = 5;
 const AMBIENT_LIGHT_SUNLIGHT_LUX = 4000;
-const _MODAL_IDS = ['settings-modal', 'help-modal', 'share-modal', 'comment-modal', 'redeem-modal', 'donate-modal', 'theme-editor-modal', 'game-setup-modal', 'lightbox-modal'];
+const _MODAL_IDS = ['permissions-modal', 'settings-modal', 'help-modal', 'share-modal', 'comment-modal', 'redeem-modal', 'donate-modal', 'theme-editor-modal', 'game-setup-modal', 'lightbox-modal'];
 // Android can have a layout viewport wider than the visible screen when the page is
 // zoomed by Autosize. Anchor the Manual to the VisualViewport so it cannot drift off-screen.
 function fitHelpModalToVisualViewport() {
@@ -3080,9 +3341,10 @@ class SettingsManager {
 				: (st.state === 'absent' ? 'no voice pack — browser voice' : 'loading…');
 		}
 	}
-	testVoice() { if (!window.speechSynthesis && FMN) { fmn('tts', { text: 'Testing 1 2 3.' }); return; } if (window.speechSynthesis) { window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance("Testing 1 2 3."); /* Chromium garbage-collects an utterance nothing still references, which can cut the audio off mid-sentence; parking it on a field keeps it alive until the next test replaces it. */ this._testUtterance = u; if (this.appSettings.runtimeSettings.selectedVoice) { const v = window.speechSynthesis.getVoices().find(voice => voice.name === this.appSettings.runtimeSettings.selectedVoice); if (v) u.voice = v; } let p = parseFloat(this.dom.voicePitch.value); let r = parseFloat(this.dom.voiceRate.value); let v = parseFloat(this.dom.voiceVolume.value); u.pitch = p; u.rate = r; u.volume = v; window.speechSynthesis.speak(u); } }
+	testVoice() { if (!window.speechSynthesis && FMN) { fmn('tts', { text: 'Testing 1 2 3.', rate: appSettings.runtimeSettings.voiceRate || 1, pitch: appSettings.runtimeSettings.voicePitch || 1, volume: appSettings.runtimeSettings.voiceVolume || 1 }); return; } if (window.speechSynthesis) { window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance("Testing 1 2 3."); /* Chromium garbage-collects an utterance nothing still references, which can cut the audio off mid-sentence; parking it on a field keeps it alive until the next test replaces it. */ this._testUtterance = u; if (this.appSettings.runtimeSettings.selectedVoice) { const v = window.speechSynthesis.getVoices().find(voice => voice.name === this.appSettings.runtimeSettings.selectedVoice); if (v) u.voice = v; } let p = parseFloat(this.dom.voicePitch.value); let r = parseFloat(this.dom.voiceRate.value); let v = parseFloat(this.dom.voiceVolume.value); u.pitch = p; u.rate = r; u.volume = v; window.speechSynthesis.speak(u); } }
 	openShare() {
 		this.qrScale = 100;
+		if (window.fmShareRefresh) window.fmShareRefresh(true);
 		if (this.updateQR) this.updateQR();
 		this._settingsWasOpenBeforeShare = !!(this.dom.settingsModal && !this.dom.settingsModal.classList.contains('pointer-events-none'));
 		if (this.dom.settingsModal) this.dom.settingsModal.classList.add('opacity-0', 'pointer-events-none');
@@ -4149,7 +4411,7 @@ class SettingsManager {
 		if (this.dom.closeSetupBtn) this.dom.closeSetupBtn.onclick = () => this.closeSetup();
 		if (this.dom.quickSettings) this.dom.quickSettings.onclick = () => { this.closeSetup(); this.openSettings(); };
 		if (this.dom.quickHelp) this.dom.quickHelp.onclick = () => { this.closeSetup(); this.generatePrompt(); if (this.dom.helpModal) { this.dom.helpModal.classList.remove('opacity-0', 'pointer-events-none'); fitHelpModalToVisualViewport(); } if (window.lockBodyScroll) window.lockBodyScroll(); };
-		if (this.dom.grantPermissionsBtn) this.dom.grantPermissionsBtn.onclick = () => { if (typeof window.grantAllPermissions === 'function') window.grantAllPermissions(); };
+		if (this.dom.grantPermissionsBtn) this.dom.grantPermissionsBtn.onclick = () => { if (typeof window.openPermissionCenter === 'function') window.openPermissionCenter(); };
 		if (this.dom.closeHelpBtn) this.dom.closeHelpBtn.onclick = () => { if (this.dom.helpModal) this.dom.helpModal.classList.add('opacity-0', 'pointer-events-none'); if (window.unlockBodyScroll) window.unlockBodyScroll(); };
 		if (this.dom.closeHelpBtnBottom) this.dom.closeHelpBtnBottom.onclick = () => { if (this.dom.helpModal) this.dom.helpModal.classList.add('opacity-0', 'pointer-events-none'); if (window.unlockBodyScroll) window.unlockBodyScroll(); };
 		if (this.dom.openHelpBtn) this.dom.openHelpBtn.onclick = () => { this.generatePrompt(); if (this.dom.helpModal) { this.dom.helpModal.classList.remove('opacity-0', 'pointer-events-none'); fitHelpModalToVisualViewport(); } if (window.lockBodyScroll) window.lockBodyScroll(); };
@@ -4164,7 +4426,7 @@ class SettingsManager {
 						parent.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
 						parent.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
 						btn.classList.add('active');
-						if (target === 'help-voice') this.generatePrompt();
+						if (target === 'help-audio') this.generatePrompt();
 						const tabEl = document.getElementById(`tab-${target}`);
 						if (tabEl) tabEl.classList.add('active');
 					}
@@ -5987,6 +6249,7 @@ async function reacquireWakeLock() {
 	}
 }
 async function initFirebaseAndComments() {
+	if (FMN && !navigator.onLine) return;
 	try {
 		const {
 			initializeApp
@@ -6070,6 +6333,7 @@ function escapeHtml(text) {
 	return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 }
 function saveState() {
+	if (window.__fmNoSave) return;
 	localStorage.setItem(CONFIG.STORAGE_KEY_SETTINGS, JSON.stringify(appSettings));
 	localStorage.setItem(CONFIG.STORAGE_KEY_STATE, JSON.stringify(appState));
 }
@@ -6740,57 +7004,110 @@ window.updateProximitySensorState = function(silent) {
 		proximitySensor = null;
 	}
 };
-window.grantAllPermissions = async function() {
-	if (FMN) await fmn('camMic');
-	if (typeof showToast === 'function') showToast('Checking permissions... 🔐');
-	try {
-		await navigator.clipboard.readText();
-	} catch (e) {
-		console.warn('Grant Permissions - clipboard:', e.name, e.message);
-	}
-	try {
-		const micStream = await navigator.mediaDevices.getUserMedia({ audio: getEcoAudioConstraints({ echoCancellation: false, noiseSuppression: false, autoGainControl: false }) });
-		await new Promise(r => setTimeout(r, 1000));
-		micStream.getTracks().forEach(t => t.stop());
-	} catch (e) {
-		console.warn('Grant Permissions - microphone:', e.name, e.message);
-	}
-	try {
-		const frontStream = await navigator.mediaDevices.getUserMedia({ video: getEcoVideoConstraints({ facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }) });
-		await new Promise(r => setTimeout(r, 500));
-		frontStream.getTracks().forEach(t => t.stop());
-	} catch (e) {
-		console.warn('Grant Permissions - front camera:', e.name, e.message);
-	}
-	try {
-		const backStream = await navigator.mediaDevices.getUserMedia({ video: getEcoVideoConstraints({ facingMode: 'environment' }) });
-		await new Promise(r => setTimeout(r, 500));
-		backStream.getTracks().forEach(t => t.stop());
-	} catch (e) {
-		console.warn('Grant Permissions - back camera:', e.name, e.message);
-	}
-	if ('AmbientLightSensor' in window) {
-		try {
-			const s = new AmbientLightSensor();
-			s.start();
-			await new Promise(r => setTimeout(r, 300));
-			s.stop();
-		} catch (e) {
-			console.warn('Grant Permissions - ambient light sensor:', e.name, e.message);
+/* Permission centre: one checklist for everything the app can use, with per-row Allow buttons and an "allow everything missing" walk-through. */
+(function() {
+	const ROWS = [
+		{ id: 'camera', icon: '📷', name: 'Camera', why: 'Hand tracking, AR camera, visual input' },
+		{ id: 'mic', icon: '🎤', name: 'Microphone', why: 'Voice input and Tone Cadence' },
+		{ id: 'clip', icon: '📋', name: 'Clipboard', why: 'Notepad paste and copy' },
+		{ id: 'light', icon: '☀️', name: 'Light sensor', why: 'Auto sunlight and dark themes' },
+		{ id: 'prox', icon: '🧭', name: 'Proximity sensor', why: 'Auto-hide header' },
+		{ id: 'overlay', icon: '🪟', name: 'Display over other apps', why: 'Floating pop-up', apk: true },
+		{ id: 'dnd', icon: '🔕', name: 'Do Not Disturb access', why: 'Real Do Not Disturb', apk: true },
+		{ id: 'notif', icon: '🔔', name: 'Notifications', why: 'Notification action bar', apk: true },
+		{ id: 'install', icon: '⬆️', name: 'Install updates', why: 'UPDATE APP', apk: true }
+	];
+	const q = async n => { try { return (await navigator.permissions.query({ name: n })).state; } catch (e) { return null; } };
+	const fromState = st => st === 'granted' ? 'on' : st === 'denied' ? 'off' : 'ask';
+	const statusOf = async id => {
+		if (FMN) {
+			if (id === 'camera' || id === 'mic') { const p = await fmn('permStates'); const v = p && p[id]; return !v ? 'ask' : v === 'granted' ? 'on' : v === 'denied' ? 'off' : 'ask'; }
+			if (id === 'clip') return 'on';
+			if (id === 'light' || id === 'prox') { const t = id === 'light' ? 'light' : 'prox'; const r = await fmn('sensorStart', { type: t }); await fmn('sensorStop', { type: t }); return r && r.available === false ? 'na' : 'on'; }
+			if (id === 'overlay') { const r = await fmn('overlayPerm'); return r && r.granted ? 'on' : 'ask'; }
+			if (id === 'dnd') { const r = await fmn('dndAccess'); return r && r.granted ? 'on' : 'ask'; }
+			if (id === 'notif') { const p = await fmn('permStates'); const v = p && p.notif; return !v || v === 'granted' ? 'on' : v === 'denied' ? 'off' : 'ask'; }
+			if (id === 'install') { const r = await fmn('appInfo'); return r && r.canInstall ? 'on' : 'ask'; }
 		}
-	}
-	if ('ProximitySensor' in window) {
-		try {
-			const s = new ProximitySensor();
-			s.start();
-			await new Promise(r => setTimeout(r, 300));
-			s.stop();
-		} catch (e) {
-			console.warn('Grant Permissions - proximity sensor:', e.name, e.message);
+		if (id === 'camera') return fromState(await q('camera'));
+		if (id === 'mic') return fromState(await q('microphone'));
+		if (id === 'clip') return fromState(await q('clipboard-read'));
+		if (id === 'light') return ('AmbientLightSensor' in window) ? 'on' : 'na';
+		if (id === 'prox') return ('ProximitySensor' in window) ? 'on' : 'na';
+		return 'na';
+	};
+	const waitReturn = () => new Promise(res => {
+		let done = false; const fin = () => { if (done) return; done = true; document.removeEventListener('visibilitychange', h); clearTimeout(t); setTimeout(res, 400); };
+		const h = () => { if (!document.hidden) fin(); };
+		document.addEventListener('visibilitychange', h);
+		const t = setTimeout(fin, 90000);
+	});
+	const act = async (id, st) => {
+		if (FMN) {
+			if (id === 'camera' || id === 'mic') { if (st === 'off') { await fmn('appSettings'); await waitReturn(); } else await fmn('camMic'); return; }
+			if (id === 'overlay') { await fmn('overlayRequest'); await waitReturn(); return; }
+			if (id === 'dnd') { await fmn('dndSettings'); await waitReturn(); return; }
+			if (id === 'notif') { if (st === 'off') await fmn('appSettings'); else await fmn('notifRequest'); await waitReturn(); return; }
+			if (id === 'install') { await fmn('installPerm'); await waitReturn(); return; }
+			return;
 		}
+		try {
+			if (id === 'camera' || id === 'mic') {
+				if (st === 'off') { showToast('Blocked in your browser. Tap the lock icon by the address, allow it, then reload 🔒'); return; }
+				const s = await navigator.mediaDevices.getUserMedia(id === 'camera' ? { video: true } : { audio: true }); s.getTracks().forEach(t => t.stop());
+			} else if (id === 'clip') await navigator.clipboard.readText();
+			else if (id === 'light' || id === 'prox') { const S = id === 'light' ? window.AmbientLightSensor : window.ProximitySensor; const x = new S(); x.start(); await new Promise(r => setTimeout(r, 300)); x.stop(); }
+		} catch (e) { console.warn('Permission', id, e.name, e.message); }
+	};
+	let modal = null, busy = false;
+	const rows = () => ROWS.filter(r => FMN || !r.apk);
+	async function render() {
+		if (!modal) return;
+		const list = modal.querySelector('#perm-list'), sum = modal.querySelector('#perm-summary'), all = modal.querySelector('#perm-all-btn');
+		const sts = await Promise.all(rows().map(r => statusOf(r.id)));
+		list.innerHTML = '';
+		let missing = 0, ok = 0;
+		rows().forEach((r, i) => {
+			const st = sts[i]; if (st === 'on') ok++; else if (st !== 'na') missing++;
+			const chip = { on: ['On', '#34d399'], ask: ['Not asked', '#fbbf24'], off: ['Blocked', '#f87171'], na: ['Not on this device', '#9ca3af'] }[st];
+			const row = document.createElement('div');
+			row.style.cssText = 'display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.12);margin-bottom:8px';
+			row.innerHTML = '<div style="font-size:22px">' + r.icon + '</div><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px">' + r.name + '</div><div style="font-size:11px;opacity:.7">' + r.why + '</div><div style="font-size:11px;font-weight:700;color:' + chip[1] + '">' + chip[0] + '</div></div>';
+			if (st === 'ask' || st === 'off') {
+				const b = document.createElement('button');
+				b.textContent = st === 'off' ? (FMN ? 'Settings' : 'How') : 'Allow';
+				b.style.cssText = 'padding:8px 14px;border-radius:8px;font-weight:700;font-size:12px;background:#4f46e5;color:#fff';
+				b.onclick = async () => { if (busy) return; busy = true; await act(r.id, st); busy = false; render(); };
+				row.appendChild(b);
+			}
+			list.appendChild(row);
+		});
+		sum.textContent = ok + ' of ' + (ok + missing) + ' allowed';
+		all.style.display = missing ? '' : 'none';
+		modal._sts = sts;
 	}
-	if (typeof showToast === 'function') showToast('Permission check complete ✅');
-};
+	function build() {
+		modal = document.createElement('div');
+		modal.id = 'permissions-modal';
+		modal.style.cssText = 'position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:140;background:rgba(0,0,0,.9)';
+		modal.innerHTML = '<div class="settings-modal-bg border border-custom" style="width:100%;max-width:440px;max-height:92vh;margin:12px;border-radius:14px;display:flex;flex-direction:column;overflow:hidden"><div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.12)"><div><div style="font-weight:800;font-size:18px">Permissions 🔐</div><div id="perm-summary" style="font-size:11px;opacity:.7"></div></div><button id="perm-close-btn" style="font-size:22px;padding:4px 10px">✕</button></div><div id="perm-list" style="padding:12px;overflow-y:auto;flex:1"></div><div style="padding:12px;border-top:1px solid rgba(255,255,255,.12)"><button id="perm-all-btn" style="width:100%;padding:12px;border-radius:10px;font-weight:800;background:#4f46e5;color:#fff">Allow everything missing</button><div style="font-size:10px;opacity:.6;margin-top:6px;text-align:center">Nothing is recorded or saved.</div></div></div>';
+		document.body.appendChild(modal);
+		modal.querySelector('#perm-close-btn').onclick = () => { modal.style.display = 'none'; };
+		modal.addEventListener('click', e => { if (e.target === modal) modal.style.display = 'none'; });
+		modal.querySelector('#perm-all-btn').onclick = async () => {
+			if (busy) return; busy = true;
+			const rs = rows(), sts = modal._sts || [];
+			for (let i = 0; i < rs.length; i++) { if (sts[i] === 'ask' || sts[i] === 'off') { await act(rs[i].id, sts[i]); await render(); } }
+			busy = false; await render();
+			const left = (modal._sts || []).filter(x => x === 'ask' || x === 'off').length;
+			showToast(left ? left + ' still off' : 'All set ✅');
+		};
+		const refresh = () => { if (modal.style.display !== 'none' && !busy && !document.hidden) render(); };
+		document.addEventListener('visibilitychange', refresh); window.addEventListener('focus', refresh);
+	}
+	window.openPermissionCenter = function() { if (!modal) build(); modal.style.display = 'flex'; render(); };
+	window.grantAllPermissions = window.openPermissionCenter;
+})();
 // Landscape and Split-Screen viewport detection: automatic detection needs to tell genuine
 // full-screen rotation (Landscape vs Portrait) apart from ANY reduced/split window, regardless
 // of that window's shape - a naive "wider than tall = landscape" check turns out to be wrong in
@@ -6815,7 +7132,7 @@ window.grantAllPermissions = async function() {
 const VP_MAX_DIMS_KEY = 'fm_max_observed_dims';
 function vpIsMeasurementTrustworthy() {
 	if (window.__vpStartupGraceActive) return false;
-	if (window.visualViewport && typeof window.visualViewport.scale === 'number' && Math.abs(window.visualViewport.scale - 1) > 0.03) return false;
+	if (!FMN && window.visualViewport && typeof window.visualViewport.scale === 'number' && Math.abs(window.visualViewport.scale - 1) > 0.03) return false;
 	return true;
 }
 // Tracked as short-edge/long-edge, NOT width/height directly - a genuine device rotation swaps
@@ -7128,10 +7445,37 @@ async function autosizeWaitForBucket(expected, timeoutMs = 1600) {
 let autosizeArmed = false;
 let autosizeRunning = false;
 function armAutosize() { autosizeArmed = true; }
+/* A different screen (new phone, foldable, display size change) invalidates the stored sizes: re-arm Autosize. */
+window.addEventListener('load', () => { try { if (appSettings.autosizeSig && appSettings.autosizeSig !== fmScreenSig()) { appSettings.isAutosizeEnabled = true; const cb = document.getElementById('quick-autosize-toggle'); if (cb) cb.checked = true; saveState(); } } catch (e) {} });
+const fmScreenSig = () => Math.min(screen.width, screen.height) + 'x' + Math.max(screen.width, screen.height) + '@' + (window.devicePixelRatio || 1).toFixed(2);
+/* Autosize only measures a layout it can trust: window visible, full-screen (not split), and its size has stopped changing and matches the width the app asked for. */
+async function autosizeCheckScreen() {
+	const t0 = Date.now(); let last = '', since = Date.now();
+	while (Date.now() - t0 < 3500) {
+		if (!document.hidden) {
+			const w = window.innerWidth, h = window.innerHeight, k = w + 'x' + h;
+			if (k !== last) { last = k; since = Date.now(); }
+			let want = 0;
+			if (FMN) { const m = /width=(\d+)/.exec((document.querySelector('meta[name="viewport"]') || {}).content || ''); want = m ? +m[1] : 0; }
+			if (Date.now() - since >= 400 && w >= 240 && h >= 240 && (!want || Math.abs(w - want) <= 2)) {
+				const b = document.body.dataset.viewportBucket || 'portrait';
+				return (b === 'portrait' || b === 'landscape') ? 'ok' : 'split';
+			}
+		}
+		await autosizeDelay(100);
+	}
+	return 'unstable';
+}
 async function runAutosizeSequence() {
 	if (!appSettings.isAutosizeEnabled || !autosizeArmed || autosizeRunning) return;
 	if (typeof window.__runAutoFit !== 'function' || typeof window.__runZoom !== 'function') return;
 	autosizeRunning = true;
+	const chk = await autosizeCheckScreen();
+	if (chk !== 'ok') {
+		autosizeRunning = false;
+		if (typeof showToast === 'function') showToast(chk === 'split' ? 'Autosize needs full screen - it will run next time you press Play 📐' : 'Screen size is still changing - Autosize will try again next time 📐');
+		return;
+	}
 	// Remember what was already on so the sequence puts the device back exactly as it found it.
 	const hadLandscapeLock = (typeof isLandscapeLocked !== 'undefined') && isLandscapeLocked;
 	const hadSplit = !!window.__vpSplitScreenForced;
@@ -7178,6 +7522,7 @@ async function runAutosizeSequence() {
 		if (window.__vpSplitScreenForced !== hadSplit) setSplit(hadSplit);
 		autosizeRunning = false;
 		appSettings.isAutosizeEnabled = false;
+		appSettings.autosizeSig = fmScreenSig();
 		const cb = document.getElementById('quick-autosize-toggle');
 		if (cb) cb.checked = false;
 		saveState();

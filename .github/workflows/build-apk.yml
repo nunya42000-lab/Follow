@@ -87,6 +87,37 @@ jobs:
           npx cap add android
           echo "B=$B" >> "$GITHUB_ENV"
 
+      - name: Bundle offline assets into the APK
+        run: |
+          W="$B/www"
+          T="$RUNNER_TEMP/assets"
+          mkdir -p "$T" "$W/wasm" "$W/fonts"
+          cd "$T"
+          # Hand tracking runtime (MediaPipe tasks-vision). Skipped when the repo already ships wasm/vision_bundle.js.
+          if [ ! -f "$W/wasm/vision_bundle.js" ]; then
+            npm pack @mediapipe/tasks-vision@0.10.14 >/dev/null 2>&1 || echo "::warning::tasks-vision not fetched"
+            mkdir -p mp && tar -xzf mediapipe-tasks-vision-*.tgz -C mp 2>/dev/null
+            cp -r mp/package/wasm/. "$W/wasm/" 2>/dev/null || echo "::warning::MediaPipe wasm missing"
+            cp mp/package/vision_bundle.mjs "$W/wasm/vision_bundle.js" 2>/dev/null || echo "::warning::MediaPipe bundle missing"
+          fi
+          # Hand gesture model. Skipped when already present.
+          if [ ! -f "$W/wasm/gesture_recognizer.task" ]; then
+            curl -fsSL --retry 3 -o "$W/wasm/gesture_recognizer.task" "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task" || { rm -f "$W/wasm/gesture_recognizer.task"; echo "::warning::gesture model not downloaded"; }
+          fi
+          # Fonts: local woff2 files replace the Google Fonts stylesheet.
+          : > "$W/fonts/fonts.css"
+          for f in inter poppins roboto-mono comfortaa; do
+            if npm pack "@fontsource/$f@5" >/dev/null 2>&1; then
+              rm -rf "fs-$f" && mkdir "fs-$f" && tar -xzf fontsource-$f-5.*.tgz -C "fs-$f"
+              cp fs-$f/package/files/*-latin-*.woff2 "$W/fonts/" 2>/dev/null
+              sed 's#url(\./files/#url(./#g' "fs-$f/package/index.css" >> "$W/fonts/fonts.css"
+            else
+              echo "::warning::font $f not fetched"
+            fi
+          done
+          sed -i 's#<link[^>]*fonts\.googleapis\.com/css[^>]*>#<link rel="stylesheet" href="fonts/fonts.css">#' "$W/index.html"
+          grep -q 'fonts/fonts.css' "$W/index.html" || echo "::warning::font link not replaced"
+
       - name: Add native plugin, permissions and icons
         run: |
           command -v convert >/dev/null || sudo apt-get install -y imagemagick
@@ -103,6 +134,7 @@ jobs:
           public class MainActivity extends BridgeActivity {
               @Override
               public void onCreate(Bundle savedInstanceState) {
+                  FMNativePlugin.takeIntent(getIntent());
                   registerPlugin(FMNativePlugin.class);
                   super.onCreate(savedInstanceState);
               }
@@ -123,6 +155,59 @@ jobs:
               public void onBackPressed() {
                   FMNativePlugin.onBackKey(this);
               }
+
+              @Override
+              public boolean onKeyDown(int keyCode, android.view.KeyEvent event) {
+                  if (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP || keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) {
+                      boolean up = keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP;
+                      if (FMNativePlugin.volBound(up)) {
+                          if (event.getRepeatCount() == 0) { FMNativePlugin.volLong = false; event.startTracking(); }
+                          return true;
+                      }
+                  }
+                  return super.onKeyDown(keyCode, event);
+              }
+
+              @Override
+              public boolean onKeyLongPress(int keyCode, android.view.KeyEvent event) {
+                  if (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP || keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) {
+                      boolean up = keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP;
+                      if (FMNativePlugin.volHold(up)) {
+                          FMNativePlugin.volLong = true;
+                          FMNativePlugin.onVolKey(up ? 1 : -1, "hold");
+                          return true;
+                      }
+                  }
+                  return super.onKeyLongPress(keyCode, event);
+              }
+
+              @Override
+              public boolean onKeyUp(int keyCode, android.view.KeyEvent event) {
+                  if (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP || keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) {
+                      boolean up = keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP;
+                      if (FMNativePlugin.volBound(up)) {
+                          if (FMNativePlugin.volLong || (event.getFlags() & android.view.KeyEvent.FLAG_CANCELED_LONG_PRESS) != 0) {
+                              FMNativePlugin.volLong = false;
+                              FMNativePlugin.onVolKey(up ? 1 : -1, "release");
+                          } else if (FMNativePlugin.volPress(up)) {
+                              FMNativePlugin.onVolKey(up ? 1 : -1, "press");
+                          } else {
+                              FMNativePlugin.sysVolume(this, up ? 1 : -1);
+                          }
+                          return true;
+                      }
+                  }
+                  return super.onKeyUp(keyCode, event);
+              }
+
+              @Override
+              protected void onNewIntent(android.content.Intent intent) {
+                  super.onNewIntent(intent);
+                  setIntent(intent);
+                  FMNativePlugin.takeIntent(intent);
+                  FMNativePlugin.pollJs();
+              }
+
 
               @Override
               public void onResume() {
@@ -261,6 +346,140 @@ jobs:
               @PluginMethod
               public void battery(PluginCall call) { call.resolve(batteryObj()); }
 
+              /* ---------- hardware: vibration strength, volume keys, permission states ---------- */
+              static boolean vUP, vUH, vDP, vDH, volLong;
+              static String pendingAction = null;
+
+              @PluginMethod
+              public void buzz(PluginCall call) {
+                  android.os.Vibrator vib = (android.os.Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
+                  if (vib == null || !vib.hasVibrator()) { call.resolve(); return; }
+                  org.json.JSONArray arr = call.getData().optJSONArray("pattern");
+                  int n = arr == null ? 0 : arr.length();
+                  if (n == 0) { vib.cancel(); call.resolve(); return; }
+                  int amp = Math.max(1, Math.min(255, call.getInt("amp", 255)));
+                  try {
+                      if (Build.VERSION.SDK_INT >= 26) {
+                          long[] t = new long[n + 1];
+                          int[] a = new int[n + 1];
+                          for (int i = 0; i < n; i++) {
+                              t[i + 1] = Math.max(0L, arr.optLong(i, 0L));
+                              a[i + 1] = (i % 2 == 0 && t[i + 1] > 0) ? amp : 0;
+                          }
+                          vib.vibrate(android.os.VibrationEffect.createWaveform(t, a, -1));
+                      } else {
+                          long[] t = new long[n];
+                          for (int i = 0; i < n; i++) t[i] = Math.max(0L, arr.optLong(i, 0L));
+                          vib.vibrate(t, -1);
+                      }
+                  } catch (Exception e) { }
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void permStates(PluginCall call) {
+                  JSObject o = new JSObject();
+                  o.put("camera", permWord("camera"));
+                  o.put("mic", permWord("mic"));
+                  String nw = "granted";
+                  try {
+                      if (Build.VERSION.SDK_INT >= 33 && getContext().checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                          nw = sp().getBoolean("notif_asked", false) ? "denied" : "prompt";
+                  } catch (Exception e) { }
+                  o.put("notif", nw);
+                  call.resolve(o);
+              }
+
+              private String permWord(String alias) {
+                  try {
+                      PermissionState st = getPermissionState(alias);
+                      return st == PermissionState.GRANTED ? "granted" : st == PermissionState.DENIED ? "denied" : "prompt";
+                  } catch (Exception e) { return "prompt"; }
+              }
+
+              @PluginMethod
+              public void volKeys(PluginCall call) {
+                  vUP = call.getBoolean("upPress", false);
+                  vUH = call.getBoolean("upHold", false);
+                  vDP = call.getBoolean("downPress", false);
+                  vDH = call.getBoolean("downHold", false);
+                  call.resolve();
+              }
+
+              static boolean volBound(boolean up) { return up ? (vUP || vUH) : (vDP || vDH); }
+              static boolean volPress(boolean up) { return up ? vUP : vDP; }
+              static boolean volHold(boolean up) { return up ? vUH : vDH; }
+
+              static void jsEval(String code) {
+                  FMNativePlugin p = inst;
+                  if (p == null || p.getBridge() == null || p.getBridge().getWebView() == null) return;
+                  p.getBridge().getWebView().evaluateJavascript(code, null);
+              }
+
+              static void onVolKey(final int dir, final String phase) {
+                  jsEval("(typeof window.fmVolKey === 'function') ? window.fmVolKey(" + dir + ",'" + phase + "') : 0");
+              }
+
+              static void sysVolume(Context c, int dir) {
+                  try {
+                      android.media.AudioManager am = (android.media.AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+                      if (am != null) am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, dir > 0 ? android.media.AudioManager.ADJUST_RAISE : android.media.AudioManager.ADJUST_LOWER, android.media.AudioManager.FLAG_SHOW_UI);
+                  } catch (Exception e) { }
+              }
+
+              static void takeIntent(Intent i) {
+                  try {
+                      if (i == null) return;
+                      String a = i.getStringExtra("fm_action");
+                      if (a != null && a.length() > 0) { pendingAction = a; i.removeExtra("fm_action"); }
+                  } catch (Exception e) { }
+              }
+
+              static void pollJs() {
+                  jsEval("(typeof window.fmPoll === 'function') ? window.fmPoll() : 0");
+              }
+
+              @PluginMethod
+              public void takeAction(PluginCall call) {
+                  JSObject o = new JSObject();
+                  if (pendingAction != null) o.put("action", pendingAction);
+                  pendingAction = null;
+                  call.resolve(o);
+              }
+
+              @PluginMethod
+              public void adjustVolume(PluginCall call) {
+                  sysVolume(getContext(), call.getInt("dir", 1));
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void toBack(PluginCall call) {
+                  try { getActivity().moveTaskToBack(true); } catch (Exception e) { }
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void notifRequest(PluginCall call) {
+                  try {
+                      sp().edit().putBoolean("notif_asked", true).apply();
+                      if (Build.VERSION.SDK_INT >= 33) getActivity().requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, 7301);
+                  } catch (Exception e) { }
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void extras(PluginCall call) {
+                  JSObject o = new JSObject();
+                  try {
+                      Class<?> c = Class.forName("app.followme.game.FMExtras");
+                      java.lang.reflect.Method m = c.getMethod("call", Context.class, String.class, String.class);
+                      Object r = m.invoke(null, getContext(), call.getString("m", ""), String.valueOf(call.getObject("args")));
+                      if (r != null) o.put("r", String.valueOf(r));
+                  } catch (Throwable t) { o.put("missing", true); }
+                  call.resolve(o);
+              }
+
               /* ---------- native sensors + clipboard ---------- */
               private SensorManager smgr() {
                   if (sensorMgr == null) sensorMgr = (SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
@@ -329,6 +548,22 @@ jobs:
                           call.resolve(o);
                       } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
                   }});
+              }
+
+              @PluginMethod
+              public void installPerm(PluginCall call) {
+                  Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getContext().getPackageName()));
+                  i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                  getContext().startActivity(i);
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void appSettings(PluginCall call) {
+                  Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getContext().getPackageName()));
+                  i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                  getContext().startActivity(i);
+                  call.resolve();
               }
 
               /* ---------- screen pinning ---------- */
@@ -1008,7 +1243,7 @@ jobs:
           p = 'app/src/main/AndroidManifest.xml'
           s = open(p, encoding='utf-8').read()
           perms = ''.join('    <uses-permission android:name="android.permission.%s" />\n' % x for x in
-              ['CAMERA', 'RECORD_AUDIO', 'MODIFY_AUDIO_SETTINGS', 'VIBRATE', 'WAKE_LOCK', 'ACCESS_NOTIFICATION_POLICY', 'REQUEST_INSTALL_PACKAGES', 'SYSTEM_ALERT_WINDOW'])
+              ['CAMERA', 'RECORD_AUDIO', 'MODIFY_AUDIO_SETTINGS', 'VIBRATE', 'WAKE_LOCK', 'ACCESS_NOTIFICATION_POLICY', 'REQUEST_INSTALL_PACKAGES', 'SYSTEM_ALERT_WINDOW', 'POST_NOTIFICATIONS'])
           perms += '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n'
           assert '<activity' in s and '</manifest>' in s
           s = s.replace('<activity', '<activity android:supportsPictureInPicture="true" android:resizeableActivity="true"', 1)
@@ -1063,13 +1298,715 @@ jobs:
         env:
           RUN_NUMBER: ${{ github.run_number }}
 
+      - name: Add extras (shortcuts, tiles, notification bar, widgets)
+        run: |
+          X="$B/x"
+          mkdir -p "$X/core" "$X/tiles" "$X/widgets"
+          cp "$B/android/app/src/main/AndroidManifest.xml" "$B/manifest.base"
+          cat > "$X/core/FMExtras.java" <<'JAVA'
+          package app.followme.game;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.appwidget.AppWidgetManager;
+          import android.content.ComponentName;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.content.pm.ShortcutInfo;
+          import android.content.pm.ShortcutManager;
+          import android.graphics.drawable.Icon;
+          import android.os.Build;
+          import android.widget.RemoteViews;
+          import java.util.ArrayList;
+          import java.util.List;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+
+          public class FMExtras {
+              static final String[] WIDGETS = { "FMWTracker", "FMWDots", "FMWPiano", "FMWPad", "FMWLauncher" };
+
+              static SharedPreferences xp(Context c) { return c.getSharedPreferences("fm_x", Context.MODE_PRIVATE); }
+
+              public static String call(Context c, String m, String json) {
+                  try {
+                      JSONObject a = (json == null || json.equals("null")) ? new JSONObject() : new JSONObject(json);
+                      if (m.equals("config")) { xp(c).edit().putString("alt", a.optString("altName", "")).apply(); shortcuts(c); return "{}"; }
+                      if (m.equals("bar")) { bar(c, a); return "{}"; }
+                      if (m.equals("seq")) { seq(c, a); return "{}"; }
+                      if (m.equals("pull")) return pull(c);
+                  } catch (Throwable t) { }
+                  return "{}";
+              }
+
+              /* ---------- dynamic app shortcuts ---------- */
+              static ShortcutInfo sc(Context c, String id, String label, String act) {
+                  Intent i = new Intent(c, MainActivity.class);
+                  i.setAction(Intent.ACTION_VIEW);
+                  i.putExtra("fm_action", act);
+                  return new ShortcutInfo.Builder(c, id).setShortLabel(label).setLongLabel(label)
+                      .setIcon(Icon.createWithResource(c, c.getApplicationInfo().icon)).setIntent(i).build();
+              }
+
+              static void shortcuts(Context c) {
+                  try {
+                      if (Build.VERSION.SDK_INT < 25) return;
+                      ShortcutManager sm = (ShortcutManager) c.getSystemService(Context.SHORTCUT_SERVICE);
+                      if (sm == null) return;
+                      String alt = xp(c).getString("alt", "");
+                      List<ShortcutInfo> l = new ArrayList<ShortcutInfo>();
+                      l.add(sc(c, "fm_update", "Update app", "update"));
+                      l.add(sc(c, "fm_restore", "Restore defaults", "restore-defaults"));
+                      l.add(sc(c, "fm_alt", alt.length() > 0 ? "Open: " + alt : "Open alternate setup", "alt"));
+                      l.add(sc(c, "fm_new", "What's new", "whats-new"));
+                      sm.setDynamicShortcuts(l);
+                  } catch (Throwable t) { }
+              }
+
+              /* ---------- silent notification action bar ---------- */
+              static void bar(Context c, JSONObject a) {
+                  try {
+                      NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+                      if (nm == null) return;
+                      if (!a.optBoolean("on", false)) { nm.cancel(4101); return; }
+                      if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+                      JSONArray items = a.optJSONArray("items");
+                      int n = items == null ? 0 : Math.min(12, items.length());
+                      if (n == 0) { nm.cancel(4101); return; }
+                      if (Build.VERSION.SDK_INT >= 26) {
+                          NotificationChannel ch = new NotificationChannel("fm_bar", "Quick action bar", NotificationManager.IMPORTANCE_LOW);
+                          ch.setShowBadge(false);
+                          ch.setSound(null, null);
+                          ch.enableVibration(false);
+                          nm.createNotificationChannel(ch);
+                      }
+                      int[] ids = { R.id.fm_b0, R.id.fm_b1, R.id.fm_b2, R.id.fm_b3, R.id.fm_b4, R.id.fm_b5, R.id.fm_b6, R.id.fm_b7, R.id.fm_b8, R.id.fm_b9, R.id.fm_b10, R.id.fm_b11 };
+                      RemoteViews small = new RemoteViews(c.getPackageName(), R.layout.fm_bar_small);
+                      RemoteViews big = new RemoteViews(c.getPackageName(), R.layout.fm_bar_big);
+                      for (int i = 0; i < 12; i++) {
+                          if (i < n) {
+                              JSONObject it = items.getJSONObject(i);
+                              String id = it.optString("id", "");
+                              PendingIntent pi = actionIntent(c, i, id);
+                              big.setViewVisibility(ids[i], android.view.View.VISIBLE);
+                              big.setTextViewText(ids[i], it.optString("e", "•"));
+                              big.setContentDescription(ids[i], it.optString("t", id));
+                              big.setOnClickPendingIntent(ids[i], pi);
+                              if (i < 6) {
+                                  small.setViewVisibility(ids[i], android.view.View.VISIBLE);
+                                  small.setTextViewText(ids[i], it.optString("e", "•"));
+                                  small.setContentDescription(ids[i], it.optString("t", id));
+                                  small.setOnClickPendingIntent(ids[i], pi);
+                              }
+                          } else {
+                              big.setViewVisibility(ids[i], android.view.View.GONE);
+                              if (i < 6) small.setViewVisibility(ids[i], android.view.View.GONE);
+                          }
+                      }
+                      if (n <= 6) big.setViewVisibility(R.id.fm_row2, android.view.View.GONE);
+                      Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, "fm_bar") : new Notification.Builder(c);
+                      b.setSmallIcon(R.drawable.fm_bar_icon).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
+                          .setStyle(new Notification.DecoratedCustomViewStyle())
+                          .setCustomContentView(small).setCustomBigContentView(big);
+                      nm.notify(4101, b.build());
+                  } catch (Throwable t) { }
+              }
+
+              static PendingIntent actionIntent(Context c, int idx, String id) {
+                  int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+                  if (id.startsWith("media-")) {
+                      Intent i = new Intent(c, FMBarReceiver.class);
+                      i.setAction("fm.bar." + id);
+                      i.putExtra("act", id);
+                      return PendingIntent.getBroadcast(c, 1000 + idx, i, fl);
+                  }
+                  Intent i = new Intent(c, MainActivity.class);
+                  i.setAction("fm.bar." + id);
+                  i.putExtra("fm_action", "act:" + id);
+                  i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                  return PendingIntent.getActivity(c, 2000 + idx, i, fl);
+              }
+
+              /* ---------- widget state shared with the app ---------- */
+              static void seq(Context c, JSONObject a) {
+                  SharedPreferences p = xp(c);
+                  p.edit().putString("speed", String.valueOf(a.optDouble("speed", 1.0))).putString("wmode", a.optString("wmode", "tones")).apply();
+                  if (p.getString("ops", "").length() == 0) {
+                      JSONArray s = a.optJSONArray("seq");
+                      StringBuilder sb = new StringBuilder();
+                      if (s != null) for (int i = 0; i < s.length(); i++) { if (i > 0) sb.append(','); sb.append(s.optString(i, "")); }
+                      p.edit().putString("seq", sb.toString()).apply();
+                  }
+                  refreshWidgets(c);
+              }
+
+              static String pull(Context c) {
+                  SharedPreferences p = xp(c);
+                  String ops = p.getString("ops", "");
+                  p.edit().putString("ops", "").apply();
+                  JSONArray arr = new JSONArray();
+                  if (ops.length() > 0) for (String o : ops.split(",")) if (o.length() > 0) arr.put(o);
+                  try { return new JSONObject().put("ops", arr).toString(); } catch (Throwable t) { return "{}"; }
+              }
+
+              static void refreshWidgets(Context c) {
+                  try {
+                      AppWidgetManager wm = AppWidgetManager.getInstance(c);
+                      for (String w : WIDGETS) {
+                          ComponentName cn = new ComponentName(c, "app.followme.game." + w);
+                          int[] ids = wm.getAppWidgetIds(cn);
+                          if (ids == null || ids.length == 0) continue;
+                          Intent i = new Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE);
+                          i.setComponent(cn);
+                          i.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids);
+                          c.sendBroadcast(i);
+                      }
+                  } catch (Throwable t) { }
+              }
+          }
+          JAVA
+          cat > "$X/core/FMBarReceiver.java" <<'JAVA'
+          package app.followme.game;
+
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+
+          public class FMBarReceiver extends BroadcastReceiver {
+              @Override
+              public void onReceive(Context c, Intent i) {
+                  try {
+                      String a = i.getStringExtra("act");
+                      if ("media-up".equals(a)) FMNativePlugin.sysVolume(c, 1);
+                      else if ("media-down".equals(a)) FMNativePlugin.sysVolume(c, -1);
+                  } catch (Throwable t) { }
+              }
+          }
+          JAVA
+          cat > "$X/core.xml" <<'XML'
+              <receiver android:name=".FMBarReceiver" android:exported="false" />
+          XML
+          cat > "$X/tiles/FMTileBase.java" <<'JAVA'
+          package app.followme.game;
+
+          import android.app.PendingIntent;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.service.quicksettings.Tile;
+          import android.service.quicksettings.TileService;
+
+          public abstract class FMTileBase extends TileService {
+              abstract String kind();
+
+              @Override
+              public void onStartListening() {
+                  try {
+                      Tile t = getQsTile();
+                      if (t == null) return;
+                      String k = kind();
+                      String label = "Follow Me";
+                      if (k.equals("apk")) label = "Share app";
+                      else if (k.equals("pwa")) label = "Share web";
+                      else {
+                          String alt = getSharedPreferences("fm_x", MODE_PRIVATE).getString("alt", "");
+                          label = alt.length() > 0 ? alt : "Follow Me alt";
+                      }
+                      t.setLabel(label);
+                      t.setState(Tile.STATE_INACTIVE);
+                      t.updateTile();
+                  } catch (Throwable e) { }
+              }
+
+              @Override
+              public void onClick() {
+                  try {
+                      String k = kind();
+                      Intent i;
+                      if (k.equals("alt")) {
+                          i = new Intent(this, MainActivity.class);
+                          i.setAction(Intent.ACTION_VIEW);
+                          i.putExtra("fm_action", "alt");
+                      } else {
+                          Intent s = new Intent(Intent.ACTION_SEND);
+                          s.setType("text/plain");
+                          s.putExtra(Intent.EXTRA_SUBJECT, "Follow Me");
+                          s.putExtra(Intent.EXTRA_TEXT, "Check out Follow Me: " + (k.equals("apk") ? FMConfig.APK : FMConfig.WEB));
+                          i = Intent.createChooser(s, "Share Follow Me");
+                      }
+                      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                      if (Build.VERSION.SDK_INT >= 34) {
+                          startActivityAndCollapse(PendingIntent.getActivity(this, 0, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+                      } else {
+                          startActivityAndCollapse(i);
+                      }
+                  } catch (Throwable e) { }
+              }
+          }
+          JAVA
+          cat > "$X/tiles/FMTileApk.java" <<'JAVA'
+          package app.followme.game;
+
+          public class FMTileApk extends FMTileBase {
+              @Override
+              String kind() { return "apk"; }
+          }
+          JAVA
+          cat > "$X/tiles/FMTilePwa.java" <<'JAVA'
+          package app.followme.game;
+
+          public class FMTilePwa extends FMTileBase {
+              @Override
+              String kind() { return "pwa"; }
+          }
+          JAVA
+          cat > "$X/tiles/FMTileAlt.java" <<'JAVA'
+          package app.followme.game;
+
+          public class FMTileAlt extends FMTileBase {
+              @Override
+              String kind() { return "alt"; }
+          }
+          JAVA
+          cat > "$X/tiles/FMConfig.java" <<'JAVA'
+          package app.followme.game;
+
+          public class FMConfig {
+              public static final String APK = "@@APK@@";
+              public static final String WEB = "@@WEB@@";
+          }
+          JAVA
+          cat > "$X/tiles.xml" <<'XML'
+              <service android:name=".FMTileApk" android:exported="true" android:label="Share Follow Me app" android:icon="@drawable/fm_bar_icon" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+                  <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+              </service>
+              <service android:name=".FMTilePwa" android:exported="true" android:label="Share Follow Me web" android:icon="@drawable/fm_bar_icon" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+                  <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+              </service>
+              <service android:name=".FMTileAlt" android:exported="true" android:label="Follow Me alt" android:icon="@drawable/fm_bar_icon" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+                  <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+              </service>
+          XML
+          cat > "$X/widgets/FMWBase.java" <<'JAVA'
+          package app.followme.game;
+
+          import android.app.PendingIntent;
+          import android.appwidget.AppWidgetManager;
+          import android.appwidget.AppWidgetProvider;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.widget.RemoteViews;
+          import java.util.ArrayList;
+          import java.util.List;
+
+          public abstract class FMWBase extends AppWidgetProvider {
+              abstract RemoteViews build(Context c);
+
+              static final int[] K = { R.id.fm_k1, R.id.fm_k2, R.id.fm_k3, R.id.fm_k4, R.id.fm_k5, R.id.fm_k6, R.id.fm_k7, R.id.fm_k8, R.id.fm_k9 };
+
+              @Override
+              public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+                  try {
+                      for (int i = 0; i < ids.length; i++) m.updateAppWidget(ids[i], build(c));
+                  } catch (Throwable t) { }
+              }
+
+              @Override
+              public void onReceive(final Context c, Intent i) {
+                  if ("fm.w.key".equals(i.getAction())) {
+                      try { key(c, i.getStringExtra("t"), i.getStringExtra("k")); } catch (Throwable t) { }
+                      return;
+                  }
+                  super.onReceive(c, i);
+              }
+
+              static List<String> seq(Context c) {
+                  List<String> l = new ArrayList<String>();
+                  String s = FMExtras.xp(c).getString("seq", "");
+                  if (s.length() > 0) for (String t : s.split(",")) if (t.length() > 0) l.add(t);
+                  return l;
+              }
+
+              static String seqText(Context c) {
+                  List<String> l = seq(c);
+                  if (l.isEmpty()) return "—";
+                  StringBuilder sb = new StringBuilder();
+                  for (int i = 0; i < l.size(); i++) { if (i > 0) sb.append(' '); sb.append(l.get(i)); }
+                  return sb.toString();
+              }
+
+              void key(final Context c, String t, String kind) {
+                  if (t == null) return;
+                  SharedPreferences p = FMExtras.xp(c);
+                  final List<String> s = seq(c);
+                  boolean play = false;
+                  String op = null;
+                  if (t.equals("PLAY")) {
+                      play = true;
+                  } else if (t.equals("DEL")) {
+                      if (!s.isEmpty()) s.remove(s.size() - 1);
+                      op = "d";
+                  } else if (t.equals("CLR")) {
+                      s.clear();
+                      op = "c";
+                  } else {
+                      s.add(t);
+                      op = "a:" + t;
+                      play = "dots".equals(kind) || "piano".equals(kind);
+                  }
+                  if (op != null) {
+                      StringBuilder sb = new StringBuilder();
+                      for (int i = 0; i < s.size(); i++) { if (i > 0) sb.append(','); sb.append(s.get(i)); }
+                      String ops = p.getString("ops", "");
+                      p.edit().putString("seq", sb.toString()).putString("ops", ops.length() == 0 ? op : ops + "," + op).apply();
+                      FMExtras.refreshWidgets(c);
+                  }
+                  if (play && !s.isEmpty()) {
+                      final String mode = p.getString("wmode", "tones");
+                      double sp = 1.0;
+                      try { sp = Double.parseDouble(p.getString("speed", "1.0")); } catch (Exception e) { }
+                      final double speed = sp;
+                      final PendingResult pr = goAsync();
+                      new Thread(new Runnable() {
+                          public void run() {
+                              try { FMWPlay.play(c, s, mode, speed); } catch (Throwable e) { } finally { pr.finish(); }
+                          }
+                      }).start();
+                  }
+              }
+
+              PendingIntent keyPi(Context c, String kind, String tok) {
+                  Intent i = new Intent(c, getClass());
+                  i.setAction("fm.w.key");
+                  i.putExtra("t", tok);
+                  i.putExtra("k", kind);
+                  i.setData(Uri.parse("fm://w/" + kind + "/" + tok));
+                  return PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
+              }
+
+              static PendingIntent openPi(Context c, String act) {
+                  Intent i = new Intent(c, MainActivity.class);
+                  i.setAction("fm.w.open." + act);
+                  if (act.length() > 0) i.putExtra("fm_action", act);
+                  i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                  return PendingIntent.getActivity(c, 3000, i, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
+              }
+          }
+          JAVA
+          cat > "$X/widgets/FMWTracker.java" <<'JAVA'
+          package app.followme.game;
+
+          import android.content.Context;
+          import android.widget.RemoteViews;
+
+          public class FMWTracker extends FMWBase {
+              @Override
+              RemoteViews build(Context c) {
+                  RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.fm_w_tracker);
+                  v.setTextViewText(R.id.fm_seq, seqText(c));
+                  v.setOnClickPendingIntent(R.id.fm_seq, openPi(c, ""));
+                  for (int i = 0; i < 9; i++) v.setOnClickPendingIntent(K[i], keyPi(c, "tracker", String.valueOf(i + 1)));
+                  v.setOnClickPendingIntent(R.id.fm_del, keyPi(c, "tracker", "DEL"));
+                  v.setOnClickPendingIntent(R.id.fm_play, keyPi(c, "tracker", "PLAY"));
+                  v.setOnClickPendingIntent(R.id.fm_clr, keyPi(c, "tracker", "CLR"));
+                  return v;
+              }
+          }
+          JAVA
+          cat > "$X/widgets/FMWDots.java" <<'JAVA'
+          package app.followme.game;
+
+          import android.content.Context;
+          import android.widget.RemoteViews;
+
+          public class FMWDots extends FMWBase {
+              @Override
+              RemoteViews build(Context c) {
+                  RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.fm_w_dots);
+                  for (int i = 0; i < 9; i++) v.setOnClickPendingIntent(K[i], keyPi(c, "dots", String.valueOf(i + 1)));
+                  return v;
+              }
+          }
+          JAVA
+          cat > "$X/widgets/FMWPad.java" <<'JAVA'
+          package app.followme.game;
+
+          import android.content.Context;
+          import android.widget.RemoteViews;
+
+          public class FMWPad extends FMWBase {
+              @Override
+              RemoteViews build(Context c) {
+                  RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.fm_w_pad);
+                  v.setTextViewText(R.id.fm_seq, seqText(c));
+                  for (int i = 0; i < 9; i++) v.setOnClickPendingIntent(K[i], keyPi(c, "pad", String.valueOf(i + 1)));
+                  return v;
+              }
+          }
+          JAVA
+          cat > "$X/widgets/FMWPiano.java" <<'JAVA'
+          package app.followme.game;
+
+          import android.content.Context;
+          import android.widget.RemoteViews;
+
+          public class FMWPiano extends FMWBase {
+              @Override
+              RemoteViews build(Context c) {
+                  RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.fm_w_piano);
+                  int[] w = { R.id.fm_pw0, R.id.fm_pw1, R.id.fm_pw2, R.id.fm_pw3, R.id.fm_pw4, R.id.fm_pw5, R.id.fm_pw6 };
+                  String[] wt = { "C", "D", "E", "F", "G", "A", "B" };
+                  int[] b = { R.id.fm_pb0, R.id.fm_pb1, R.id.fm_pb2, R.id.fm_pb3, R.id.fm_pb4 };
+                  for (int i = 0; i < 7; i++) v.setOnClickPendingIntent(w[i], keyPi(c, "piano", wt[i]));
+                  for (int i = 0; i < 5; i++) v.setOnClickPendingIntent(b[i], keyPi(c, "piano", String.valueOf(i + 1)));
+                  return v;
+              }
+          }
+          JAVA
+          cat > "$X/widgets/FMWLauncher.java" <<'JAVA'
+          package app.followme.game;
+
+          import android.content.Context;
+          import android.widget.RemoteViews;
+
+          public class FMWLauncher extends FMWBase {
+              @Override
+              RemoteViews build(Context c) {
+                  RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.fm_w_launcher);
+                  v.setImageViewResource(R.id.fm_launch, c.getApplicationInfo().icon);
+                  v.setOnClickPendingIntent(R.id.fm_launch, openPi(c, "overlay"));
+                  return v;
+              }
+          }
+          JAVA
+          cat > "$X/widgets/FMWPlay.java" <<'JAVA'
+          package app.followme.game;
+
+          import android.content.Context;
+          import android.media.AudioFormat;
+          import android.media.AudioManager;
+          import android.media.AudioTrack;
+          import android.speech.tts.TextToSpeech;
+          import android.speech.tts.UtteranceProgressListener;
+          import java.util.List;
+          import java.util.concurrent.CountDownLatch;
+          import java.util.concurrent.TimeUnit;
+
+          public class FMWPlay {
+              static double freq(String t, boolean piano) {
+                  if (piano) {
+                      if (t.equals("C")) return 261.63;
+                      if (t.equals("D")) return 293.66;
+                      if (t.equals("E")) return 329.63;
+                      if (t.equals("F")) return 349.23;
+                      if (t.equals("G")) return 392.00;
+                      if (t.equals("A")) return 440.00;
+                      if (t.equals("B")) return 493.88;
+                      if (t.equals("1")) return 277.18;
+                      if (t.equals("2")) return 311.13;
+                      if (t.equals("3")) return 369.99;
+                      if (t.equals("4")) return 415.30;
+                      if (t.equals("5")) return 466.16;
+                      return 0;
+                  }
+                  double[] f = { 261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 493.88, 523.25, 587.33 };
+                  try { int n = Integer.parseInt(t); if (n >= 1 && n <= 9) return f[n - 1]; } catch (Exception e) { }
+                  return 0;
+              }
+
+              static void play(Context c, List<String> seq, String mode, double speed) throws Exception {
+                  if (seq.isEmpty() || "silent".equals(mode)) return;
+                  double sp = speed <= 0 ? 1.0 : speed;
+                  int n = seq.size();
+                  int step = (int) Math.max(90.0, Math.min(520.0 / sp, 8500.0 / n));
+                  if ("voice".equals(mode)) { voice(c, seq, sp); return; }
+                  boolean piano = false;
+                  for (int i = 0; i < n; i++) { char ch = seq.get(i).charAt(0); if (ch >= 'A' && ch <= 'G') piano = true; }
+                  int sr = 22050;
+                  int per = step * sr / 1000;
+                  short[] buf = new short[per * n];
+                  int on = per * 8 / 10;
+                  int ramp = Math.max(1, sr / 120);
+                  for (int k = 0; k < n; k++) {
+                      double f = freq(seq.get(k), piano);
+                      if (f <= 0) continue;
+                      for (int j = 0; j < on; j++) {
+                          double env = 1.0;
+                          if (j < ramp) env = (double) j / ramp;
+                          else if (on - j < ramp) env = (double) (on - j) / ramp;
+                          buf[k * per + j] = (short) (Math.sin(2 * Math.PI * f * j / sr) * 9000 * env);
+                      }
+                  }
+                  AudioTrack at = new AudioTrack(AudioManager.STREAM_MUSIC, sr, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT, buf.length * 2, AudioTrack.MODE_STATIC);
+                  at.write(buf, 0, buf.length);
+                  at.play();
+                  Thread.sleep((long) step * n + 150);
+                  at.stop();
+                  at.release();
+              }
+
+              static void voice(Context c, List<String> seq, double sp) throws Exception {
+                  final CountDownLatch init = new CountDownLatch(1);
+                  final boolean[] ok = { false };
+                  final TextToSpeech[] tts = new TextToSpeech[1];
+                  tts[0] = new TextToSpeech(c.getApplicationContext(), new TextToSpeech.OnInitListener() {
+                      public void onInit(int s) { ok[0] = s == TextToSpeech.SUCCESS; init.countDown(); }
+                  });
+                  init.await(3, TimeUnit.SECONDS);
+                  if (!ok[0]) { try { tts[0].shutdown(); } catch (Exception e) { } return; }
+                  final CountDownLatch done = new CountDownLatch(1);
+                  tts[0].setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                      public void onStart(String id) { }
+                      public void onDone(String id) { done.countDown(); }
+                      public void onError(String id) { done.countDown(); }
+                  });
+                  tts[0].setSpeechRate((float) Math.max(0.5, Math.min(2.0, sp)));
+                  StringBuilder sb = new StringBuilder();
+                  for (int i = 0; i < seq.size(); i++) { if (i > 0) sb.append(", "); sb.append(seq.get(i)); }
+                  tts[0].speak(sb.toString(), TextToSpeech.QUEUE_FLUSH, null, "fmw");
+                  done.await(9, TimeUnit.SECONDS);
+                  try { tts[0].shutdown(); } catch (Exception e) { }
+              }
+          }
+          JAVA
+          cat > "$X/widgets.xml" <<'XML'
+              <receiver android:name=".FMWTracker" android:exported="true" android:label="Follow Me tracker">
+                  <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+                  <meta-data android:name="android.appwidget.provider" android:resource="@xml/fm_wi_tracker" />
+              </receiver>
+              <receiver android:name=".FMWDots" android:exported="true" android:label="Follow Me dots">
+                  <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+                  <meta-data android:name="android.appwidget.provider" android:resource="@xml/fm_wi_dots" />
+              </receiver>
+              <receiver android:name=".FMWPiano" android:exported="true" android:label="Follow Me piano">
+                  <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+                  <meta-data android:name="android.appwidget.provider" android:resource="@xml/fm_wi_piano" />
+              </receiver>
+              <receiver android:name=".FMWPad" android:exported="true" android:label="Follow Me pad">
+                  <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+                  <meta-data android:name="android.appwidget.provider" android:resource="@xml/fm_wi_pad" />
+              </receiver>
+              <receiver android:name=".FMWLauncher" android:exported="true" android:label="Follow Me pop-up">
+                  <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+                  <meta-data android:name="android.appwidget.provider" android:resource="@xml/fm_wi_launcher" />
+              </receiver>
+          XML
+          cat > "$X/gen_res.py" <<'PYGEN'
+          import os, sys
+          groups = sys.argv[1].split()
+          R = 'app/src/main/res'
+          for d in ('layout', 'drawable', 'xml'):
+              os.makedirs(os.path.join(R, d), exist_ok=True)
+          NS = 'xmlns:android="http://schemas.android.com/apk/res/android"'
+          def w(path, text):
+              open(os.path.join(R, path), 'w', encoding='utf-8').write('<?xml version="1.0" encoding="utf-8"?>\n' + text + '\n')
+          def shape(color, radius=10, stroke=None):
+              st = '<stroke android:width="1dp" android:color="%s"/>' % stroke if stroke else ''
+              return '<shape %s android:shape="rectangle"><solid android:color="%s"/><corners android:radius="%ddp"/>%s</shape>' % (NS, color, radius, st)
+          def oval(color):
+              return '<shape %s android:shape="oval"><solid android:color="%s"/></shape>' % (NS, color)
+          def tv(i, text='', bg=None, wt='1', h='match_parent', size='16sp', color='#FFFFFF', m='2dp'):
+              return ('<TextView android:id="@+id/%s" android:layout_width="0dp" android:layout_height="%s" android:layout_weight="%s" android:layout_margin="%s" '
+                      'android:gravity="center" android:text="%s" android:textColor="%s" android:textSize="%s" android:textStyle="bold"%s/>') % (
+                      i, h, wt, m, text, color, size, (' android:background="@drawable/%s"' % bg) if bg else '')
+          def row(children, wt='1'):
+              return '<LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="%s" android:orientation="horizontal">%s</LinearLayout>' % (wt, ''.join(children))
+          def root(children, extra=''):
+              return '<LinearLayout %s android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="6dp" android:background="@drawable/fm_w_bg"%s>%s</LinearLayout>' % (NS, extra, ''.join(children))
+          SEQ = ('<TextView android:id="@+id/fm_seq" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="%s" android:gravity="%s" '
+                 'android:padding="4dp" android:text="" android:textColor="#FFFFFF" android:textStyle="bold" android:autoSizeTextType="uniform" '
+                 'android:autoSizeMinTextSize="10sp" android:autoSizeMaxTextSize="28sp" android:autoSizeStepGranularity="1sp"/>')
+          COL = ['#EF4444', '#F97316', '#EAB308', '#22C55E', '#14B8A6', '#3B82F6', '#6366F1', '#A855F7', '#EC4899']
+          if 'core' in groups:
+              w('drawable/fm_bar_icon.xml', '<vector %s android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24"><path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M12,2 A10,10 0 1,1 11.99,2 Z M10,7 L17,12 L10,17 Z"/></vector>' % NS)
+              def bar(n, extra_id=''):
+                  return ''.join('<TextView android:id="@+id/fm_b%d" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:gravity="center" android:text="" android:textSize="22sp"/>' % i for i in range(*n))
+              w('layout/fm_bar_small.xml', '<LinearLayout %s android:layout_width="match_parent" android:layout_height="48dp" android:orientation="horizontal">%s</LinearLayout>' % (NS, bar((0, 6)) + ''.join('' for _ in [0])))
+              w('layout/fm_bar_big.xml', '<LinearLayout %s android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"><LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:orientation="horizontal">%s</LinearLayout><LinearLayout android:id="@+id/fm_row2" android:layout_width="match_parent" android:layout_height="48dp" android:orientation="horizontal">%s</LinearLayout></LinearLayout>' % (NS, bar((0, 6)), bar((6, 12))))
+          if 'widgets' in groups:
+              w('drawable/fm_w_bg.xml', shape('#E6111827', 16))
+              w('drawable/fm_btn.xml', shape('#FF374151', 8))
+              w('drawable/fm_zone.xml', shape('#00000000', 0, '#33FFFFFF'))
+              w('drawable/fm_key_w.xml', shape('#FFF9FAFB', 6, '#FF9CA3AF'))
+              w('drawable/fm_key_b.xml', shape('#FF111111', 6, '#FF6B7280'))
+              for i, c in enumerate(COL, 1):
+                  w('drawable/fm_c%d.xml' % i, oval(c))
+                  w('drawable/fm_sq%d.xml' % i, shape(c, 8))
+              keys = lambda r: row([tv('fm_k%d' % (r * 3 + j + 1), str(r * 3 + j + 1), 'fm_sq%d' % (r * 3 + j + 1), size='15sp') for j in range(3)], '1.5')
+              ctrl = row([tv('fm_del', '⌫', 'fm_btn'), tv('fm_play', '▶', 'fm_btn'), tv('fm_clr', '✕', 'fm_btn')], '1.2')
+              w('layout/fm_w_tracker.xml', root([SEQ % ('5', 'center_vertical')] + [keys(r) for r in range(3)] + [ctrl]))
+              dots = [row([tv('fm_k%d' % (r * 3 + j + 1), '', 'fm_c%d' % (r * 3 + j + 1), m='5dp') for j in range(3)]) for r in range(3)]
+              w('layout/fm_w_dots.xml', root(dots))
+              wh = ''.join(tv('fm_pw%d' % i, 'CDEFGAB'[i], 'fm_key_w', size='13sp', color='#111111', m='1dp') for i in range(7))
+              sp = lambda x: '<TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="%s" android:text=""/>' % x
+              bl = sp('0.5') + tv('fm_pb0', '', 'fm_key_b', m='1dp') + tv('fm_pb1', '', 'fm_key_b', m='1dp') + sp('1') + tv('fm_pb2', '', 'fm_key_b', m='1dp') + tv('fm_pb3', '', 'fm_key_b', m='1dp') + tv('fm_pb4', '', 'fm_key_b', m='1dp') + sp('0.5')
+              w('layout/fm_w_piano.xml', root([row([bl], '1'), row([wh], '1.4')]))
+              zones = '<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">%s</LinearLayout>' % ''.join(
+                  row([tv('fm_k%d' % (r * 3 + j + 1), '', 'fm_zone', m='0dp') for j in range(3)]) for r in range(3))
+              seqp = SEQ.replace('android:layout_height="0dp" android:layout_weight="%s"', 'android:layout_height="match_parent"')
+              w('layout/fm_w_pad.xml', '<FrameLayout %s android:layout_width="match_parent" android:layout_height="match_parent" android:padding="6dp" android:background="@drawable/fm_w_bg">%s%s</FrameLayout>' % (NS, seqp % 'center', zones))
+              w('layout/fm_w_launcher.xml', '<FrameLayout %s android:layout_width="match_parent" android:layout_height="match_parent" android:padding="4dp" android:background="@drawable/fm_w_bg"><ImageView android:id="@+id/fm_launch" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"/></FrameLayout>' % NS)
+              for name, cw, ch, tw, th, lay in (('tracker', 110, 180, 2, 3, 'fm_w_tracker'), ('dots', 110, 110, 2, 2, 'fm_w_dots'), ('piano', 180, 110, 3, 2, 'fm_w_piano'), ('pad', 110, 110, 2, 2, 'fm_w_pad'), ('launcher', 40, 40, 1, 1, 'fm_w_launcher')):
+                  w('xml/fm_wi_%s.xml' % name, '<appwidget-provider %s android:minWidth="%ddp" android:minHeight="%ddp" android:targetCellWidth="%d" android:targetCellHeight="%d" android:minResizeWidth="%ddp" android:minResizeHeight="%ddp" android:resizeMode="horizontal|vertical" android:updatePeriodMillis="0" android:initialLayout="@layout/%s" android:widgetCategory="home_screen"/>' % (NS, cw, ch, tw, th, min(cw, 40), min(ch, 40), lay))
+          PYGEN
+          cat > "$X/apply.sh" <<'SH'
+          #!/bin/bash
+          set -e
+          X="$B/x"
+          J=app/src/main/java/app/followme/game
+          R=app/src/main/res
+          M=app/src/main/AndroidManifest.xml
+          for g in core tiles widgets; do
+            for f in "$X/$g"/*.java; do rm -f "$J/$(basename "$f")"; done
+          done
+          rm -f $R/layout/fm_*.xml $R/drawable/fm_*.xml $R/xml/fm_wi_*.xml
+          cp "$B/manifest.base" "$M"
+          : > "$X/snip.xml"
+          for g in $1; do
+            cp "$X/$g"/*.java "$J/"
+            cat "$X/$g.xml" >> "$X/snip.xml"
+          done
+          if [ -n "$1" ]; then
+            python3 "$X/gen_res.py" "$1"
+            python3 - "$M" "$X/snip.xml" <<'PYM'
+          import sys
+          m = open(sys.argv[1], encoding='utf-8').read()
+          m = m.replace('</application>', open(sys.argv[2], encoding='utf-8').read() + '</application>', 1)
+          open(sys.argv[1], 'w', encoding='utf-8').write(m)
+          PYM
+          fi
+          if [ -f "$J/FMConfig.java" ]; then
+            PAGES="https://$(echo "${WEB_REPO%%/*}" | tr 'A-Z' 'a-z').github.io/${WEB_REPO##*/}/"
+            sed -i "s#@@APK@@#https://github.com/$GITHUB_REPOSITORY/releases/download/latest/FollowMe.apk#; s#@@WEB@@#$PAGES#" "$J/FMConfig.java"
+          fi
+          SH
+          chmod +x "$X/apply.sh"
+
+
       - name: Build and sign APK
         run: |
           cd "$B"
           npx cap sync android
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease -x lintVitalRelease --no-daemon
+          OK=0
+          if [ -f "$B/x/apply.sh" ]; then LEVELS=("core tiles widgets" "core tiles" "core" ""); else LEVELS=(""); fi
+          for G in "${LEVELS[@]}"; do
+            if [ -f "$B/x/apply.sh" ]; then bash "$B/x/apply.sh" "$G"; fi
+            echo "Building with extras: [$G]"
+            if ./gradlew assembleRelease -x lintVitalRelease --no-daemon; then
+              OK=1
+              echo "Extras included: [${G:-none}]" >> "$GITHUB_STEP_SUMMARY"
+              break
+            fi
+            echo "::warning::Build failed with extras [$G]; retrying with fewer extras"
+          done
+          [ "$OK" = 1 ] || exit 1
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/zipalign" -p -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$B/aligned.apk"
           "$BT/apksigner" sign --ks "$RUNNER_TEMP/fm.keystore" --ks-pass env:KS_PASS \

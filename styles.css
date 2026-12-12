@@ -1106,3 +1106,22 @@ body.pip-native #sequence-container { margin: 0 !important; padding-top: .25rem 
 body.apk-fit #app { min-height: 0 !important; }
 body.apk-fit #sequence-container { margin-bottom: 0 !important; }
 body.apk-fit .btn-pad-number { font-size: 1.1rem; }
+
+/* ===== Practice split: 3-4 machines ===== */
+.pr-split.pr-quad .pr-machines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+.pr-split.pr-quad .pr-machines .pr-panel { max-width: none; width: auto; }
+.pr-split.pr-quad .pr-seq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 528px; }
+.pr-split.pr-quad .pr-row { max-width: none; }
+body:not([data-viewport-bucket="portrait"]) .pr-split.pr-quad .pr-machines { display: grid; width: 340px; flex: 0 0 auto; }
+body:not([data-viewport-bucket="portrait"]) .pr-split.pr-quad .pr-machines .pr-panel { width: auto; }
+body.practice-side .pr-root { flex: 1 1 auto; align-self: stretch; }
+body.practice-side .pr-split.pr-quad { flex: 1 1 auto; flex-direction: row; align-items: stretch; justify-content: flex-start; gap: .5rem; width: 100%; }
+body.practice-side .pr-split.pr-quad .pr-machines { display: flex; flex-direction: column; flex: 0 0 var(--pr-left, 48%); width: var(--pr-left, 48%); gap: .3rem; }
+body.practice-side .pr-split.pr-quad .pr-machines .pr-panel { flex: 0 0 auto; width: 100%; padding: .25rem; gap: .15rem; }
+body.practice-side .pr-split.pr-quad .pr-grid { max-width: var(--pr-gw, 140px); }
+body.practice-side .pr-split.pr-quad .pr-seq { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; max-width: none; justify-content: flex-end; }
+body.practice-side .pr-split.pr-quad .pr-row { flex: 0 0 auto; width: 100%; max-width: none; min-height: 3rem; }
+html body.practice-side.practice-split-active #input-footer:not(.hidden) { padding-left: calc(var(--pr-left, 48%) + .5rem) !important; box-sizing: border-box; }
+html body.practice-on.practice-on.practice-on.practice-split-active #input-footer > #practice-ctrl { width: auto !important; min-width: 0 !important; flex: 0 0 auto !important; }
+body.practice-split-active.practice-on:not(.practice-side) #sequence-container { padding-bottom: calc(var(--pr-footer-h, 0px) + 8px) !important; }
+body.practice-split-active:not(.practice-side) .pr-split.pr-quad .pr-grid { max-width: min(var(--pr-gw, 230px), calc(230px * var(--pr-k, 1))); }

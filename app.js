@@ -2,7 +2,7 @@
 // modal's live iframe, ?vpPreview=1&vpBucket=split66 (etc) forces detectViewportBucket() to
 // report that bucket regardless of the real device's screen/window ratio, so the preview can
 // show any bucket without physically resizing the browser window.
-window.__fmBuildMarker = 'v179-apk-keys-widgets';
+window.__fmBuildMarker = 'v180-split4-widgets';
 
 /* ===== Android APK bridge (Capacitor). Inert in the browser / PWA: FMN stays null. ===== */
 const FMN = (() => {
@@ -502,7 +502,7 @@ function apkSyncExtras() {
 	const s = fmSetups(), alt = s.items[appSettings.apkAltSetup];
 	fmn('extras', { m: 'config', args: { altName: alt ? alt.name : '' } });
 	const bar = appSettings.apkBar || {};
-	fmn('extras', { m: 'bar', args: { on: !!bar.on, items: (bar.ids || []).filter(i => FM_ACT[i]).slice(0, 12).map(i => ({ id: i, e: FM_ACT[i].e, t: FM_ACT[i].t })) } });
+	fmn('extras', { m: 'bar', args: { on: !!bar.on, items: (bar.ids || []).filter(i => FM_ACT[i]).slice(0, 10).map(i => ({ id: i, e: FM_ACT[i].e, t: FM_ACT[i].t })) } });
 }
 window.apkSyncExtras = apkSyncExtras;
 function apkBuildSetups() {
@@ -545,7 +545,7 @@ function apkBuildBar() {
 	};
 	const draw = () => {
 		box.innerHTML = '';
-		const cnt = document.createElement('div'); cnt.className = 'text-[10px] text-gray-400'; cnt.textContent = (bar.ids || []).length + ' of 12 chosen. Shown in the order you tap them.'; box.appendChild(cnt);
+		const cnt = document.createElement('div'); cnt.className = 'text-[10px] text-gray-400'; cnt.textContent = (bar.ids || []).length + ' of 10 chosen (first 5 show when the shade is collapsed). Shown in the order you tap them.'; box.appendChild(cnt);
 		const wrap = document.createElement('div'); wrap.className = 'flex flex-wrap gap-1';
 		FM_ACTION_LIST.forEach(g => g.items.forEach(a => {
 			const b = document.createElement('button'); b.type = 'button';
@@ -555,7 +555,7 @@ function apkBuildBar() {
 			b.onclick = () => {
 				bar.ids = bar.ids || [];
 				const k = bar.ids.indexOf(a.id);
-				if (k >= 0) bar.ids.splice(k, 1); else if (bar.ids.length < 12) bar.ids.push(a.id); else { showToast('Max 12'); return; }
+				if (k >= 0) bar.ids.splice(k, 1); else if (bar.ids.length < 10) bar.ids.push(a.id); else { showToast('Max 10'); return; }
 				saveState(); draw(); apkSyncExtras();
 			};
 			wrap.appendChild(b);
@@ -568,6 +568,7 @@ function apkBuildBar() {
 window.fmHandleLaunch = function(act) {
 	if (!act) return;
 	if (act === 'alt') { const id = appSettings.apkAltSetup; if (!id) { showToast('No alternate setup chosen. Settings > Android > Saved setups'); return; } if (localStorage.getItem('fm_active_setup') !== id) fmSetupApply(id); return; }
+	if (act === 'perm') { if (typeof window.openPermissionCenter === 'function') window.openPermissionCenter(); return; }
 	if (act === 'update') { window.apkCheckUpdate(false); return; }
 	if (act === 'restore-defaults') { const b = document.querySelector('button[data-action="restore-defaults"]'); if (b) b.click(); return; }
 	if (act === 'whats-new') { fmClickId('headersettingsbtn'); setTimeout(() => { const t = document.querySelector('.tab-btn[data-tab="android"]'); if (t) t.click(); }, 250); return; }
@@ -4255,7 +4256,7 @@ class SettingsManager {
 					this.appSettings.runtimeSettings[prop] = val;
 				}
 				if (['isPracticeModeEnabled', 'isRealisticPracticeEnabled', 'isPracticeSplitEnabled'].includes(prop)) {
-					if (prop === 'isPracticeSplitEnabled' && this.appSettings.runtimeSettings.isPracticeSplitEnabled) { this.appSettings.runtimeSettings.practiceMachineCount = Math.min(2, parseInt(this.appSettings.runtimeSettings.practiceMachineCount, 10) || 1); if (this.dom.practiceMachines) this.dom.practiceMachines.value = String(this.appSettings.runtimeSettings.practiceMachineCount); }
+					if (prop === 'isPracticeSplitEnabled' && this.appSettings.runtimeSettings.isPracticeSplitEnabled) { this.appSettings.runtimeSettings.practiceMachineCount = Math.min(4, parseInt(this.appSettings.runtimeSettings.practiceMachineCount, 10) || 1); if (this.dom.practiceMachines) this.dom.practiceMachines.value = String(this.appSettings.runtimeSettings.practiceMachineCount); }
 					this.callbacks.onUpdate();
 				}
 				if (prop === 'currentInput') renderUI();
@@ -4330,7 +4331,7 @@ class SettingsManager {
 		bind(this.dom.practiceMode, 'isPracticeModeEnabled', false);
 		bind(this.dom.realisticPractice, 'isRealisticPracticeEnabled', false);
 		bind(this.dom.practiceSplit, 'isPracticeSplitEnabled', false);
-		if (this.dom.practiceMachines) this.dom.practiceMachines.onchange = (e) => { this.appSettings.runtimeSettings.practiceMachineCount = Math.max(1, Math.min(this.appSettings.runtimeSettings.isPracticeSplitEnabled ? 2 : 4, parseInt(e.target.value, 10) || 1)); this.dom.practiceMachines.value = String(this.appSettings.runtimeSettings.practiceMachineCount); if (typeof practiceHardReset === 'function') practiceHardReset(); this.callbacks.onUpdate(); this.callbacks.onSave(); };
+		if (this.dom.practiceMachines) this.dom.practiceMachines.onchange = (e) => { this.appSettings.runtimeSettings.practiceMachineCount = Math.max(1, Math.min(4, parseInt(e.target.value, 10) || 1)); this.dom.practiceMachines.value = String(this.appSettings.runtimeSettings.practiceMachineCount); if (typeof practiceHardReset === 'function') practiceHardReset(); this.callbacks.onUpdate(); this.callbacks.onSave(); };
 		if (this.dom.practiceStartOffset) this.dom.practiceStartOffset.onchange = (e) => { this.appSettings.runtimeSettings.practiceStartOffsetMs = Math.max(0, Math.min(5000, Number(e.target.value) || 0)); this.callbacks.onSave(); };
 		if (this.dom.practiceTimeout) this.dom.practiceTimeout.onchange = (e) => { const v = Number(e.target.value) || 0; this.appSettings.runtimeSettings.practiceAnswerTimeoutSec = (v >= 2 && v <= 5) ? v : 0; this.callbacks.onSave(); };
 		if (this.dom.practiceQuickFail) this.dom.practiceQuickFail.onchange = (e) => { this.appSettings.runtimeSettings.practiceQuickFail = !!e.target.checked; this.callbacks.onSave(); };
@@ -7598,7 +7599,7 @@ function practiceScale() {
 function practiceSplitOn() { return !!appSettings.runtimeSettings.isPracticeSplitEnabled; }
 function practiceCount() {
 	const c = Math.max(1, Math.min(4, parseInt(appSettings.runtimeSettings.practiceMachineCount, 10) || 1));
-	return practiceSplitOn() ? Math.min(2, c) : c;
+	return c;
 }
 /* The stock number pad doubles as the machine only for a single, non-realistic, non-split machine.
    In split it is the recording pad. Everywhere else it is hidden. */
@@ -7982,6 +7983,9 @@ function renderPracticeUI(container) {
 	const b = document.body.classList;
 	b.add('practice-on');
 	b.toggle('practice-split-active', split);
+	const side = split && prM.length >= 3 && window.innerWidth >= 400 && window.innerHeight >= 600;
+	b.toggle('practice-side', side);
+	if (side) document.body.style.setProperty('--pr-left', Math.round(window.innerWidth * 0.48) + 'px');
 	b.toggle('practice-realistic-active', real);
 	const nativeInter = !split && nativeVis && prM.length === 1 && prM[0].inter;
 	b.toggle('practice-hide-native', !nativeVis || nativeInter);
@@ -7989,7 +7993,7 @@ function renderPracticeUI(container) {
 	container.style.gridAutoRows = ''; container.style.alignContent = ''; container.style.minHeight = ''; container.style.overflowY = '';
 	const root = prEl('div', 'pr-root');
 	if (split) {
-		const wrap = prEl('div', 'pr-split');
+		const wrap = prEl('div', 'pr-split' + (prM.length >= 3 ? ' pr-quad' : ''));
 		const mach = prEl('div', 'pr-machines' + (stack ? ' pr-stack' : ''));
 		prM.forEach((m, i) => mach.appendChild(practicePanel(i)));
 		wrap.append(mach, practiceSeqArea());
@@ -8016,7 +8020,19 @@ function renderPracticeUI(container) {
 			foot.appendChild(host);
 		}
 		foot.appendChild(practiceControls(split));
-		requestAnimationFrame(() => { document.documentElement.style.setProperty('--pr-footer-h', foot.offsetHeight + 'px'); practiceGestureLayout(); });
+		requestAnimationFrame(() => {
+			document.documentElement.style.setProperty('--pr-footer-h', foot.offsetHeight + 'px'); practiceGestureLayout();
+			if (side) {
+				const rt = root.getBoundingClientRect().top, fb = foot.getBoundingClientRect().top;
+				const per = (fb - rt - 8) / prM.length - 26;
+				document.body.style.setProperty('--pr-gw', Math.max(56, Math.min(Math.round(window.innerWidth * 0.48) - 22, Math.round(per))) + 'px');
+			}
+			else if (split && prM.length >= 3) {
+				const rt = root.getBoundingClientRect().top, fb = foot.getBoundingClientRect().top;
+				const rows = Math.ceil(prM.length / 2), gw = (fb - rt - 8 - 110) / rows - 28;
+				document.body.style.setProperty('--pr-gw', Math.max(56, Math.round(gw)) + 'px');
+			}
+		});
 	}
 	practiceLockNative(!split && nativeVis && !!prM[0] && prM[0].playing);
 }

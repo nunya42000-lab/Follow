@@ -2,7 +2,7 @@
 // modal's live iframe, ?vpPreview=1&vpBucket=split66 (etc) forces detectViewportBucket() to
 // report that bucket regardless of the real device's screen/window ratio, so the preview can
 // show any bucket without physically resizing the browser window.
-window.__fmBuildMarker = 'v184b-native-all';
+window.__fmBuildMarker = 'v185-widget-fixes';
 
 /* ===== Android APK bridge (Capacitor). Inert in the browser / PWA: FMN stays null. ===== */
 const FMN = (() => {
@@ -641,7 +641,7 @@ function apkSyncTrig() {
 	const A = appSettings.apkA11y || {}, C = appSettings.apkCalc || {};
 	fmn('extras', { m: 'a11y.cfg', args: { btn: A.btn || 'overlay', up: A.up || '', dn: A.dn || '', ch: A.ch || '', keys: !!A.keys, ov: !!A.ov, park: A.park || '' } });
 	fmn('extras', { m: 'hud.cfg', args: { on: !!appSettings.apkHud } });
-	fmn('extras', { m: 'pref', args: { calcTrig: C.trig || 'eq2', calcStyle: C.style || 'swap' } });
+	fmn('extras', { m: 'pref', args: { calcTrig: C.trig || 'pm', calcStyle: C.style || 'swap' } });
 	fmVolSync();
 }
 window.apkSyncTrig = apkSyncTrig;
@@ -737,9 +737,9 @@ function apkWireNative() {
 		const el = document.getElementById(id); if (!el) return;
 		el.innerHTML = items.map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join('');
 		el.value = (appSettings.apkCalc || {})[key] || cur;
-		el.onchange = () => { appSettings.apkCalc = Object.assign({ trig: 'eq2', style: 'swap' }, appSettings.apkCalc, { [key]: el.value }); saveState(); apkSyncTrig(); };
+		el.onchange = () => { appSettings.apkCalc = Object.assign({ trig: 'pm', style: 'swap' }, appSettings.apkCalc, { [key]: el.value }); saveState(); apkSyncTrig(); };
 	};
-	fill('apk-calc-trig', [['eq2', '= pressed twice quickly'], ['pm', '± key'], ['dot', '. key']], 'eq2', 'trig');
+	fill('apk-calc-trig', [['pm', '± key'], ['eq2', '= pressed twice quickly'], ['dot', '. key']], 'pm', 'trig');
 	fill('apk-calc-style', [['swap', 'Keys change to M1–M4, PLAY, CLR and colors'], ['stealth', 'Stealth: keys stay the same, tiny dot lights up']], 'swap', 'style');
 	const go = (id, f) => { const e = document.getElementById(id); if (e) e.onclick = f; };
 	go('apk-a11y-open', () => fmn('extras', { m: 'a11y.open', args: {} }).then(r => { if (r && r.missing) showToast('Accessibility shortcuts are not in this build'); }));
@@ -1691,7 +1691,7 @@ const DEFAULT_APP = {
 	apkImeFmt: 'space',
 	apkA11y: { btn: 'overlay', up: '', dn: '', ch: '', keys: false, ov: false, park: '' },
 	apkHud: false,
-	apkCalc: { trig: 'eq2', style: 'swap' },
+	apkCalc: { trig: 'pm', style: 'swap' },
 	apkSonar: { on: false, act: 'play' },
 	apkUiWidth: 450,
 	apkTruePinned: false,

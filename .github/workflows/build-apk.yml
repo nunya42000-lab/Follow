@@ -160,6 +160,7 @@ jobs:
               public boolean onKeyDown(int keyCode, android.view.KeyEvent event) {
                   if (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP || keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) {
                       boolean up = keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP;
+                      if (FMNativePlugin.chordOn && FMNativePlugin.chordDown(up, event.getRepeatCount())) return true;
                       if (FMNativePlugin.volBound(up)) {
                           if (event.getRepeatCount() == 0) { FMNativePlugin.volLong = false; event.startTracking(); }
                           return true;
@@ -185,6 +186,7 @@ jobs:
               public boolean onKeyUp(int keyCode, android.view.KeyEvent event) {
                   if (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP || keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) {
                       boolean up = keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP;
+                      if (FMNativePlugin.chordOn && FMNativePlugin.chordUp(up)) return true;
                       if (FMNativePlugin.volBound(up)) {
                           if (FMNativePlugin.volLong || (event.getFlags() & android.view.KeyEvent.FLAG_CANCELED_LONG_PRESS) != 0) {
                               FMNativePlugin.volLong = false;
@@ -403,10 +405,39 @@ jobs:
                   vUH = call.getBoolean("upHold", false);
                   vDP = call.getBoolean("downPress", false);
                   vDH = call.getBoolean("downHold", false);
+                  chordOn = call.getBoolean("chord", false);
+                  upIsDown = false; dnIsDown = false; chFired = false;
                   call.resolve();
               }
 
-              static boolean volBound(boolean up) { return up ? (vUP || vUH) : (vDP || vDH); }
+              static boolean chordOn = false, upIsDown = false, dnIsDown = false, chFired = false;
+
+              static boolean chordDown(boolean up, int rep) {
+                  if (rep == 0) {
+                      if (up) upIsDown = true; else dnIsDown = true;
+                      if (upIsDown && dnIsDown && !chFired) { chFired = true; volLong = false; onVolKey(0, "chord"); return true; }
+                  }
+                  return chFired;
+              }
+
+              static boolean chordUp(boolean up) {
+                  if (up) upIsDown = false; else dnIsDown = false;
+                  boolean f = chFired;
+                  if (!upIsDown && !dnIsDown) chFired = false;
+                  return f;
+              }
+
+              static Object ovx(String name, Object... args) {
+                  try {
+                      Class<?> k = Class.forName("app.followme.game.FMOv");
+                      for (java.lang.reflect.Method m : k.getMethods()) {
+                          if (m.getName().equals(name) && m.getParameterTypes().length == args.length) return m.invoke(null, args);
+                      }
+                  } catch (Throwable t) { }
+                  return null;
+              }
+
+              static boolean volBound(boolean up) { return chordOn || (up ? (vUP || vUH) : (vDP || vDH)); }
               static boolean volPress(boolean up) { return up ? vUP : vDP; }
               static boolean volHold(boolean up) { return up ? vUH : vDH; }
 
@@ -796,6 +827,7 @@ jobs:
               }
 
               static void removeOverlay() {
+                  ovx("remove");
                   try { if (ovWm != null && ovRoot != null) ovWm.removeViewImmediate(ovRoot); } catch (Exception e) { }
                   ovRoot = null;
                   ovSeq = null;
@@ -812,6 +844,7 @@ jobs:
               }
 
               static void buildOverlay(final Activity a) {
+                  if (Boolean.TRUE.equals(ovx("build", a, Integer.valueOf(ovKeys), ovLayout, ovSeqText, ovTitle))) return;
                   if (ovRoot != null && ovBuiltKeys == ovKeys && ovBuiltLayout.equals(ovLayout)) {
                       if (ovSeq != null) ovSeq.setText(ovSeqText);
                       return;
@@ -911,8 +944,13 @@ jobs:
                   ovBuiltLayout = ovLayout;
               }
 
+              static boolean ovOk(Context c) {
+                  try { if (Build.VERSION.SDK_INT >= 23 && Settings.canDrawOverlays(c)) return true; } catch (Throwable t) { }
+                  return Boolean.TRUE.equals(ovx("a11yOk"));
+              }
+
               static void showOverlayNow(final Activity a) {
-                  if (!overlayOn || Build.VERSION.SDK_INT < 26 || !Settings.canDrawOverlays(a)) return;
+                  if (!overlayOn || Build.VERSION.SDK_INT < 26 || !ovOk(a)) return;
                   a.runOnUiThread(new Runnable() { public void run() {
                       try { if (inst != null) inst.wakeWeb(); buildOverlay(a); } catch (Exception e) { }
                   }});
@@ -940,7 +978,7 @@ jobs:
                   a.runOnUiThread(new Runnable() { public void run() {
                       try {
                           if (!overlayOn) removeOverlay();
-                          else if (ovRoot != null) buildOverlay(a);
+                          else if (ovRoot != null || Boolean.TRUE.equals(ovx("active"))) buildOverlay(a);
                       } catch (Exception e) { }
                   }});
                   call.resolve();
@@ -949,7 +987,7 @@ jobs:
               @PluginMethod
               public void overlayPerm(PluginCall call) {
                   JSObject o = new JSObject();
-                  o.put("granted", Settings.canDrawOverlays(getContext()));
+                  o.put("granted", ovOk(getContext()));
                   call.resolve(o);
               }
 
@@ -965,7 +1003,7 @@ jobs:
               public void overlayNow(PluginCall call) {
                   final Activity a = getActivity();
                   if (!overlayOn) { call.reject("off"); return; }
-                  if (!Settings.canDrawOverlays(a)) { call.reject("no_permission"); return; }
+                  if (!ovOk(a)) { call.reject("no_permission"); return; }
                   a.runOnUiThread(new Runnable() { public void run() {
                       try { wakeWeb(); buildOverlay(a); a.moveTaskToBack(true); } catch (Exception e) { }
                   }});
@@ -1301,7 +1339,7 @@ jobs:
       - name: Add extras (shortcuts, tiles, notification bar, widgets)
         run: |
           X="$B/x"
-          mkdir -p "$X/core" "$X/tiles" "$X/widgets"
+          mkdir -p "$X/core" "$X/tiles" "$X/widgets" "$X/trig" "$X/net" "$X/overlay2" "$X/ime" "$X/a11y" "$X/hud" "$X/bubble"
           cp "$B/android/app/src/main/AndroidManifest.xml" "$B/manifest.base"
           cat > "$X/core/FMExtras.java" <<'JAVA'
           package app.followme.game;
@@ -1326,7 +1364,7 @@ jobs:
           import org.json.JSONObject;
 
           public class FMExtras {
-              static final String[] WIDGETS = { "FMWTracker", "FMWDots", "FMWPiano", "FMWPad", "FMWLauncher" };
+              static final String[] WIDGETS = { "FMWTracker", "FMWDots", "FMWPiano", "FMWPad", "FMWLauncher", "FMWBar", "FMWCalc" };
 
               static SharedPreferences xp(Context c) { return c.getSharedPreferences("fm_x", Context.MODE_PRIVATE); }
 
@@ -1337,8 +1375,21 @@ jobs:
                       if (m.equals("bar")) { bar(c, a); return "{}"; }
                       if (m.equals("seq")) { seq(c, a); return "{}"; }
                       if (m.equals("pull")) return pull(c);
+                      if (m.equals("pref")) { xp(c).edit().putString("calc_trig", a.optString("calcTrig", "eq2")).putString("calc_style", a.optString("calcStyle", "swap")).apply(); refreshWidgets(c); return "{}"; }
+                      int dot = m.indexOf('.');
+                      if (dot > 0) return dyn(c, m.substring(0, dot), m.substring(dot + 1), json);
                   } catch (Throwable t) { }
                   return "{}";
+              }
+
+              /* Optional feature groups (trig, net, ov, ime) are looked up by name so a missing group never breaks the build. */
+              static String dyn(Context c, String group, String m, String json) {
+                  try {
+                      String cls = group.equals("trig") ? "FMTrig" : group.equals("net") ? "FMShare" : group.equals("ov") ? "FMOv" : group.equals("ime") ? "FMIme" : group.equals("a11y") ? "FMAccess" : group.equals("hud") ? "FMHud" : group.equals("bubble") ? "FMBubble" : null;
+                      if (cls == null) return "{\"missing\":true}";
+                      Object r = Class.forName("app.followme.game." + cls).getMethod("call", Context.class, String.class, String.class).invoke(null, c, m, json);
+                      return r == null ? "{}" : String.valueOf(r);
+                  } catch (Throwable t) { return "{\"missing\":true}"; }
               }
 
               /* ---------- dynamic app shortcuts ---------- */
@@ -1589,6 +1640,1527 @@ jobs:
                   <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
               </service>
           XML
+          cat > "$X/trig/FMTrig.java" <<'JAVA'
+          package app.followme.game;
+
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.IntentFilter;
+          import android.hardware.Sensor;
+          import android.hardware.SensorEvent;
+          import android.hardware.SensorEventListener;
+          import android.hardware.SensorManager;
+          import android.media.AudioDeviceCallback;
+          import android.media.AudioDeviceInfo;
+          import android.media.AudioManager;
+          import android.os.Build;
+          import android.os.Handler;
+          import android.os.Looper;
+          import org.json.JSONObject;
+
+          /* Triggers: back-tap (accelerometer), earbuds connect/disconnect, charger plug/unplug, lock-screen media controls. */
+          public class FMTrig {
+              static Context app;
+              static final Handler H = new Handler(Looper.getMainLooper());
+              static boolean tapOn = false, autoOn = false, mediaOn = false;
+              static int tapSens = 5;
+              static SensorManager sm;
+              static SensorEventListener tapL;
+              static long lastPeak = 0;
+              static int peaks = 0;
+              static AudioDeviceCallback adc;
+              static BroadcastReceiver pwr;
+              static long ignoreUntil = 0;
+
+              static final Runnable resolver = new Runnable() {
+                  public void run() {
+                      int n = peaks;
+                      peaks = 0;
+                      if (n == 2) fire("tap", "2");
+                      else if (n == 3) fire("tap", "3");
+                  }
+              };
+
+              public static String call(final Context c, final String m, final String json) {
+                  app = c.getApplicationContext();
+                  JSONObject a0;
+                  try { a0 = (json == null || json.equals("null")) ? new JSONObject() : new JSONObject(json); } catch (Throwable t) { a0 = new JSONObject(); }
+                  final JSONObject a = a0;
+                  H.post(new Runnable() {
+                      public void run() {
+                          try {
+                              if (m.equals("cfg")) {
+                                  tapSens = Math.max(1, Math.min(10, a.optInt("sens", 5)));
+                                  if (a.optBoolean("tap", false)) startTap(); else stopTap();
+                                  if (a.optBoolean("auto", false)) startAuto(); else stopAuto();
+                                  boolean md = a.optBoolean("media", false);
+                                  if (md) { FMMediaService.start(app, a.optString("text", "Follow Me")); mediaOn = true; }
+                                  else if (mediaOn) { FMMediaService.stop(app); mediaOn = false; }
+                              } else if (m.equals("media")) {
+                                  FMMediaService.setText(app, a.optString("text", "Follow Me"));
+                              }
+                          } catch (Throwable t) { }
+                      }
+                  });
+                  return "{}";
+              }
+
+              static void fire(String k, String v) {
+                  try {
+                      FMNativePlugin p = FMNativePlugin.inst;
+                      if (p != null) p.wakeWeb();
+                  } catch (Throwable t) { }
+                  FMNativePlugin.jsEval("(typeof window.fmTrigger==='function')?window.fmTrigger('" + k + "','" + v + "'):0");
+              }
+
+              /* ---- back-tap: two or three sharp knocks on the back of the phone ---- */
+              static void startTap() {
+                  if (tapL != null || app == null) return;
+                  sm = (SensorManager) app.getSystemService(Context.SENSOR_SERVICE);
+                  if (sm == null) return;
+                  Sensor s = sm.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION);
+                  if (s == null) return;
+                  tapL = new SensorEventListener() {
+                      public void onAccuracyChanged(Sensor sen, int acc) { }
+                      public void onSensorChanged(SensorEvent e) {
+                          float x = e.values[0], y = e.values[1], z = e.values[2];
+                          float az = Math.abs(z);
+                          double mag = Math.sqrt(x * x + y * y + z * z);
+                          float th = 8.5f - tapSens * 0.6f;
+                          long now = e.timestamp / 1000000L;
+                          if (az > th && az > 0.7 * mag && now - lastPeak > 80) {
+                              if (peaks > 0 && now - lastPeak > 380) peaks = 0;
+                              peaks++;
+                              lastPeak = now;
+                              H.removeCallbacks(resolver);
+                              H.postDelayed(resolver, 420);
+                          }
+                      }
+                  };
+                  sm.registerListener(tapL, s, SensorManager.SENSOR_DELAY_FASTEST, H);
+              }
+              static void stopTap() {
+                  try { if (sm != null && tapL != null) sm.unregisterListener(tapL); } catch (Throwable t) { }
+                  tapL = null;
+                  H.removeCallbacks(resolver);
+                  peaks = 0;
+              }
+
+              /* ---- earbuds + charger ---- */
+              static boolean isPhones(AudioDeviceInfo[] d) {
+                  if (d == null) return false;
+                  for (int i = 0; i < d.length; i++) {
+                      int t = d[i].getType();
+                      if (!d[i].isSink()) continue;
+                      if (t == 7 || t == 8 || t == 3 || t == 4 || t == 22 || t == 26) return true;
+                  }
+                  return false;
+              }
+
+              static void startAuto() {
+                  if (app == null || adc != null) return;
+                  try {
+                      AudioManager am = (AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
+                      ignoreUntil = System.currentTimeMillis() + 1500;
+                      adc = new AudioDeviceCallback() {
+                          public void onAudioDevicesAdded(AudioDeviceInfo[] d) {
+                              if (System.currentTimeMillis() < ignoreUntil) return;
+                              if (isPhones(d)) fire("earbuds", "1");
+                          }
+                          public void onAudioDevicesRemoved(AudioDeviceInfo[] d) {
+                              if (System.currentTimeMillis() < ignoreUntil) return;
+                              if (isPhones(d)) fire("earbuds", "0");
+                          }
+                      };
+                      am.registerAudioDeviceCallback(adc, H);
+                      pwr = new BroadcastReceiver() {
+                          public void onReceive(Context c, Intent i) {
+                              String a = i.getAction();
+                              if (Intent.ACTION_POWER_CONNECTED.equals(a)) fire("charge", "1");
+                              else if (Intent.ACTION_POWER_DISCONNECTED.equals(a)) fire("charge", "0");
+                          }
+                      };
+                      IntentFilter f = new IntentFilter();
+                      f.addAction(Intent.ACTION_POWER_CONNECTED);
+                      f.addAction(Intent.ACTION_POWER_DISCONNECTED);
+                      app.registerReceiver(pwr, f);
+                  } catch (Throwable t) { }
+              }
+              static void stopAuto() {
+                  try {
+                      if (adc != null) ((AudioManager) app.getSystemService(Context.AUDIO_SERVICE)).unregisterAudioDeviceCallback(adc);
+                  } catch (Throwable t) { }
+                  adc = null;
+                  try { if (pwr != null) app.unregisterReceiver(pwr); } catch (Throwable t) { }
+                  pwr = null;
+              }
+          }
+          JAVA
+          cat > "$X/trig/FMMediaService.java" <<'JAVA'
+          package app.followme.game;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.app.Service;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.pm.ServiceInfo;
+          import android.graphics.drawable.Icon;
+          import android.media.MediaMetadata;
+          import android.media.session.MediaSession;
+          import android.media.session.PlaybackState;
+          import android.os.Build;
+          import android.os.IBinder;
+
+          /* Lock-screen / smartwatch / headset-button controls: Previous = undo, Play = play, Next = clear. */
+          public class FMMediaService extends Service {
+              static String text = "Follow Me";
+              MediaSession ms;
+
+              static void start(Context c, String t) {
+                  text = t == null || t.length() == 0 ? "Follow Me" : t;
+                  try {
+                      Intent i = new Intent(c, FMMediaService.class);
+                      if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
+                  } catch (Throwable e) { }
+              }
+              static void stop(Context c) { try { c.stopService(new Intent(c, FMMediaService.class)); } catch (Throwable e) { } }
+              static void setText(Context c, String t) {
+                  text = t == null || t.length() == 0 ? "Follow Me" : t;
+                  try {
+                      NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+                      MediaSession s = cur;
+                      if (nm != null && s != null) { nm.notify(4103, build(c, s)); meta(s); }
+                  } catch (Throwable e) { }
+              }
+              static MediaSession cur;
+
+              static void meta(MediaSession s) {
+                  s.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, "Follow Me").putString(MediaMetadata.METADATA_KEY_ARTIST, text).build());
+              }
+
+              static PendingIntent pi(Context c, String k, int code) {
+                  Intent i = new Intent(c, FMMediaService.class);
+                  i.setAction("fm.media." + k);
+                  i.putExtra("k", k);
+                  return PendingIntent.getService(c, code, i, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
+              }
+
+              static Notification build(Context c, MediaSession s) {
+                  Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, "fm_media") : new Notification.Builder(c);
+                  b.setSmallIcon(R.drawable.fm_bar_icon).setContentTitle("Follow Me").setContentText(text).setOngoing(true).setShowWhen(false)
+                      .setVisibility(Notification.VISIBILITY_PUBLIC);
+                  b.addAction(new Notification.Action.Builder(Icon.createWithResource(c, android.R.drawable.ic_media_previous), "Undo", pi(c, "prev", 11)).build());
+                  b.addAction(new Notification.Action.Builder(Icon.createWithResource(c, android.R.drawable.ic_media_play), "Play", pi(c, "play", 12)).build());
+                  b.addAction(new Notification.Action.Builder(Icon.createWithResource(c, android.R.drawable.ic_media_next), "Clear", pi(c, "next", 13)).build());
+                  b.setStyle(new Notification.MediaStyle().setMediaSession(s.getSessionToken()).setShowActionsInCompactView(0, 1, 2));
+                  return b.build();
+              }
+
+              @Override public IBinder onBind(Intent i) { return null; }
+
+              @Override
+              public int onStartCommand(Intent i, int flags, int startId) {
+                  try {
+                      if (i != null && i.getStringExtra("k") != null) {
+                          FMTrig.fire("media", i.getStringExtra("k"));
+                          return START_STICKY;
+                      }
+                      NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                      if (Build.VERSION.SDK_INT >= 26) {
+                          NotificationChannel ch = new NotificationChannel("fm_media", "Lock-screen controls", NotificationManager.IMPORTANCE_LOW);
+                          ch.setShowBadge(false);
+                          ch.setSound(null, null);
+                          nm.createNotificationChannel(ch);
+                      }
+                      if (ms == null) {
+                          ms = new MediaSession(this, "FollowMe");
+                          ms.setCallback(new MediaSession.Callback() {
+                              @Override public void onPlay() { FMTrig.fire("media", "play"); }
+                              @Override public void onPause() { FMTrig.fire("media", "play"); }
+                              @Override public void onSkipToNext() { FMTrig.fire("media", "next"); }
+                              @Override public void onSkipToPrevious() { FMTrig.fire("media", "prev"); }
+                              @Override public void onStop() { FMTrig.fire("media", "stop"); }
+                          });
+                          long acts = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_STOP;
+                          ms.setPlaybackState(new PlaybackState.Builder().setActions(acts).setState(PlaybackState.STATE_PLAYING, 0, 1f).build());
+                          meta(ms);
+                          ms.setActive(true);
+                          cur = ms;
+                      }
+                      Notification n = build(this, ms);
+                      if (Build.VERSION.SDK_INT >= 29) startForeground(4103, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+                      else startForeground(4103, n);
+                  } catch (Throwable e) {
+                      stopSelf();
+                      return START_NOT_STICKY;
+                  }
+                  return START_STICKY;
+              }
+
+              @Override
+              public void onDestroy() {
+                  try { if (ms != null) { ms.setActive(false); ms.release(); } } catch (Throwable e) { }
+                  ms = null;
+                  cur = null;
+                  super.onDestroy();
+              }
+          }
+          JAVA
+          cat > "$X/trig.xml" <<'XML'
+              <service android:name=".FMMediaService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+          XML
+          cat > "$X/net/FMShare.java" <<'JAVA'
+          package app.followme.game;
+
+          import android.content.Context;
+          import java.io.BufferedOutputStream;
+          import java.io.File;
+          import java.io.FileInputStream;
+          import java.io.InputStream;
+          import java.io.OutputStream;
+          import java.net.Inet4Address;
+          import java.net.InetAddress;
+          import java.net.NetworkInterface;
+          import java.net.ServerSocket;
+          import java.net.Socket;
+          import java.util.Collections;
+
+          /* Air-gapped share: a tiny local web server hands this app's own APK to a phone on the same Wi-Fi or hotspot. */
+          public class FMShare {
+              static ServerSocket ss;
+              static volatile boolean run = false;
+              static volatile int served = 0;
+
+              public static String call(Context c, String m, String json) {
+                  if (m.equals("start")) return start(c);
+                  if (m.equals("stop")) { stop(); return "{}"; }
+                  if (m.equals("count")) return "{\"served\":" + served + ",\"on\":" + run + "}";
+                  return "{}";
+              }
+
+              static String ip() {
+                  String best = null;
+                  try {
+                      for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                          if (!ni.isUp() || ni.isLoopback()) continue;
+                          for (InetAddress a : Collections.list(ni.getInetAddresses())) {
+                              if (a instanceof Inet4Address && a.isSiteLocalAddress()) {
+                                  String n = ni.getName();
+                                  if (n.startsWith("wlan") || n.startsWith("ap") || n.startsWith("swlan")) return a.getHostAddress();
+                                  if (best == null) best = a.getHostAddress();
+                              }
+                          }
+                      }
+                  } catch (Throwable t) { }
+                  return best;
+              }
+
+              static synchronized String start(final Context c) {
+                  stop();
+                  final String ip = ip();
+                  if (ip == null) return "{\"err\":\"no_network\"}";
+                  try {
+                      ss = new ServerSocket(0);
+                      ss.setSoTimeout(1000);
+                  } catch (Throwable t) { return "{\"err\":\"bind\"}"; }
+                  run = true;
+                  served = 0;
+                  final ServerSocket s = ss;
+                  final String apk = c.getPackageCodePath();
+                  final long end = System.currentTimeMillis() + 10 * 60 * 1000L;
+                  new Thread(new Runnable() {
+                      public void run() {
+                          while (run && System.currentTimeMillis() < end) {
+                              try {
+                                  final Socket k = s.accept();
+                                  new Thread(new Runnable() { public void run() { serve(k, apk); } }).start();
+                              } catch (java.net.SocketTimeoutException e) {
+                              } catch (Throwable e) { break; }
+                          }
+                          run = false;
+                          try { s.close(); } catch (Throwable e) { }
+                      }
+                  }).start();
+                  return "{\"url\":\"http://" + ip + ":" + s.getLocalPort() + "/FollowMe.apk\"}";
+              }
+
+              static void stop() {
+                  run = false;
+                  try { if (ss != null) ss.close(); } catch (Throwable t) { }
+                  ss = null;
+              }
+
+              static void serve(Socket k, String apk) {
+                  try {
+                      k.setSoTimeout(5000);
+                      InputStream in = k.getInputStream();
+                      byte[] buf = new byte[1024];
+                      int n = in.read(buf);
+                      String req = n > 0 ? new String(buf, 0, n, "UTF-8") : "";
+                      OutputStream out = new BufferedOutputStream(k.getOutputStream());
+                      if (req.startsWith("GET /FollowMe.apk")) {
+                          File f = new File(apk);
+                          out.write(("HTTP/1.1 200 OK\r\nContent-Type: application/vnd.android.package-archive\r\nContent-Disposition: attachment; filename=\"FollowMe.apk\"\r\nContent-Length: " + f.length() + "\r\nConnection: close\r\n\r\n").getBytes("UTF-8"));
+                          FileInputStream fi = new FileInputStream(f);
+                          byte[] b = new byte[16384];
+                          int r;
+                          while ((r = fi.read(b)) > 0) out.write(b, 0, r);
+                          fi.close();
+                          served++;
+                      } else {
+                          String h = "<html><body style='font-family:sans-serif;text-align:center;padding:40px'><h2>Follow Me</h2><p><a href='/FollowMe.apk' style='font-size:22px'>Download the app</a></p></body></html>";
+                          out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + h.getBytes("UTF-8").length + "\r\nConnection: close\r\n\r\n" + h).getBytes("UTF-8"));
+                      }
+                      out.flush();
+                  } catch (Throwable t) {
+                  } finally {
+                      try { k.close(); } catch (Throwable t) { }
+                  }
+              }
+          }
+          JAVA
+          cat > "$X/net.xml" <<'XML'
+          XML
+          cat > "$X/overlay2/FMOv.java" <<'JAVA'
+          package app.followme.game;
+
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.content.res.Configuration;
+          import android.graphics.Canvas;
+          import android.graphics.Color;
+          import android.graphics.Paint;
+          import android.graphics.PixelFormat;
+          import android.graphics.RectF;
+          import android.graphics.Typeface;
+          import android.graphics.drawable.GradientDrawable;
+          import android.hardware.Sensor;
+          import android.hardware.SensorEvent;
+          import android.hardware.SensorEventListener;
+          import android.hardware.SensorManager;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.view.Gravity;
+          import android.view.MotionEvent;
+          import android.view.View;
+          import android.view.ViewGroup;
+          import android.view.WindowManager;
+          import android.widget.FrameLayout;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+          import org.json.JSONObject;
+
+          /* Upgraded floating pop-up: collapsible pill with progress ring, ghost click-through mode, drag lock,
+             pinch-to-scale, two-finger opacity, radial hold menu, per-profile / per-orientation position, tilt-to-peek. */
+          public class FMOv {
+              static Context ctx;
+              static WindowManager wm;
+              static WindowManager.LayoutParams lp;
+              static Root root;
+              static View pie;
+              static TextView seqView, titleView;
+              static PillView pill;
+              static final Handler H = new Handler(Looper.getMainLooper());
+              static boolean expanded = true, ghost = false, locked = false, tilt = false, stack = false;
+              static int keys = 9;
+              static float scale = 1f, alpha = 1f, ghostAlpha = 0.35f;
+              static float ring = 0f;
+              static int ringColor = 0xFF22C55E;
+              static String seqText = "", profile = "default", title = "Follow Me";
+              static int builtKeys = -1;
+              static boolean builtStack = false, builtExpanded = true;
+              static float builtScale = 0f;
+              static SensorManager sm;
+              static SensorEventListener tl;
+              static float base = 0f;
+              static boolean haveBase = false;
+              static long peekCool = 0;
+
+              public static boolean active() { return root != null; }
+              static boolean parked = false, preExp = true;
+              static Context a11yCtx() {
+                  try {
+                      if (ctx == null || !P().getBoolean("a11y_ov", false)) return null;
+                      return (Context) Class.forName("app.followme.game.FMAccess").getField("inst").get(null);
+                  } catch (Throwable t) { return null; }
+              }
+              public static boolean a11yOk() { return a11yCtx() != null; }
+              static int ovType() { return a11yCtx() != null ? 2032 : WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY; }
+
+              static SharedPreferences P() { return FMExtras.xp(ctx); }
+              static String orient() { return ctx.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE ? "l" : "p"; }
+              static String pk(String k) { return "ov_" + profile + "_" + k; }
+              static int dp(int v) { return Math.round(v * ctx.getResources().getDisplayMetrics().density * scale); }
+              static int dp0(int v) { return Math.round(v * ctx.getResources().getDisplayMetrics().density); }
+
+              static GradientDrawable box(int color, int r) {
+                  GradientDrawable g = new GradientDrawable();
+                  g.setColor(color);
+                  g.setCornerRadius(r);
+                  return g;
+              }
+
+              static void js(String code) { FMNativePlugin.jsEval(code); }
+              static void sendKey(int n) { js("(typeof window.fmOvEvt==='function')?window.fmOvEvt({value:" + n + "}):0"); }
+              static void sendAct(String a) { js("(typeof window.fmOvEvt==='function')?window.fmOvEvt({run:'" + a + "'}):0"); }
+
+              static TextView chip(String label, int bg, int sp, final Runnable r) {
+                  TextView t = new TextView(ctx);
+                  t.setText(label);
+                  t.setTextColor(0xFFFFFFFF);
+                  t.setTextSize(sp * scale);
+                  t.setGravity(Gravity.CENTER);
+                  t.setBackground(box(bg, dp(10)));
+                  t.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { r.run(); } });
+                  return t;
+              }
+
+              static LinearLayout.LayoutParams cell(int size) {
+                  LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(dp(size), dp(size));
+                  l.setMargins(dp(2), dp(2), dp(2), dp(2));
+                  return l;
+              }
+
+              /* ---- position memory (per profile and per orientation) ---- */
+              static void loadPos() {
+                  SharedPreferences p = P();
+                  String o = orient();
+                  lp.x = p.getInt(pk("x" + o), dp0(8));
+                  lp.y = p.getInt(pk("y" + o), dp0(120));
+              }
+              static void savePos() {
+                  if (lp == null) return;
+                  P().edit().putInt(pk("x" + orient()), lp.x).putInt(pk("y" + orient()), lp.y).apply();
+              }
+              static void applyFlags() {
+                  if (lp == null) return;
+                  int f = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
+                  if (ghost) f |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+                  lp.flags = f;
+                  if (root != null) root.setAlpha(ghost ? ghostAlpha : alpha);
+                  try { if (wm != null && root != null) wm.updateViewLayout(root, lp); } catch (Throwable t) { }
+              }
+              static void update() { try { if (wm != null && root != null) wm.updateViewLayout(root, lp); } catch (Throwable t) { } }
+
+              /* ---- custom views ---- */
+              static class PillView extends View {
+                  Paint pa = new Paint(Paint.ANTI_ALIAS_FLAG);
+                  RectF rf = new RectF();
+                  PillView(Context c) { super(c); }
+                  @Override protected void onDraw(Canvas cv) {
+                      float w = getWidth(), s = w * 0.09f;
+                      pa.setStyle(Paint.Style.FILL);
+                      pa.setColor(0xF2181826);
+                      cv.drawCircle(w / 2, w / 2, w / 2, pa);
+                      pa.setStyle(Paint.Style.STROKE);
+                      pa.setStrokeWidth(s);
+                      pa.setColor(0x44FFFFFF);
+                      rf.set(s, s, w - s, w - s);
+                      cv.drawArc(rf, 0, 360, false, pa);
+                      pa.setColor(ringColor);
+                      pa.setStrokeCap(Paint.Cap.ROUND);
+                      cv.drawArc(rf, -90, 360f * Math.max(0.02f, Math.min(1f, ring)), false, pa);
+                      pa.setStyle(Paint.Style.FILL);
+                      pa.setColor(0xFFFFFFFF);
+                      pa.setTextAlign(Paint.Align.CENTER);
+                      pa.setTypeface(Typeface.DEFAULT_BOLD);
+                      pa.setTextSize(w * 0.34f);
+                      int n = 0;
+                      if (seqText.length() > 0 && !seqText.equals("—")) n = seqText.trim().split("\\s+").length;
+                      cv.drawText(n > 0 ? String.valueOf(n) : "▶", w / 2, w / 2 + w * 0.12f, pa);
+                  }
+              }
+
+              static class Root extends FrameLayout {
+                  float d0, y0, sc0, al0;
+                  int mode = 0;
+                  boolean two = false;
+                  Root(Context c) { super(c); }
+                  float span(MotionEvent e) { float dx = e.getX(0) - e.getX(1), dy = e.getY(0) - e.getY(1); return (float) Math.sqrt(dx * dx + dy * dy); }
+                  @Override public boolean onInterceptTouchEvent(MotionEvent e) {
+                      if (e.getPointerCount() >= 2) { if (!two) begin(e); return true; }
+                      return false;
+                  }
+                  void begin(MotionEvent e) { two = true; mode = 0; d0 = Math.max(1f, span(e)); y0 = (e.getY(0) + e.getY(1)) / 2; sc0 = scale; al0 = alpha; setPivotX(0); setPivotY(0); }
+                  @Override public boolean onTouchEvent(MotionEvent e) {
+                      int a = e.getActionMasked();
+                      if (e.getPointerCount() >= 2) {
+                          if (!two) begin(e);
+                          if (a == MotionEvent.ACTION_MOVE) {
+                              float ds = span(e) - d0, dy = (e.getY(0) + e.getY(1)) / 2 - y0;
+                              if (mode == 0 && Math.max(Math.abs(ds), Math.abs(dy)) > dp0(10)) mode = Math.abs(ds) > Math.abs(dy) * 1.2f ? 1 : 2;
+                              if (mode == 1) { float f = Math.max(0.6f, Math.min(1.8f, sc0 * span(e) / d0)) / sc0; setScaleX(f); setScaleY(f); }
+                              else if (mode == 2) { alpha = Math.max(0.2f, Math.min(1f, al0 - dy / dp0(260))); if (!ghost) setAlpha(alpha); }
+                          }
+                          return true;
+                      }
+                      if (two && (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_POINTER_UP || a == MotionEvent.ACTION_CANCEL)) {
+                          two = false;
+                          if (mode == 1) {
+                              float f = getScaleX();
+                              setScaleX(1f); setScaleY(1f);
+                              scale = Math.max(0.6f, Math.min(1.8f, sc0 * f));
+                              P().edit().putFloat(pk("scale"), scale).apply();
+                              rebuild();
+                          } else if (mode == 2) {
+                              P().edit().putFloat("ov_alpha", alpha).apply();
+                          }
+                          mode = 0;
+                          return true;
+                      }
+                      return a != MotionEvent.ACTION_UP;
+                  }
+                  @Override protected void onConfigurationChanged(Configuration c) {
+                      super.onConfigurationChanged(c);
+                      try { loadPos(); update(); } catch (Throwable t) { }
+                  }
+              }
+
+              /* ---- build / rebuild ---- */
+              static void rebuild() {
+                  int k = keys;
+                  String s = seqText;
+                  remove();
+                  builtKeys = -1;
+                  try { show(ctx, k, stack, s); } catch (Throwable t) { }
+              }
+
+              public static boolean build(android.app.Activity a, int k, String layout, String seq, String ttl) {
+                  try {
+                      ctx = a.getApplicationContext();
+                      seqText = seq == null ? "" : seq;
+                      title = ttl == null ? "Follow Me" : ttl;
+                      boolean st = "stack".equals(layout);
+                      if (root != null && builtKeys == k && builtStack == st && builtExpanded == expanded && builtScale == scale) { refresh(); return true; }
+                      show(ctx, k, st, seqText);
+                      return true;
+                  } catch (Throwable t) { return false; }
+              }
+
+              static void show(Context c, int k, boolean st, String seq) {
+                  ctx = c;
+                  keys = k;
+                  stack = st;
+                  seqText = seq;
+                  remove();
+                  SharedPreferences p = P();
+                  scale = p.getFloat(pk("scale"), 1f);
+                  alpha = p.getFloat("ov_alpha", 1f);
+                  expanded = p.getBoolean(pk("open"), true);
+                  Context wc = a11yCtx();
+                  wm = (WindowManager) (wc != null ? wc : c).getSystemService(Context.WINDOW_SERVICE);
+                  root = new Root(c);
+                  if (expanded) buildPanel(); else buildPill();
+                  lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                      ovType(),
+                      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT);
+                  lp.gravity = Gravity.TOP | Gravity.START;
+                  loadPos();
+                  root.setAlpha(ghost ? ghostAlpha : alpha);
+                  wm.addView(root, lp);
+                  if (ghost) applyFlags();
+                  builtKeys = k; builtStack = st; builtExpanded = expanded; builtScale = scale;
+                  tiltSync();
+              }
+
+              static void refresh() {
+                  if (seqView != null) seqView.setText(seqText.length() == 0 ? "—" : seqText);
+                  if (pill != null) pill.invalidate();
+                  if (titleView != null) titleView.setTextColor(ringColor);
+              }
+
+              static void buildPill() {
+                  pill = new PillView(ctx);
+                  seqView = null; titleView = null;
+                  final int sz = dp(36);
+                  root.addView(pill, new FrameLayout.LayoutParams(sz, sz));
+                  pill.setOnTouchListener(new View.OnTouchListener() {
+                      float tx, ty; int sx, sy; boolean moved, longd; long down;
+                      Runnable lr = new Runnable() { public void run() { if (!moved) { longd = true; showPie(); } } };
+                      @Override public boolean onTouch(View v, MotionEvent e) {
+                          switch (e.getActionMasked()) {
+                              case MotionEvent.ACTION_DOWN:
+                                  sx = lp.x; sy = lp.y; tx = e.getRawX(); ty = e.getRawY(); moved = false; longd = false; down = System.currentTimeMillis();
+                                  H.postDelayed(lr, 450);
+                                  return true;
+                              case MotionEvent.ACTION_MOVE:
+                                  if (Math.abs(e.getRawX() - tx) + Math.abs(e.getRawY() - ty) > dp0(8)) moved = true;
+                                  if (moved && !locked && !longd) { H.removeCallbacks(lr); lp.x = sx + Math.round(e.getRawX() - tx); lp.y = sy + Math.round(e.getRawY() - ty); update(); }
+                                  return true;
+                              case MotionEvent.ACTION_UP:
+                                  H.removeCallbacks(lr);
+                                  if (moved && !locked) savePos();
+                                  else if (!moved && !longd) setExpanded(true);
+                                  return true;
+                              case MotionEvent.ACTION_CANCEL:
+                                  H.removeCallbacks(lr);
+                                  return true;
+                          }
+                          return false;
+                      }
+                  });
+              }
+
+              static void setExpanded(boolean ex) {
+                  P().edit().putBoolean(pk("open"), ex).apply();
+                  rebuild();
+              }
+
+              static void buildPanel() {
+                  pill = null;
+                  LinearLayout box = new LinearLayout(ctx);
+                  box.setOrientation(LinearLayout.VERTICAL);
+                  box.setPadding(dp(8), dp(6), dp(8), dp(8));
+                  box.setBackground(box(0xE6181826, dp(16)));
+                  LinearLayout head = new LinearLayout(ctx);
+                  head.setOrientation(LinearLayout.HORIZONTAL);
+                  head.setGravity(Gravity.CENTER_VERTICAL);
+                  titleView = new TextView(ctx);
+                  titleView.setText("⠿ " + title);
+                  titleView.setTextColor(ringColor);
+                  titleView.setTextSize(11 * scale);
+                  head.addView(titleView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                  head.addView(chip(locked ? "🔒" : "🔓", locked ? 0xFF92400E : 0xFF374151, 13, new Runnable() { public void run() { locked = !locked; rebuild(); } }), cell(28));
+                  head.addView(chip("👻", 0xFF374151, 13, new Runnable() { public void run() { ghost = true; applyFlags(); } }), cell(28));
+                  head.addView(chip("–", 0xFF374151, 14, new Runnable() { public void run() { setExpanded(false); } }), cell(28));
+                  head.addView(chip("⤢", 0xFF374151, 14, new Runnable() { public void run() { openApp(); } }), cell(28));
+                  head.addView(chip("✕", 0xFF7F1D1D, 14, new Runnable() { public void run() { remove(); } }), cell(28));
+                  head.setOnTouchListener(new View.OnTouchListener() {
+                      int sx, sy; float tx, ty;
+                      @Override public boolean onTouch(View v, MotionEvent e) {
+                          if (lp == null) return false;
+                          switch (e.getActionMasked()) {
+                              case MotionEvent.ACTION_DOWN: sx = lp.x; sy = lp.y; tx = e.getRawX(); ty = e.getRawY(); return !locked;
+                              case MotionEvent.ACTION_MOVE:
+                                  if (locked) return false;
+                                  lp.x = sx + Math.round(e.getRawX() - tx); lp.y = sy + Math.round(e.getRawY() - ty); update(); return true;
+                              case MotionEvent.ACTION_UP: if (!locked) savePos(); return true;
+                              default: return false;
+                          }
+                      }
+                  });
+                  box.addView(head);
+                  LinearLayout body = new LinearLayout(ctx);
+                  body.setOrientation(stack ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+                  body.setGravity(Gravity.CENTER);
+                  seqView = new TextView(ctx);
+                  seqView.setTextColor(0xFFFFFFFF);
+                  seqView.setTextSize(15 * scale);
+                  seqView.setTypeface(Typeface.DEFAULT_BOLD);
+                  seqView.setGravity(Gravity.CENTER);
+                  seqView.setPadding(dp(6), dp(6), dp(6), dp(6));
+                  seqView.setBackground(box(0xFF0F0F1A, dp(12)));
+                  seqView.setText(seqText.length() == 0 ? "—" : seqText);
+                  LinearLayout.LayoutParams sp = stack ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)) : new LinearLayout.LayoutParams(dp(120), ViewGroup.LayoutParams.MATCH_PARENT);
+                  sp.setMargins(dp(2), dp(2), dp(2), dp(2));
+                  body.addView(seqView, sp);
+                  LinearLayout pad = new LinearLayout(ctx);
+                  pad.setOrientation(LinearLayout.VERTICAL);
+                  int size = keys == 12 ? 38 : 44, cols = keys == 12 ? 4 : 3;
+                  for (int r = 0; r < 3; r++) {
+                      LinearLayout row = new LinearLayout(ctx);
+                      for (int q = 0; q < cols; q++) {
+                          final int n = r * cols + q + 1;
+                          row.addView(chip(String.valueOf(n), 0xFF4F46E5, 16, new Runnable() { public void run() { sendKey(n); } }), cell(size));
+                      }
+                      pad.addView(row);
+                  }
+                  LinearLayout ctl = new LinearLayout(ctx);
+                  ctl.addView(chip("←", 0xFF374151, 16, new Runnable() { public void run() { sendAct("delete"); } }), cell(size));
+                  ctl.addView(chip("▶", 0xFF047857, 16, new Runnable() { public void run() { sendAct("play"); } }), cell(size));
+                  pad.addView(ctl);
+                  body.addView(pad);
+                  box.addView(body);
+                  root.addView(box, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+              }
+
+              static void openApp() {
+                  try {
+                      Intent i = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
+                      if (i != null) {
+                          i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                          ctx.startActivity(i);
+                      }
+                  } catch (Throwable t) { }
+              }
+
+              /* ---- radial hold menu on the pill ---- */
+              static void closePie() {
+                  try { if (pie != null && wm != null) wm.removeViewImmediate(pie); } catch (Throwable t) { }
+                  pie = null;
+              }
+              static void showPie() {
+                  try {
+                      closePie();
+                      final int R = dp(64), S = dp(40), W = 2 * R + S + dp(8);
+                      FrameLayout f = new FrameLayout(ctx) {
+                          @Override public boolean onTouchEvent(MotionEvent e) { if (e.getAction() == MotionEvent.ACTION_OUTSIDE) closePie(); return true; }
+                      };
+                      String[][] it = { { "▶", "play" }, { "↩", "delete" }, { "🧹", "clear" }, { "👻", "ghost" }, { "⤢", "open" } };
+                      for (int i = 0; i < it.length; i++) {
+                          double ang = -Math.PI / 2 + i * 2 * Math.PI / it.length;
+                          final String id = it[i][1];
+                          TextView t = chip(it[i][0], 0xFF4F46E5, 17, new Runnable() { public void run() {
+                              closePie();
+                              if (id.equals("ghost")) { ghost = true; applyFlags(); }
+                              else if (id.equals("open")) openApp();
+                              else sendAct(id);
+                          } });
+                          FrameLayout.LayoutParams l = new FrameLayout.LayoutParams(S, S);
+                          l.leftMargin = Math.round((float) (W / 2 + R * Math.cos(ang) - S / 2));
+                          l.topMargin = Math.round((float) (W / 2 + R * Math.sin(ang) - S / 2));
+                          f.addView(t, l);
+                      }
+                      WindowManager.LayoutParams pl = new WindowManager.LayoutParams(W, W, ovType(),
+                          WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT);
+                      pl.gravity = Gravity.TOP | Gravity.START;
+                      int half = dp(18);
+                      pl.x = lp.x + half - W / 2;
+                      pl.y = lp.y + half - W / 2;
+                      pie = f;
+                      wm.addView(f, pl);
+                      H.postDelayed(new Runnable() { public void run() { closePie(); } }, 5000);
+                  } catch (Throwable t) { }
+              }
+
+              /* ---- tilt-to-peek: flick the phone while the pill is collapsed to pop it open for a few seconds ---- */
+              static void tiltSync() {
+                  boolean want = tilt && root != null && !expanded;
+                  if (!want) {
+                      try { if (sm != null && tl != null) sm.unregisterListener(tl); } catch (Throwable t) { }
+                      tl = null;
+                      haveBase = false;
+                      return;
+                  }
+                  if (tl != null) return;
+                  sm = (SensorManager) ctx.getSystemService(Context.SENSOR_SERVICE);
+                  Sensor s = sm == null ? null : sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+                  if (s == null) return;
+                  tl = new SensorEventListener() {
+                      float[] rm = new float[9], o = new float[3];
+                      public void onAccuracyChanged(Sensor x, int a) { }
+                      public void onSensorChanged(SensorEvent e) {
+                          SensorManager.getRotationMatrixFromVector(rm, e.values);
+                          SensorManager.getOrientation(rm, o);
+                          float roll = o[2];
+                          if (!haveBase) { base = roll; haveBase = true; return; }
+                          float d = roll - base;
+                          base += d * 0.03f;
+                          long now = System.currentTimeMillis();
+                          if (Math.abs(d) > 0.55f && now > peekCool) {
+                              peekCool = now + 4000;
+                              setExpanded(true);
+                              H.postDelayed(new Runnable() { public void run() { if (root != null && expanded) setExpanded(false); } }, 3500);
+                          }
+                      }
+                  };
+                  sm.registerListener(tl, s, SensorManager.SENSOR_DELAY_GAME, H);
+              }
+
+              public static void remove() {
+                  closePie();
+                  try { if (sm != null && tl != null) sm.unregisterListener(tl); } catch (Throwable t) { }
+                  tl = null;
+                  haveBase = false;
+                  try { if (wm != null && root != null) wm.removeViewImmediate(root); } catch (Throwable t) { }
+                  root = null; pill = null; seqView = null; titleView = null;
+                  builtKeys = -1;
+                  ghost = false;
+              }
+
+              public static String call(Context c, String m, String json) {
+                  if (c != null) ctx = c.getApplicationContext();
+                  final String mm = m;
+                  final String js = json;
+                  H.post(new Runnable() { public void run() {
+                      try {
+                          JSONObject a = (js == null || js.equals("null")) ? new JSONObject() : new JSONObject(js);
+                          if (mm.equals("cfg")) {
+                              if (a.has("profile")) profile = a.optString("profile", "default");
+                              if (a.has("open")) P().edit().putBoolean(pk("open"), a.optBoolean("open", true)).apply();
+                              if (a.has("tilt")) tilt = a.optBoolean("tilt", false);
+                              if (a.has("locked")) locked = a.optBoolean("locked", false);
+                              if (a.has("ghost")) { ghost = a.optBoolean("ghost", false); applyFlags(); }
+                              if (a.has("ghostAlpha")) ghostAlpha = (float) a.optDouble("ghostAlpha", 0.35);
+                              tiltSync();
+                          } else if (mm.equals("toggleGhost")) { ghost = !ghost; applyFlags(); }
+                          else if (mm.equals("park")) {
+                              boolean on = a.optBoolean("on", false);
+                              if (on && !parked) { parked = true; preExp = expanded; if (root != null && expanded) setExpanded(false); }
+                              else if (!on && parked) { parked = false; if (root != null && preExp && !expanded) setExpanded(true); }
+                          }
+                          else if (mm.equals("pill")) { if (root != null) setExpanded(!expanded); }
+                          else if (mm.equals("state")) {
+                              ring = (float) a.optDouble("ring", 0);
+                              String col = a.optString("color", "");
+                              if (col.length() > 0) { try { ringColor = Color.parseColor(col); } catch (Throwable t) { } }
+                              refresh();
+                          }
+                      } catch (Throwable t) { }
+                  } });
+                  return "{}";
+              }
+          }
+          JAVA
+          cat > "$X/overlay2.xml" <<'XML'
+          XML
+          cat > "$X/ime/FMIme.java" <<'JAVA'
+          package app.followme.game;
+
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.graphics.Typeface;
+          import android.graphics.drawable.GradientDrawable;
+          import android.inputmethodservice.InputMethodService;
+          import android.provider.Settings;
+          import android.view.Gravity;
+          import android.view.KeyEvent;
+          import android.view.View;
+          import android.view.ViewGroup;
+          import android.view.inputmethod.InputConnection;
+          import android.view.inputmethod.InputMethodManager;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+          import org.json.JSONObject;
+          import java.util.List;
+
+          /* Follow Me keyboard: 9-dot / 12-key / piano deck that fills the shared sequence, plus a one-tap Stamp that types it
+             into whatever text box is focused. Physical keypad digits are captured here too. */
+          public class FMIme extends InputMethodService {
+              TextView seqView;
+              LinearLayout deckHolder;
+              String mode = "9";
+
+              public static String call(Context c, String m, String json) {
+                  try {
+                      if (m.equals("settings")) {
+                          Intent i = new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS);
+                          i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                          c.startActivity(i);
+                      } else if (m.equals("picker")) {
+                          InputMethodManager im = (InputMethodManager) c.getSystemService(Context.INPUT_METHOD_SERVICE);
+                          if (im != null) im.showInputMethodPicker();
+                      } else if (m.equals("cfg")) {
+                          JSONObject a = new JSONObject(json);
+                          FMExtras.xp(c).edit().putString("ime_fmt", a.optString("fmt", "space")).putString("ime_mode", a.optString("mode", "9")).apply();
+                      } else if (m.equals("state")) {
+                          JSONObject r = new JSONObject();
+                          InputMethodManager im = (InputMethodManager) c.getSystemService(Context.INPUT_METHOD_SERVICE);
+                          boolean en = false;
+                          if (im != null) {
+                              List<android.view.inputmethod.InputMethodInfo> l = im.getEnabledInputMethodList();
+                              for (int i = 0; i < l.size(); i++) if (l.get(i).getPackageName().equals(c.getPackageName())) en = true;
+                          }
+                          r.put("enabled", en);
+                          return r.toString();
+                      }
+                  } catch (Throwable t) { }
+                  return "{}";
+              }
+
+              @Override public boolean onEvaluateInputViewShown() { return true; }
+
+              static GradientDrawable box(int color, int r) {
+                  GradientDrawable g = new GradientDrawable();
+                  g.setColor(color);
+                  g.setCornerRadius(r);
+                  return g;
+              }
+
+              int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+              TextView key(String label, int bg, final Runnable r, float w) {
+                  TextView t = new TextView(this);
+                  t.setText(label);
+                  t.setTextColor(0xFFFFFFFF);
+                  t.setTextSize(20);
+                  t.setTypeface(Typeface.DEFAULT_BOLD);
+                  t.setGravity(Gravity.CENTER);
+                  t.setBackground(box(bg, dp(10)));
+                  t.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { r.run(); } });
+                  LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, w);
+                  l.setMargins(dp(3), dp(3), dp(3), dp(3));
+                  t.setLayoutParams(l);
+                  return t;
+              }
+
+              LinearLayout row(float h) {
+                  LinearLayout r = new LinearLayout(this);
+                  r.setOrientation(LinearLayout.HORIZONTAL);
+                  r.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, h));
+                  return r;
+              }
+
+              void tok(final String t) {
+                  boolean play = FMWBase.apply(this, t, mode.equals("piano") ? "piano" : "tracker");
+                  refresh();
+                  if (play) runPlay();
+              }
+
+              void runPlay() {
+                  final Context c = getApplicationContext();
+                  new Thread(new Runnable() { public void run() { try { FMWFlash.run(c, "tracker"); } catch (Throwable e) { } } }).start();
+              }
+
+              void refresh() { if (seqView != null) seqView.setText(FMWBase.seqText(this)); }
+
+              String plain() {
+                  List<String> l = FMWBase.seq(this);
+                  String sep = " ";
+                  String f = FMExtras.xp(this).getString("ime_fmt", "space");
+                  if (f.equals("comma")) sep = ", "; else if (f.equals("none")) sep = "";
+                  StringBuilder sb = new StringBuilder();
+                  for (int i = 0; i < l.size(); i++) { if (i > 0) sb.append(sep); sb.append(l.get(i)); }
+                  return sb.toString();
+              }
+
+              void stamp() {
+                  InputConnection ic = getCurrentInputConnection();
+                  String s = plain();
+                  if (ic != null && s.length() > 0) ic.commitText(s, 1);
+              }
+
+              @Override
+              public View onCreateInputView() {
+                  mode = FMExtras.xp(this).getString("ime_mode", "9");
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setBackgroundColor(0xFF111827);
+                  root.setPadding(dp(4), dp(4), dp(4), dp(4));
+                  LinearLayout top = new LinearLayout(this);
+                  top.setOrientation(LinearLayout.HORIZONTAL);
+                  top.setGravity(Gravity.CENTER_VERTICAL);
+                  seqView = new TextView(this);
+                  seqView.setTextColor(0xFFFFFFFF);
+                  seqView.setTextSize(15);
+                  seqView.setTypeface(Typeface.DEFAULT_BOLD);
+                  seqView.setPadding(dp(8), dp(4), dp(8), dp(4));
+                  seqView.setSingleLine(true);
+                  seqView.setBackground(box(0xFF0F0F1A, dp(10)));
+                  top.addView(seqView, new LinearLayout.LayoutParams(0, dp(40), 1f));
+                  TextView sw = key("⌨", 0xFF374151, new Runnable() { public void run() { InputMethodManager im = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE); if (im != null) im.showInputMethodPicker(); } }, 0f);
+                  sw.setLayoutParams(new LinearLayout.LayoutParams(dp(44), dp(40)));
+                  top.addView(sw);
+                  root.addView(top, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)));
+                  deckHolder = new LinearLayout(this);
+                  deckHolder.setOrientation(LinearLayout.VERTICAL);
+                  root.addView(deckHolder, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(210)));
+                  LinearLayout modes = new LinearLayout(this);
+                  modes.setOrientation(LinearLayout.HORIZONTAL);
+                  String[][] ms = { { "9", "9" }, { "12", "12" }, { "piano", "🎹" } };
+                  for (int i = 0; i < ms.length; i++) {
+                      final String id = ms[i][0];
+                      modes.addView(key(ms[i][1], mode.equals(id) ? 0xFF4F46E5 : 0xFF374151, new Runnable() { public void run() {
+                          mode = id;
+                          FMExtras.xp(FMIme.this).edit().putString("ime_mode", id).apply();
+                          setInputView(onCreateInputView());
+                      } }, 1f));
+                  }
+                  root.addView(modes, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)));
+                  fill();
+                  refresh();
+                  return root;
+              }
+
+              void fill() {
+                  deckHolder.removeAllViews();
+                  if (mode.equals("piano")) {
+                      String[] w = { "C", "D", "E", "F", "G", "A", "B" };
+                      LinearLayout blk = row(1f);
+                      blk.addView(spacer(0.5f));
+                      for (int i = 0; i < 5; i++) {
+                          final String t = String.valueOf(i + 1);
+                          if (i == 2) blk.addView(spacer(1f));
+                          blk.addView(key("♯" + t, 0xFF1F2937, new Runnable() { public void run() { tok(t); } }, 1f));
+                      }
+                      blk.addView(spacer(0.5f));
+                      deckHolder.addView(blk);
+                      LinearLayout wr = row(1.4f);
+                      for (int i = 0; i < 7; i++) {
+                          final String t = w[i];
+                          TextView k = key(t, 0xFFF3F4F6, new Runnable() { public void run() { tok(t); } }, 1f);
+                          k.setTextColor(0xFF111111);
+                          wr.addView(k);
+                      }
+                      deckHolder.addView(wr);
+                  } else {
+                      int cols = mode.equals("12") ? 4 : 3;
+                      for (int r = 0; r < 3; r++) {
+                          LinearLayout rw = row(1f);
+                          for (int q = 0; q < cols; q++) {
+                              final String t = String.valueOf(r * cols + q + 1);
+                              rw.addView(key(t, 0xFF4F46E5, new Runnable() { public void run() { tok(t); } }, 1f));
+                          }
+                          deckHolder.addView(rw);
+                      }
+                  }
+                  LinearLayout ctl = row(1f);
+                  ctl.addView(key("⌫", 0xFF374151, new Runnable() { public void run() { tok("DEL"); } }, 1f));
+                  ctl.addView(key("🧹", 0xFF374151, new Runnable() { public void run() { tok("CLR"); } }, 1f));
+                  ctl.addView(key("▶", 0xFF047857, new Runnable() { public void run() { tok("PLAY"); } }, 1f));
+                  ctl.addView(key("⏎ Stamp", 0xFFB45309, new Runnable() { public void run() { stamp(); } }, 2f));
+                  deckHolder.addView(ctl);
+              }
+
+              View spacer(float w) {
+                  View v = new View(this);
+                  v.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, w));
+                  return v;
+              }
+
+              /* physical keypad: digits fill the sequence, Backspace undoes, Enter plays, + stamps */
+              @Override
+              public boolean onKeyDown(int code, KeyEvent e) {
+                  try {
+                      String t = null;
+                      if (code >= KeyEvent.KEYCODE_1 && code <= KeyEvent.KEYCODE_9) t = String.valueOf(code - KeyEvent.KEYCODE_1 + 1);
+                      else if (code >= KeyEvent.KEYCODE_NUMPAD_1 && code <= KeyEvent.KEYCODE_NUMPAD_9) t = String.valueOf(code - KeyEvent.KEYCODE_NUMPAD_1 + 1);
+                      else if (code == KeyEvent.KEYCODE_DEL) t = "DEL";
+                      else if (code == KeyEvent.KEYCODE_NUMPAD_ENTER) t = "PLAY";
+                      else if (code == KeyEvent.KEYCODE_NUMPAD_DOT || code == KeyEvent.KEYCODE_FORWARD_DEL) t = "CLR";
+                      else if (code == KeyEvent.KEYCODE_NUMPAD_ADD) { stamp(); return true; }
+                      if (t != null && e.getRepeatCount() == 0) { tok(t); return true; }
+                  } catch (Throwable x) { }
+                  return super.onKeyDown(code, e);
+              }
+          }
+          JAVA
+          cat > "$X/ime.xml" <<'XML'
+              <service android:name=".FMIme" android:label="Follow Me keyboard" android:exported="true" android:permission="android.permission.BIND_INPUT_METHOD">
+                  <intent-filter><action android:name="android.view.InputMethod" /></intent-filter>
+                  <meta-data android:name="android.view.im" android:resource="@xml/fm_ime" />
+              </service>
+          XML
+          cat > "$X/a11y/FMAccess.java" <<'JAVA'
+          package app.followme.game;
+
+          import android.accessibilityservice.AccessibilityButtonController;
+          import android.accessibilityservice.AccessibilityService;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.content.pm.PackageManager;
+          import android.os.Build;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.provider.Settings;
+          import android.view.KeyEvent;
+          import android.view.accessibility.AccessibilityEvent;
+          import java.util.LinkedList;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+
+          public class FMAccess extends AccessibilityService {
+              public static FMAccess inst;
+              static String fg = "";
+              static boolean parked = false;
+              static final LinkedList<String> recent = new LinkedList<String>();
+              static final Handler H = new Handler(Looper.getMainLooper());
+              boolean upDown, dnDown, chFired;
+              Runnable pending;
+              AccessibilityButtonController.AccessibilityButtonCallback cb;
+
+              static SharedPreferences P(Context c) { return FMExtras.xp(c); }
+
+              @Override
+              protected void onServiceConnected() {
+                  inst = this;
+                  P(this).edit().putBoolean("a11y_on", true).apply();
+                  try {
+                      if (Build.VERSION.SDK_INT >= 26) {
+                          final AccessibilityButtonController bc = getAccessibilityButtonController();
+                          cb = new AccessibilityButtonController.AccessibilityButtonCallback() {
+                              @Override public void onClicked(AccessibilityButtonController c) { run(P(FMAccess.this).getString("a11y_btn", "overlay")); }
+                              @Override public void onAvailabilityChanged(AccessibilityButtonController c, boolean a) { }
+                          };
+                          bc.registerAccessibilityButtonCallback(cb);
+                      }
+                  } catch (Throwable t) { }
+              }
+
+              @Override
+              public boolean onUnbind(Intent i) {
+                  try { if (cb != null && Build.VERSION.SDK_INT >= 26) getAccessibilityButtonController().unregisterAccessibilityButtonCallback(cb); } catch (Throwable t) { }
+                  inst = null;
+                  P(this).edit().putBoolean("a11y_on", false).apply();
+                  return super.onUnbind(i);
+              }
+
+              @Override public void onInterrupt() { }
+
+              @Override
+              public void onAccessibilityEvent(AccessibilityEvent e) {
+                  try {
+                      if (e == null || e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || e.getPackageName() == null) return;
+                      String pk = e.getPackageName().toString();
+                      if (pk.equals("com.android.systemui") || pk.contains("inputmethod") || pk.equals(fg)) return;
+                      fg = pk;
+                      if (!pk.equals(getPackageName())) {
+                          recent.remove(pk);
+                          recent.addFirst(pk);
+                          while (recent.size() > 10) recent.removeLast();
+                      }
+                      String list = "," + P(this).getString("a11y_park", "") + ",";
+                      boolean want = !pk.equals(getPackageName()) && list.contains("," + pk + ",");
+                      if (want != parked) {
+                          parked = want;
+                          FMExtras.dyn(this, "ov", "park", "{\"on\":" + want + "}");
+                      }
+                  } catch (Throwable t) { }
+              }
+
+              @Override
+              protected boolean onKeyEvent(KeyEvent e) {
+                  try {
+                      int k = e.getKeyCode();
+                      if (k != KeyEvent.KEYCODE_VOLUME_UP && k != KeyEvent.KEYCODE_VOLUME_DOWN) return false;
+                      SharedPreferences p = P(this);
+                      if (!p.getBoolean("a11y_keys", false) || getPackageName().equals(fg)) return false;
+                      final boolean up = k == KeyEvent.KEYCODE_VOLUME_UP;
+                      final String own = p.getString(up ? "a11y_up" : "a11y_dn", "");
+                      final String ch = p.getString("a11y_ch", "");
+                      if (e.getAction() == KeyEvent.ACTION_DOWN) {
+                          if (e.getRepeatCount() > 0) return own.length() > 0 || chFired;
+                          if (up) upDown = true; else dnDown = true;
+                          if (upDown && dnDown && ch.length() > 0 && !chFired) {
+                              chFired = true;
+                              if (pending != null) H.removeCallbacks(pending);
+                              run(ch);
+                              return true;
+                          }
+                          if (own.length() > 0) {
+                              if (ch.length() > 0) {
+                                  pending = new Runnable() { public void run() { if (!chFired) FMAccess.this.run(own); } };
+                                  H.postDelayed(pending, 140);
+                              } else run(own);
+                              return true;
+                          }
+                          return false;
+                      }
+                      if (e.getAction() == KeyEvent.ACTION_UP) {
+                          if (up) upDown = false; else dnDown = false;
+                          boolean was = chFired;
+                          if (!upDown && !dnDown) chFired = false;
+                          return was || own.length() > 0;
+                      }
+                  } catch (Throwable t) { }
+                  return false;
+              }
+
+              void run(String id) {
+                  if (id == null || id.length() == 0 || id.equals("none")) return;
+                  try {
+                      if (FMNativePlugin.inst != null) {
+                          java.lang.reflect.Method m = Class.forName("app.followme.game.FMTrig").getDeclaredMethod("fire", String.class, String.class);
+                          m.setAccessible(true);
+                          m.invoke(null, "a11y", id);
+                          return;
+                      }
+                  } catch (Throwable t) { }
+                  try {
+                      Intent i = new Intent(this, MainActivity.class);
+                      i.setAction("fm.a11y." + id);
+                      i.putExtra("fm_action", "act:" + id);
+                      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                      startActivity(i);
+                  } catch (Throwable t) { }
+              }
+
+              static boolean enabled(Context c) {
+                  try {
+                      String s = Settings.Secure.getString(c.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+                      return s != null && s.contains(c.getPackageName() + "/") && s.contains("FMAccess");
+                  } catch (Throwable t) { return false; }
+              }
+
+              public static String call(Context c, String m, String json) {
+                  try {
+                      JSONObject a = (json == null || json.equals("null")) ? new JSONObject() : new JSONObject(json);
+                      if (m.equals("cfg")) {
+                          SharedPreferences.Editor ed = P(c).edit();
+                          if (a.has("btn")) ed.putString("a11y_btn", a.optString("btn", ""));
+                          if (a.has("up")) ed.putString("a11y_up", a.optString("up", ""));
+                          if (a.has("dn")) ed.putString("a11y_dn", a.optString("dn", ""));
+                          if (a.has("ch")) ed.putString("a11y_ch", a.optString("ch", ""));
+                          if (a.has("park")) ed.putString("a11y_park", a.optString("park", ""));
+                          if (a.has("keys")) ed.putBoolean("a11y_keys", a.optBoolean("keys", false));
+                          if (a.has("ov")) ed.putBoolean("a11y_ov", a.optBoolean("ov", false));
+                          ed.apply();
+                          return "{}";
+                      }
+                      if (m.equals("open")) {
+                          Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+                          i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                          c.startActivity(i);
+                          return "{}";
+                      }
+                      if (m.equals("state")) {
+                          JSONObject o = new JSONObject();
+                          o.put("enabled", enabled(c));
+                          o.put("running", inst != null);
+                          JSONArray r = new JSONArray();
+                          PackageManager pm = c.getPackageManager();
+                          for (String pk : new LinkedList<String>(recent)) {
+                              String n = pk;
+                              try { n = String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(pk, 0))); } catch (Throwable t) { }
+                              r.put(new JSONObject().put("p", pk).put("n", n));
+                          }
+                          o.put("recent", r);
+                          return o.toString();
+                      }
+                  } catch (Throwable t) { }
+                  return "{}";
+              }
+          }
+          JAVA
+          cat > "$X/a11y.xml" <<'XML'
+              <service android:name=".FMAccess" android:label="Follow Me shortcuts" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+                  <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
+                  <meta-data android:name="android.accessibilityservice" android:resource="@xml/fm_a11y" />
+              </service>
+          XML
+          cat > "$X/hud/FMHud.java" <<'JAVA'
+          package app.followme.game;
+
+          import android.app.Activity;
+          import android.app.Presentation;
+          import android.content.Context;
+          import android.graphics.Color;
+          import android.hardware.display.DisplayManager;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.provider.Settings;
+          import android.view.Display;
+          import android.view.Gravity;
+          import android.view.WindowManager;
+          import android.widget.FrameLayout;
+          import android.widget.TextView;
+          import org.json.JSONObject;
+
+          public class FMHud {
+              static final Handler H = new Handler(Looper.getMainLooper());
+              static Presentation pres;
+              static TextView tv;
+              static boolean on = false;
+              static String txt = "";
+              static Context app;
+              static DisplayManager.DisplayListener dl;
+
+              static class Pres extends Presentation {
+                  Pres(Context c, Display d, boolean overlay) {
+                      super(c, d);
+                      if (overlay) { try { getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY); } catch (Throwable t) { } }
+                  }
+                  @Override protected void onCreate(Bundle b) {
+                      super.onCreate(b);
+                      FrameLayout f = new FrameLayout(getContext());
+                      f.setBackgroundColor(Color.BLACK);
+                      tv = new TextView(getContext());
+                      tv.setTextColor(Color.WHITE);
+                      tv.setGravity(Gravity.CENTER);
+                      tv.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                      tv.setPadding(40, 40, 40, 40);
+                      if (Build.VERSION.SDK_INT >= 26) tv.setAutoSizeTextTypeUniformWithConfiguration(24, 400, 4, android.util.TypedValue.COMPLEX_UNIT_SP);
+                      else tv.setTextSize(96);
+                      tv.setText(txt.length() == 0 ? "—" : txt);
+                      f.addView(tv, new FrameLayout.LayoutParams(-1, -1));
+                      setContentView(f);
+                  }
+              }
+
+              static void show() {
+                  try {
+                      if (!on || app == null) return;
+                      if (pres != null && pres.isShowing()) return;
+                      DisplayManager dm = (DisplayManager) app.getSystemService(Context.DISPLAY_SERVICE);
+                      Display[] ds = dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION);
+                      if (ds == null || ds.length == 0) return;
+                      boolean ov = Build.VERSION.SDK_INT >= 23 && Settings.canDrawOverlays(app);
+                      Context host = app;
+                      if (!ov) {
+                          FMNativePlugin p = FMNativePlugin.inst;
+                          Activity a = p == null ? null : p.getActivity();
+                          if (a == null) return;
+                          host = a;
+                      }
+                      pres = new Pres(host, ds[0], ov);
+                      pres.show();
+                  } catch (Throwable t) { pres = null; }
+              }
+
+              static void hide() {
+                  try { if (pres != null) pres.dismiss(); } catch (Throwable t) { }
+                  pres = null; tv = null;
+              }
+
+              public static String call(Context c, String m, String json) {
+                  app = c.getApplicationContext();
+                  final String mm = m, js = json;
+                  H.post(new Runnable() { public void run() {
+                      try {
+                          JSONObject a = (js == null || js.equals("null")) ? new JSONObject() : new JSONObject(js);
+                          if (mm.equals("cfg")) {
+                              on = a.optBoolean("on", false);
+                              DisplayManager dm = (DisplayManager) app.getSystemService(Context.DISPLAY_SERVICE);
+                              if (on) {
+                                  if (dl == null) {
+                                      dl = new DisplayManager.DisplayListener() {
+                                          public void onDisplayAdded(int id) { H.postDelayed(new Runnable() { public void run() { show(); } }, 600); }
+                                          public void onDisplayRemoved(int id) { hide(); }
+                                          public void onDisplayChanged(int id) { }
+                                      };
+                                      dm.registerDisplayListener(dl, H);
+                                  }
+                                  show();
+                              } else {
+                                  if (dl != null) { dm.unregisterDisplayListener(dl); dl = null; }
+                                  hide();
+                              }
+                          } else if (mm.equals("text")) {
+                              txt = a.optString("t", "");
+                              if (tv != null) tv.setText(txt.length() == 0 ? "—" : txt);
+                          }
+                      } catch (Throwable t) { }
+                  } });
+                  return "{}";
+              }
+          }
+          JAVA
+          cat > "$X/hud.xml" <<'XML'
+          XML
+          cat > "$X/bubble/FMBubble.java" <<'JAVA'
+          package app.followme.game;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.app.Person;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import android.content.pm.ShortcutInfo;
+          import android.content.pm.ShortcutManager;
+          import android.graphics.drawable.Icon;
+          import android.os.Build;
+
+          public class FMBubble {
+              public static String call(Context c, String m, String json) {
+                  try {
+                      if (Build.VERSION.SDK_INT < 30) return "{\"err\":\"android11\"}";
+                      NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+                      if (m.equals("hide")) { nm.cancel(4102); return "{}"; }
+                      if (!m.equals("show")) return "{}";
+                      if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) return "{\"err\":\"notif\"}";
+                      NotificationChannel ch = new NotificationChannel("fm_bubble", "Floating bubble", NotificationManager.IMPORTANCE_HIGH);
+                      ch.setSound(null, null);
+                      ch.enableVibration(false);
+                      ch.setAllowBubbles(true);
+                      nm.createNotificationChannel(ch);
+                      Icon icon = Icon.createWithResource(c, c.getApplicationInfo().icon);
+                      Person me = new Person.Builder().setName("Follow Me").setIcon(icon).setImportant(true).build();
+                      Intent ai = new Intent(c, FMBubbleAct.class);
+                      ai.setAction(Intent.ACTION_VIEW);
+                      ShortcutInfo sc = new ShortcutInfo.Builder(c, "fm_bubble").setShortLabel("Follow Me").setLongLived(true).setIntent(ai).setPerson(me).setIcon(icon).build();
+                      ((ShortcutManager) c.getSystemService(Context.SHORTCUT_SERVICE)).pushDynamicShortcut(sc);
+                      PendingIntent pi = PendingIntent.getActivity(c, 7001, ai, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
+                      Notification.BubbleMetadata bm = new Notification.BubbleMetadata.Builder(pi, icon)
+                          .setDesiredHeight(520).setAutoExpandBubble(true).setSuppressNotification(true).build();
+                      Notification.Builder b = new Notification.Builder(c, "fm_bubble").setSmallIcon(R.drawable.fm_bar_icon)
+                          .setContentTitle("Follow Me").setContentText("Floating keypad").setShortcutId("fm_bubble")
+                          .setBubbleMetadata(bm).setCategory(Notification.CATEGORY_MESSAGE).addPerson(me)
+                          .setStyle(new Notification.MessagingStyle(me).addMessage("Tap to open the keypad", System.currentTimeMillis(), me));
+                      nm.notify(4102, b.build());
+                  } catch (Throwable t) { return "{\"err\":\"fail\"}"; }
+                  return "{}";
+              }
+          }
+          JAVA
+          cat > "$X/bubble/FMBubbleAct.java" <<'JAVA'
+          package app.followme.game;
+
+          import android.app.Activity;
+          import android.graphics.Color;
+          import android.graphics.drawable.GradientDrawable;
+          import android.os.Bundle;
+          import android.view.Gravity;
+          import android.view.View;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+
+          public class FMBubbleAct extends Activity {
+              TextView seqV;
+              static final int[] COL = { 0xFFEF4444, 0xFFF97316, 0xFFEAB308, 0xFF22C55E, 0xFF14B8A6, 0xFF3B82F6, 0xFF6366F1, 0xFFA855F7, 0xFFEC4899 };
+
+              TextView btn(String t, int col, final String tok, float w) {
+                  TextView v = new TextView(this);
+                  v.setText(t);
+                  v.setTextColor(Color.WHITE);
+                  v.setTextSize(22);
+                  v.setGravity(Gravity.CENTER);
+                  v.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                  GradientDrawable g = new GradientDrawable();
+                  g.setColor(col);
+                  g.setCornerRadius(24);
+                  v.setBackground(g);
+                  v.setOnClickListener(new View.OnClickListener() { public void onClick(View x) { press(tok); } });
+                  LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, -1, w);
+                  l.setMargins(5, 5, 5, 5);
+                  v.setLayoutParams(l);
+                  return v;
+              }
+
+              void press(final String tok) {
+                  if (tok.equals("PLAY")) {
+                      new Thread(new Runnable() { public void run() { try { FMWFlash.toggle(FMBubbleAct.this, "all"); } catch (Throwable t) { } } }).start();
+                      return;
+                  }
+                  FMWBase.apply(this, tok, "tracker");
+                  refresh();
+              }
+
+              void refresh() { seqV.setText(FMWBase.seqText(this)); }
+
+              @Override
+              protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setBackgroundColor(0xFF0F172A);
+                  root.setPadding(12, 12, 12, 12);
+                  seqV = new TextView(this);
+                  seqV.setTextColor(Color.WHITE);
+                  seqV.setTextSize(20);
+                  seqV.setGravity(Gravity.CENTER);
+                  root.addView(seqV, new LinearLayout.LayoutParams(-1, 0, 1.3f));
+                  for (int r = 0; r < 3; r++) {
+                      LinearLayout row = new LinearLayout(this);
+                      for (int c = 0; c < 3; c++) { int n = r * 3 + c + 1; row.addView(btn("" + n, COL[n - 1], "" + n, 1f)); }
+                      root.addView(row, new LinearLayout.LayoutParams(-1, 0, 1f));
+                  }
+                  LinearLayout tools = new LinearLayout(this);
+                  tools.addView(btn("⌫", 0xFF334155, "DEL", 1f));
+                  tools.addView(btn("▶", 0xFF334155, "PLAY", 1f));
+                  tools.addView(btn("✕", 0xFF334155, "CLR", 1f));
+                  root.addView(tools, new LinearLayout.LayoutParams(-1, 0, 0.8f));
+                  setContentView(root);
+                  refresh();
+              }
+
+              @Override protected void onResume() { super.onResume(); refresh(); }
+          }
+          JAVA
+          cat > "$X/bubble.xml" <<'XML'
+              <activity android:name=".FMBubbleAct" android:exported="false" android:label="Follow Me" android:allowEmbedded="true" android:resizeableActivity="true" android:documentLaunchMode="always" android:theme="@android:style/Theme.Material.NoActionBar" />
+          XML
           cat > "$X/widgets/FMWBase.java" <<'JAVA'
           package app.followme.game;
 
@@ -1619,7 +3191,27 @@ jobs:
               @Override
               public void onReceive(final Context c, Intent i) {
                   if ("fm.w.key".equals(i.getAction())) {
-                      try { key(c, i.getStringExtra("t"), i.getStringExtra("k")); } catch (Throwable t) { }
+                      final String t = i.getStringExtra("t"), k = i.getStringExtra("k");
+                      if ("calc".equals(k) || ("bar".equals(k) && "PLAY".equals(t))) {
+                          boolean pl = "bar".equals(k);
+                          try { if ("calc".equals(k)) pl = FMWCalc.press(c, t); } catch (Throwable e) { }
+                          if ("calc".equals(k)) FMExtras.refreshWidgets(c);
+                          if (pl) {
+                              final PendingResult pr0 = goAsync();
+                              new Thread(new Runnable() { public void run() {
+                                  try { FMWFlash.toggle(c, "all"); } catch (Throwable e) { } finally { pr0.finish(); }
+                              } }).start();
+                          }
+                          return;
+                      }
+                      boolean play = false;
+                      try { play = apply(c, t, k); } catch (Throwable e) { }
+                      if (play) {
+                          final PendingResult pr = goAsync();
+                          new Thread(new Runnable() { public void run() {
+                              try { FMWFlash.run(c, k); } catch (Throwable e) { } finally { pr.finish(); }
+                          } }).start();
+                      }
                       return;
                   }
                   super.onReceive(c, i);
@@ -1636,7 +3228,7 @@ jobs:
                   List<String> l = seq(c);
                   if (l.isEmpty()) return "—";
                   StringBuilder sb = new StringBuilder();
-                  for (int i = 0; i < l.size(); i++) { if (i > 0) sb.append(' '); sb.append(l.get(i)); }
+                  for (int i = 0; i < l.size(); i++) { if (i > 0) sb.append(i % 5 == 0 ? '\n' : ' '); sb.append(l.get(i)); }
                   return sb.toString();
               }
 
@@ -1674,25 +3266,6 @@ jobs:
                   return play && !s.isEmpty();
               }
 
-              static void playNow(Context c) throws Exception {
-                  SharedPreferences p = FMExtras.xp(c);
-                  double sp = 1.0;
-                  try { sp = Double.parseDouble(p.getString("speed", "1.0")); } catch (Exception e) { }
-                  FMWPlay.play(c, seq(c), p.getString("wmode", "tones"), sp);
-              }
-
-              /* Key that also plays back: goes through a short foreground service so long sequences are never cut off. */
-              PendingIntent playPi(Context c, String kind, String tok) {
-                  Intent i = new Intent(c, FMWService.class);
-                  i.setAction("fm.w.play");
-                  i.putExtra("t", tok);
-                  i.putExtra("k", kind);
-                  i.setData(Uri.parse("fm://wp/" + kind + "/" + tok));
-                  int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
-                  if (Build.VERSION.SDK_INT >= 26) return PendingIntent.getForegroundService(c, 0, i, fl);
-                  return PendingIntent.getService(c, 0, i, fl);
-              }
-
               PendingIntent keyPi(Context c, String kind, String tok) {
                   Intent i = new Intent(c, getClass());
                   i.setAction("fm.w.key");
@@ -1711,6 +3284,108 @@ jobs:
               }
           }
           JAVA
+          cat > "$X/widgets/FMWFlash.java" <<'JAVA'
+          package app.followme.game;
+
+          import android.appwidget.AppWidgetManager;
+          import android.content.ComponentName;
+          import android.content.Context;
+          import android.content.SharedPreferences;
+          import android.widget.RemoteViews;
+          import java.util.List;
+
+          /* Silent playback: lights the keys of a widget one by one in sequence order. */
+          public class FMWFlash {
+              static volatile int gen = 0;
+              static volatile boolean running = false;
+
+              static final int[] SQ = { R.drawable.fm_sq1, R.drawable.fm_sq2, R.drawable.fm_sq3, R.drawable.fm_sq4, R.drawable.fm_sq5, R.drawable.fm_sq6, R.drawable.fm_sq7, R.drawable.fm_sq8, R.drawable.fm_sq9 };
+              static final int[] SQH = { R.drawable.fm_sqh1, R.drawable.fm_sqh2, R.drawable.fm_sqh3, R.drawable.fm_sqh4, R.drawable.fm_sqh5, R.drawable.fm_sqh6, R.drawable.fm_sqh7, R.drawable.fm_sqh8, R.drawable.fm_sqh9 };
+              static final int[] DOT = { R.drawable.fm_dot1, R.drawable.fm_dot2, R.drawable.fm_dot3, R.drawable.fm_dot4, R.drawable.fm_dot5, R.drawable.fm_dot6, R.drawable.fm_dot7, R.drawable.fm_dot8, R.drawable.fm_dot9 };
+              static final int[] DOTH = { R.drawable.fm_doth1, R.drawable.fm_doth2, R.drawable.fm_doth3, R.drawable.fm_doth4, R.drawable.fm_doth5, R.drawable.fm_doth6, R.drawable.fm_doth7, R.drawable.fm_doth8, R.drawable.fm_doth9 };
+              static final int[] PW = { R.id.fm_pw0, R.id.fm_pw1, R.id.fm_pw2, R.id.fm_pw3, R.id.fm_pw4, R.id.fm_pw5, R.id.fm_pw6 };
+              static final int[] PB = { R.id.fm_pb0, R.id.fm_pb1, R.id.fm_pb2, R.id.fm_pb3, R.id.fm_pb4 };
+
+              static synchronized int next() { return ++gen; }
+
+              static void toggle(Context c, String kind) {
+                  if (running) { next(); running = false; FMExtras.refreshWidgets(c); return; }
+                  run(c, kind);
+              }
+
+              static void run(Context c, String kind) {
+                  final int my = next();
+                  running = true;
+                  FMExtras.refreshWidgets(c);
+                  try { runLoop(c, kind, my); } finally { if (gen == my) { running = false; FMExtras.refreshWidgets(c); } }
+              }
+
+              static void runLoop(Context c, String kind, int my) {
+                  List<String> s = FMWBase.seq(c);
+                  SharedPreferences p = FMExtras.xp(c);
+                  double sp = 1.0;
+                  try { sp = Double.parseDouble(p.getString("speed", "1.0")); } catch (Exception e) { }
+                  sp = Math.max(0.3, Math.min(4.0, sp));
+                  long on = (long) (420 / sp), gap = (long) (170 / sp);
+                  for (int i = 0; i < s.size(); i++) {
+                      if (gen != my) return;
+                      String t = s.get(i);
+                      if (!set(c, kind, t, true)) continue;
+                      try { Thread.sleep(on); } catch (Exception e) { }
+                      if (gen != my) return;
+                      set(c, kind, t, false);
+                      try { Thread.sleep(gap); } catch (Exception e) { }
+                  }
+              }
+
+              static int digit(String t) {
+                  if (t != null && t.length() == 1 && t.charAt(0) >= '1' && t.charAt(0) <= '9') return t.charAt(0) - '1';
+                  return -1;
+              }
+
+              static boolean set(Context c, String kind, String t, boolean on) {
+                  if ("all".equals(kind)) {
+                      boolean any = false;
+                      String[] ks = { "tracker", "dots", "piano", "calc" };
+                      for (int i = 0; i < ks.length; i++) any |= set(c, ks[i], t, on);
+                      return any;
+                  }
+                  try {
+                      AppWidgetManager wm = AppWidgetManager.getInstance(c);
+                      String cls = "tracker".equals(kind) ? "FMWTracker" : "dots".equals(kind) ? "FMWDots" : "calc".equals(kind) ? "FMWCalc" : "FMWPiano";
+                      int[] ids = wm.getAppWidgetIds(new ComponentName(c, "app.followme.game." + cls));
+                      if (ids == null || ids.length == 0) return false;
+                      RemoteViews rv;
+                      if ("tracker".equals(kind)) {
+                          int d = digit(t);
+                          if (d < 0) return false;
+                          rv = new RemoteViews(c.getPackageName(), R.layout.fm_w_tracker);
+                          rv.setInt(FMWBase.K[d], "setBackgroundResource", on ? SQH[d] : SQ[d]);
+                      } else if ("calc".equals(kind)) {
+                          int d = digit(t);
+                          if (d < 0) return false;
+                          rv = new RemoteViews(c.getPackageName(), R.layout.fm_w_calc);
+                          boolean sw = FMExtras.xp(c).getBoolean("calc_armed", false) && "swap".equals(FMExtras.xp(c).getString("calc_style", "swap"));
+                          rv.setInt(FMWCalc.DIG[d + 1], "setBackgroundResource", on ? SQH[d] : (sw ? SQ[d] : R.drawable.fm_ck));
+                      } else if ("dots".equals(kind)) {
+                          int d = digit(t);
+                          if (d < 0) return false;
+                          rv = new RemoteViews(c.getPackageName(), R.layout.fm_w_dots);
+                          rv.setImageViewResource(FMWBase.K[d], on ? DOTH[d] : DOT[d]);
+                      } else {
+                          rv = new RemoteViews(c.getPackageName(), R.layout.fm_w_piano);
+                          int w = "CDEFGAB".indexOf(t);
+                          int d = digit(t);
+                          if (t != null && t.length() == 1 && w >= 0) rv.setInt(PW[w], "setBackgroundResource", on ? R.drawable.fm_key_wh : R.drawable.fm_key_w);
+                          else if (d >= 0 && d < 5) rv.setInt(PB[d], "setBackgroundResource", on ? R.drawable.fm_key_bh : R.drawable.fm_key_b);
+                          else return false;
+                      }
+                      wm.partiallyUpdateAppWidget(ids, rv);
+                      return true;
+                  } catch (Throwable e) { return false; }
+              }
+          }
+          JAVA
           cat > "$X/widgets/FMWTracker.java" <<'JAVA'
           package app.followme.game;
 
@@ -1725,7 +3400,7 @@ jobs:
                   v.setOnClickPendingIntent(R.id.fm_seq, openPi(c, ""));
                   for (int i = 0; i < 9; i++) v.setOnClickPendingIntent(K[i], keyPi(c, "tracker", String.valueOf(i + 1)));
                   v.setOnClickPendingIntent(R.id.fm_del, keyPi(c, "tracker", "DEL"));
-                  v.setOnClickPendingIntent(R.id.fm_play, playPi(c, "tracker", "PLAY"));
+                  v.setOnClickPendingIntent(R.id.fm_play, keyPi(c, "tracker", "PLAY"));
                   v.setOnClickPendingIntent(R.id.fm_clr, keyPi(c, "tracker", "CLR"));
                   return v;
               }
@@ -1741,7 +3416,7 @@ jobs:
               @Override
               RemoteViews build(Context c) {
                   RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.fm_w_dots);
-                  for (int i = 0; i < 9; i++) v.setOnClickPendingIntent(K[i], playPi(c, "dots", String.valueOf(i + 1)));
+                  for (int i = 0; i < 9; i++) v.setOnClickPendingIntent(K[i], keyPi(c, "dots", String.valueOf(i + 1)));
                   return v;
               }
           }
@@ -1749,11 +3424,7 @@ jobs:
           cat > "$X/widgets/FMWPad.java" <<'JAVA'
           package app.followme.game;
 
-          import android.app.PendingIntent;
           import android.content.Context;
-          import android.content.Intent;
-          import android.os.Build;
-          import android.provider.Settings;
           import android.widget.RemoteViews;
 
           public class FMWPad extends FMWBase {
@@ -1761,19 +3432,7 @@ jobs:
               RemoteViews build(Context c) {
                   RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.fm_w_pad);
                   v.setTextViewText(R.id.fm_seq, seqText(c));
-                  boolean ov = false;
-                  try { ov = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(c); } catch (Throwable t) { }
-                  if (ov) {
-                      /* Tap = a borderless overlay opens exactly over the widget and takes raw swipes and multi-touch. */
-                      v.setViewVisibility(R.id.fm_zones, android.view.View.GONE);
-                      Intent i = new Intent(c, FMPadService.class);
-                      i.setAction("fm.pad.open");
-                      int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
-                      v.setOnClickPendingIntent(R.id.fm_seq, PendingIntent.getService(c, 5, i, fl));
-                  } else {
-                      /* No overlay permission: fall back to a 3x3 grid of tap zones. */
-                      for (int i = 0; i < 9; i++) v.setOnClickPendingIntent(K[i], keyPi(c, "pad", String.valueOf(i + 1)));
-                  }
+                  for (int i = 0; i < 9; i++) v.setOnClickPendingIntent(K[i], keyPi(c, "pad", String.valueOf(i + 1)));
                   return v;
               }
           }
@@ -1791,8 +3450,8 @@ jobs:
                   int[] w = { R.id.fm_pw0, R.id.fm_pw1, R.id.fm_pw2, R.id.fm_pw3, R.id.fm_pw4, R.id.fm_pw5, R.id.fm_pw6 };
                   String[] wt = { "C", "D", "E", "F", "G", "A", "B" };
                   int[] b = { R.id.fm_pb0, R.id.fm_pb1, R.id.fm_pb2, R.id.fm_pb3, R.id.fm_pb4 };
-                  for (int i = 0; i < 7; i++) v.setOnClickPendingIntent(w[i], playPi(c, "piano", wt[i]));
-                  for (int i = 0; i < 5; i++) v.setOnClickPendingIntent(b[i], playPi(c, "piano", String.valueOf(i + 1)));
+                  for (int i = 0; i < 7; i++) v.setOnClickPendingIntent(w[i], keyPi(c, "piano", wt[i]));
+                  for (int i = 0; i < 5; i++) v.setOnClickPendingIntent(b[i], keyPi(c, "piano", String.valueOf(i + 1)));
                   return v;
               }
           }
@@ -1808,376 +3467,165 @@ jobs:
               RemoteViews build(Context c) {
                   RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.fm_w_launcher);
                   v.setImageViewResource(R.id.fm_launch, c.getApplicationInfo().icon);
-                  v.setOnClickPendingIntent(R.id.fm_launch, openPi(c, "overlay"));
+                  v.setOnClickPendingIntent(R.id.fm_launch, openPi(c, ""));
                   return v;
               }
           }
           JAVA
-          cat > "$X/widgets/FMWPlay.java" <<'JAVA'
+          cat > "$X/widgets/FMWBar.java" <<'JAVA'
           package app.followme.game;
 
           import android.content.Context;
-          import android.media.AudioFormat;
-          import android.media.AudioManager;
-          import android.media.AudioTrack;
-          import android.speech.tts.TextToSpeech;
-          import android.speech.tts.UtteranceProgressListener;
+          import android.widget.RemoteViews;
+
+          /* Toolbar: play / pause, backspace, clear. Play flashes the sequence on any Follow Me widget that is on the screen. */
+          public class FMWBar extends FMWBase {
+              @Override
+              RemoteViews build(Context c) {
+                  RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.fm_w_bar);
+                  v.setTextViewText(R.id.fm_bp, FMWFlash.running ? "⏸" : "▶");
+                  v.setOnClickPendingIntent(R.id.fm_bp, keyPi(c, "bar", "PLAY"));
+                  v.setOnClickPendingIntent(R.id.fm_bb, keyPi(c, "bar", "DEL"));
+                  v.setOnClickPendingIntent(R.id.fm_bc, keyPi(c, "bar", "CLR"));
+                  return v;
+              }
+          }
+          JAVA
+          cat > "$X/widgets/FMWCalc.java" <<'JAVA'
+          package app.followme.game;
+
+          import android.content.Context;
+          import android.content.SharedPreferences;
+          import android.widget.RemoteViews;
+          import java.math.BigDecimal;
+          import java.math.MathContext;
+          import java.math.RoundingMode;
           import java.util.List;
-          import java.util.concurrent.CountDownLatch;
-          import java.util.concurrent.TimeUnit;
 
-          public class FMWPlay {
-              static volatile int gen = 0;
+          /* A working calculator. Hit the trigger key (double-tap =, or +/-, or .) and the same keys become a silent sequence tracker. */
+          public class FMWCalc extends FMWBase {
+              static final int[] DIG = { R.id.fm_c0, R.id.fm_c1, R.id.fm_c2, R.id.fm_c3, R.id.fm_c4, R.id.fm_c5, R.id.fm_c6, R.id.fm_c7, R.id.fm_c8, R.id.fm_c9 };
 
-              static void waitMs(long ms, int my) throws Exception {
-                  long end = System.currentTimeMillis() + ms;
-                  while (gen == my && System.currentTimeMillis() < end) Thread.sleep(40);
-              }
-
-              static double freq(String t, boolean piano) {
-                  if (piano) {
-                      if (t.equals("C")) return 261.63;
-                      if (t.equals("D")) return 293.66;
-                      if (t.equals("E")) return 329.63;
-                      if (t.equals("F")) return 349.23;
-                      if (t.equals("G")) return 392.00;
-                      if (t.equals("A")) return 440.00;
-                      if (t.equals("B")) return 493.88;
-                      if (t.equals("1")) return 277.18;
-                      if (t.equals("2")) return 311.13;
-                      if (t.equals("3")) return 369.99;
-                      if (t.equals("4")) return 415.30;
-                      if (t.equals("5")) return 466.16;
-                      return 0;
+              @Override
+              RemoteViews build(Context c) {
+                  SharedPreferences p = FMExtras.xp(c);
+                  boolean armed = p.getBoolean("calc_armed", false);
+                  boolean swap = "swap".equals(p.getString("calc_style", "swap"));
+                  int mach = p.getInt("mach", 1);
+                  RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.fm_w_calc);
+                  String disp;
+                  if (armed) {
+                      List<String> s = seq(c);
+                      StringBuilder sb = new StringBuilder();
+                      for (int i = Math.max(0, s.size() - 14); i < s.size(); i++) sb.append(s.get(i));
+                      disp = sb.length() == 0 ? "0" : sb.toString();
+                  } else disp = p.getString("calc_disp", "0");
+                  v.setTextViewText(R.id.fm_cdisp, disp);
+                  v.setViewVisibility(R.id.fm_cdot, armed && !swap ? android.view.View.VISIBLE : android.view.View.INVISIBLE);
+                  boolean tr = armed && swap;
+                  for (int i = 0; i < 10; i++) {
+                      v.setInt(DIG[i], "setBackgroundResource", tr && i > 0 ? FMWFlash.SQ[i - 1] : R.drawable.fm_ck);
+                      if (!(armed && i == 0)) v.setOnClickPendingIntent(DIG[i], keyPi(c, "calc", String.valueOf(i)));
                   }
-                  double[] f = { 261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 493.88, 523.25, 587.33 };
-                  try { int n = Integer.parseInt(t); if (n >= 1 && n <= 9) return f[n - 1]; } catch (Exception e) { }
-                  return 0;
+                  if (armed) v.setOnClickPendingIntent(DIG[0], openPi(c, "overlay"));
+                  v.setTextViewText(R.id.fm_c0, tr ? "⤢" : "0");
+                  v.setTextViewText(R.id.fm_cac, tr ? "CLR" : "AC");
+                  v.setTextViewText(R.id.fm_cdel, tr ? "⌫" : "del");
+                  v.setTextViewText(R.id.fm_cback, tr ? (FMWFlash.running ? "⏸" : "▶") : "◀");
+                  int[] ops = { R.id.fm_cdiv, R.id.fm_cmul, R.id.fm_csub, R.id.fm_cadd };
+                  String[] sym = { "÷", "×", "−", "+" };
+                  String[] tk = { "DIV", "MUL", "SUB", "ADD" };
+                  for (int i = 0; i < 4; i++) {
+                      v.setTextViewText(ops[i], tr ? "M" + (i + 1) : sym[i]);
+                      v.setInt(ops[i], "setBackgroundResource", tr && mach != i + 1 ? R.drawable.fm_cko_dim : R.drawable.fm_cko);
+                      v.setOnClickPendingIntent(ops[i], keyPi(c, "calc", tk[i]));
+                  }
+                  v.setInt(R.id.fm_ceq, "setBackgroundResource", armed && !swap ? R.drawable.fm_ckeq2 : R.drawable.fm_ckeq);
+                  v.setOnClickPendingIntent(R.id.fm_cac, keyPi(c, "calc", "AC"));
+                  v.setOnClickPendingIntent(R.id.fm_cpm, keyPi(c, "calc", "PM"));
+                  v.setOnClickPendingIntent(R.id.fm_cdel, keyPi(c, "calc", "DEL"));
+                  v.setOnClickPendingIntent(R.id.fm_cdot_k, keyPi(c, "calc", "DOT"));
+                  v.setOnClickPendingIntent(R.id.fm_cback, keyPi(c, "calc", "BACK"));
+                  v.setOnClickPendingIntent(R.id.fm_ceq, keyPi(c, "calc", "EQ"));
+                  return v;
               }
 
-              static void play(Context c, List<String> seq, String mode, double speed) throws Exception {
-                  if (seq.isEmpty() || "silent".equals(mode)) return;
-                  final int my = ++gen;
-                  double sp = speed <= 0 ? 1.0 : speed;
-                  int n = seq.size();
-                  int step = (int) Math.max(90.0, 520.0 / sp);
-                  if ("voice".equals(mode)) { voice(c, seq, sp, my); return; }
-                  boolean piano = false;
-                  for (int i = 0; i < n; i++) { char ch = seq.get(i).charAt(0); if (ch >= 'A' && ch <= 'G') piano = true; }
-                  int sr = 22050;
-                  int per = step * sr / 1000;
-                  short[] buf = new short[per * n];
-                  int on = per * 8 / 10;
-                  int ramp = Math.max(1, sr / 120);
-                  for (int k = 0; k < n; k++) {
-                      double f = freq(seq.get(k), piano);
-                      if (f <= 0) continue;
-                      for (int j = 0; j < on; j++) {
-                          double env = 1.0;
-                          if (j < ramp) env = (double) j / ramp;
-                          else if (on - j < ramp) env = (double) (on - j) / ramp;
-                          buf[k * per + j] = (short) (Math.sin(2 * Math.PI * f * j / sr) * 9000 * env);
+              /* returns true when play/pause was pressed in tracker mode */
+              static boolean press(Context c, String t) {
+                  SharedPreferences p = FMExtras.xp(c);
+                  boolean armed = p.getBoolean("calc_armed", false);
+                  String trig = p.getString("calc_trig", "eq2");
+                  long now = System.currentTimeMillis();
+                  if (("pm".equals(trig) && t.equals("PM")) || ("dot".equals(trig) && t.equals("DOT"))) {
+                      p.edit().putBoolean("calc_armed", !armed).apply();
+                      return false;
+                  }
+                  if ("eq2".equals(trig) && t.equals("EQ")) {
+                      long last = p.getLong("calc_eq", 0);
+                      if (now - last < 400) {
+                          p.edit().putBoolean("calc_armed", !armed).putLong("calc_eq", 0).apply();
+                          return false;
                       }
+                      p.edit().putLong("calc_eq", now).apply();
                   }
-                  AudioTrack at = new AudioTrack(AudioManager.STREAM_MUSIC, sr, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT, buf.length * 2, AudioTrack.MODE_STATIC);
-                  at.write(buf, 0, buf.length);
-                  at.play();
-                  waitMs((long) step * n + 150, my);
-                  at.stop();
-                  at.release();
+                  if (armed) {
+                      if (t.length() == 1 && t.charAt(0) >= '1' && t.charAt(0) <= '9') { FMWBase.apply(c, t, "tracker"); return false; }
+                      if (t.equals("AC")) { FMWBase.apply(c, "CLR", "tracker"); return false; }
+                      if (t.equals("DEL")) { FMWBase.apply(c, "DEL", "tracker"); return false; }
+                      if (t.equals("BACK")) return true;
+                      int m = t.equals("DIV") ? 1 : t.equals("MUL") ? 2 : t.equals("SUB") ? 3 : t.equals("ADD") ? 4 : 0;
+                      if (m > 0) { String o = p.getString("ops", ""); p.edit().putInt("mach", m).putString("ops", (o.length() == 0 ? "" : o + ",") + "m:" + m).apply(); }
+                      return false;
+                  }
+                  calc(p, t);
+                  return false;
               }
 
-              static void voice(Context c, List<String> seq, double sp, int my) throws Exception {
-                  final CountDownLatch init = new CountDownLatch(1);
-                  final boolean[] ok = { false };
-                  final TextToSpeech[] tts = new TextToSpeech[1];
-                  tts[0] = new TextToSpeech(c.getApplicationContext(), new TextToSpeech.OnInitListener() {
-                      public void onInit(int s) { ok[0] = s == TextToSpeech.SUCCESS; init.countDown(); }
-                  });
-                  init.await(3, TimeUnit.SECONDS);
-                  if (!ok[0]) { try { tts[0].shutdown(); } catch (Exception e) { } return; }
-                  final CountDownLatch done = new CountDownLatch(1);
-                  tts[0].setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                      public void onStart(String id) { }
-                      public void onDone(String id) { done.countDown(); }
-                      public void onError(String id) { done.countDown(); }
-                  });
-                  tts[0].setSpeechRate((float) Math.max(0.5, Math.min(2.0, sp)));
-                  StringBuilder sb = new StringBuilder();
-                  for (int i = 0; i < seq.size(); i++) { if (i > 0) sb.append(", "); sb.append(seq.get(i)); }
-                  tts[0].speak(sb.toString(), TextToSpeech.QUEUE_FLUSH, null, "fmw");
-                  for (int w = 0; w < 600 && gen == my && done.getCount() > 0; w++) done.await(100, TimeUnit.MILLISECONDS);
-                  if (gen != my) { try { tts[0].stop(); } catch (Exception e) { } }
-                  try { tts[0].shutdown(); } catch (Exception e) { }
+              static String fmt(BigDecimal b) {
+                  b = b.round(new MathContext(10, RoundingMode.HALF_UP)).stripTrailingZeros();
+                  String s = b.toPlainString();
+                  if (s.length() > 12) s = String.format(java.util.Locale.US, "%.5e", b.doubleValue());
+                  return s;
               }
-          }
-          JAVA
-          cat > "$X/widgets/FMWService.java" <<'JAVA'
-          package app.followme.game;
 
-          import android.app.Notification;
-          import android.app.NotificationChannel;
-          import android.app.NotificationManager;
-          import android.app.Service;
-          import android.content.Context;
-          import android.content.Intent;
-          import android.content.pm.ServiceInfo;
-          import android.os.Build;
-          import android.os.IBinder;
-
-          public class FMWService extends Service {
-              static int active = 0;
-
-              @Override
-              public IBinder onBind(Intent i) { return null; }
-
-              @Override
-              public int onStartCommand(Intent i, int flags, int startId) {
+              static String compute(String a, String b, String op) {
                   try {
-                      NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-                      if (Build.VERSION.SDK_INT >= 26) {
-                          NotificationChannel ch = new NotificationChannel("fm_play", "Widget playback", NotificationManager.IMPORTANCE_LOW);
-                          ch.setShowBadge(false);
-                          ch.setSound(null, null);
-                          nm.createNotificationChannel(ch);
-                      }
-                      Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, "fm_play") : new Notification.Builder(this);
-                      b.setSmallIcon(R.drawable.fm_bar_icon).setContentTitle("Follow Me").setContentText("Playing sequence").setOngoing(true).setShowWhen(false);
-                      if (Build.VERSION.SDK_INT >= 29) startForeground(4102, b.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
-                      else startForeground(4102, b.build());
-                  } catch (Throwable e) {
-                      stopSelf();
-                      return START_NOT_STICKY;
+                      BigDecimal x = new BigDecimal(a), y = new BigDecimal(b);
+                      if (op.equals("+")) return fmt(x.add(y));
+                      if (op.equals("-")) return fmt(x.subtract(y));
+                      if (op.equals("*")) return fmt(x.multiply(y));
+                      if (op.equals("/")) return y.signum() == 0 ? "Error" : fmt(x.divide(y, 12, RoundingMode.HALF_UP));
+                  } catch (Throwable e) { }
+                  return "Error";
+              }
+
+              static void calc(SharedPreferences p, String t) {
+                  String disp = p.getString("calc_disp", "0"), acc = p.getString("calc_acc", ""), op = p.getString("calc_op", "");
+                  boolean nw = p.getBoolean("calc_new", false);
+                  if (disp.equals("Error")) { disp = "0"; acc = ""; op = ""; nw = false; }
+                  if (t.length() == 1 && t.charAt(0) >= '0' && t.charAt(0) <= '9') {
+                      if (nw || disp.equals("0")) disp = t; else if (disp.length() < 12) disp += t;
+                      nw = false;
+                  } else if (t.equals("DOT")) {
+                      if (nw) { disp = "0."; nw = false; } else if (!disp.contains(".")) disp += ".";
+                  } else if (t.equals("PM")) {
+                      if (!disp.equals("0")) disp = disp.startsWith("-") ? disp.substring(1) : "-" + disp;
+                  } else if (t.equals("DEL") || t.equals("BACK")) {
+                      if (!nw) { disp = disp.length() > 1 ? disp.substring(0, disp.length() - 1) : "0"; if (disp.equals("-")) disp = "0"; }
+                  } else if (t.equals("AC")) {
+                      disp = "0"; acc = ""; op = ""; nw = false;
+                  } else if (t.equals("ADD") || t.equals("SUB") || t.equals("MUL") || t.equals("DIV")) {
+                      if (op.length() > 0 && !nw) { acc = compute(acc, disp, op); disp = acc; } else acc = disp;
+                      op = t.equals("ADD") ? "+" : t.equals("SUB") ? "-" : t.equals("MUL") ? "*" : "/";
+                      nw = true;
+                  } else if (t.equals("EQ")) {
+                      if (op.length() > 0) { disp = compute(acc, disp, op); op = ""; acc = ""; nw = true; }
                   }
-                  final Context c = getApplicationContext();
-                  final String t = i == null ? null : i.getStringExtra("t");
-                  final String k = i == null ? null : i.getStringExtra("k");
-                  synchronized (FMWService.class) { active++; }
-                  new Thread(new Runnable() {
-                      public void run() {
-                          try {
-                              if (FMWBase.apply(c, t, k)) FMWBase.playNow(c);
-                          } catch (Throwable e) {
-                          } finally {
-                              boolean last;
-                              synchronized (FMWService.class) { active--; last = active <= 0; }
-                              if (last) stopSelf();
-                          }
-                      }
-                  }).start();
-                  return START_NOT_STICKY;
-              }
-          }
-          JAVA
-          cat > "$X/widgets/FMPadService.java" <<'JAVA'
-          package app.followme.game;
-
-          import android.app.Service;
-          import android.content.Intent;
-          import android.graphics.PixelFormat;
-          import android.graphics.Rect;
-          import android.os.Build;
-          import android.os.IBinder;
-          import android.util.DisplayMetrics;
-          import android.view.Gravity;
-          import android.view.WindowManager;
-
-          public class FMPadService extends Service {
-              static FMPadOverlay view;
-              static WindowManager wm;
-
-              @Override
-              public IBinder onBind(Intent i) { return null; }
-
-              @Override
-              public int onStartCommand(Intent i, int flags, int startId) {
-                  try {
-                      hide();
-                      Rect r = i == null ? null : i.getSourceBounds();
-                      DisplayMetrics dm = getResources().getDisplayMetrics();
-                      int w, h, x, y;
-                      if (r != null && r.width() > 20 && r.height() > 20) {
-                          w = r.width(); h = r.height(); x = r.left; y = r.top;
-                      } else {
-                          w = (int) (170 * dm.density); h = w;
-                          x = (dm.widthPixels - w) / 2; y = (dm.heightPixels - h) / 2;
-                      }
-                      wm = (WindowManager) getSystemService(WINDOW_SERVICE);
-                      view = new FMPadOverlay(getApplicationContext(), this);
-                      int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
-                      WindowManager.LayoutParams lp = new WindowManager.LayoutParams(w, h, type,
-                          WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
-                          PixelFormat.TRANSLUCENT);
-                      lp.gravity = Gravity.TOP | Gravity.START;
-                      lp.x = x;
-                      lp.y = y;
-                      wm.addView(view, lp);
-                      view.arm();
-                  } catch (Throwable e) {
-                      stopSelf();
-                  }
-                  return START_NOT_STICKY;
-              }
-
-              static void hide() {
-                  try { if (view != null && wm != null) wm.removeView(view); } catch (Throwable e) { }
-                  view = null;
-              }
-
-              @Override
-              public void onDestroy() {
-                  hide();
-                  super.onDestroy();
-              }
-          }
-          JAVA
-          cat > "$X/widgets/FMPadOverlay.java" <<'JAVA'
-          package app.followme.game;
-
-          import android.app.Service;
-          import android.content.Context;
-          import android.graphics.Canvas;
-          import android.graphics.Color;
-          import android.graphics.Paint;
-          import android.graphics.drawable.GradientDrawable;
-          import android.os.Handler;
-          import android.os.Looper;
-          import android.util.TypedValue;
-          import android.view.Gravity;
-          import android.view.MotionEvent;
-          import android.widget.FrameLayout;
-          import android.widget.TextView;
-
-          /* Floating copy of the Pad widget. Swipes: left = delete, right = play, up = clear, down = close.
-             Taps: 3x3 zones = 1-9. Two-finger tap = play, three-finger tap = clear. Two or three finger swipe left = delete. */
-          public class FMPadOverlay extends FrameLayout {
-              final Context ctx;
-              final Service svc;
-              final TextView tv;
-              final Paint grid = new Paint();
-              final Handler h = new Handler(Looper.getMainLooper());
-              final Runnable idle = new Runnable() { public void run() { close(); } };
-              float cx0, cy0, cx, cy;
-              long t0;
-              int maxP;
-
-              FMPadOverlay(Context c, Service s) {
-                  super(c);
-                  ctx = c;
-                  svc = s;
-                  float d = c.getResources().getDisplayMetrics().density;
-                  GradientDrawable bg = new GradientDrawable();
-                  bg.setColor(Color.parseColor("#E6111827"));
-                  bg.setCornerRadius(16 * d);
-                  setBackground(bg);
-                  tv = new TextView(c);
-                  tv.setTextColor(Color.WHITE);
-                  tv.setGravity(Gravity.CENTER);
-                  tv.setPadding((int) (6 * d), (int) (6 * d), (int) (6 * d), (int) (6 * d));
-                  tv.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-                  try { tv.setAutoSizeTextTypeUniformWithConfiguration(10, 28, 1, TypedValue.COMPLEX_UNIT_SP); } catch (Throwable e) { tv.setTextSize(20); }
-                  addView(tv, new FrameLayout.LayoutParams(-1, -1));
-                  grid.setColor(Color.parseColor("#33FFFFFF"));
-                  grid.setStrokeWidth(d);
-                  setWillNotDraw(false);
-                  refresh();
-              }
-
-              void arm() { h.removeCallbacks(idle); h.postDelayed(idle, 10000); }
-
-              void refresh() { tv.setText(FMWBase.seqText(ctx)); }
-
-              void close() {
-                  h.removeCallbacks(idle);
-                  FMPadService.hide();
-                  try { svc.stopSelf(); } catch (Throwable e) { }
-              }
-
-              @Override
-              protected void dispatchDraw(Canvas c) {
-                  super.dispatchDraw(c);
-                  int w = getWidth(), hh = getHeight();
-                  c.drawLine(w / 3f, 0, w / 3f, hh, grid);
-                  c.drawLine(2 * w / 3f, 0, 2 * w / 3f, hh, grid);
-                  c.drawLine(0, hh / 3f, w, hh / 3f, grid);
-                  c.drawLine(0, 2 * hh / 3f, w, 2 * hh / 3f, grid);
-              }
-
-              @Override
-              public boolean onInterceptTouchEvent(MotionEvent e) { return true; }
-
-              void centroid(MotionEvent e, boolean skipUp) {
-                  float sx = 0, sy = 0;
-                  int n = 0;
-                  for (int i = 0; i < e.getPointerCount(); i++) {
-                      if (skipUp && i == e.getActionIndex()) continue;
-                      sx += e.getX(i); sy += e.getY(i); n++;
-                  }
-                  if (n > 0) { cx = sx / n; cy = sy / n; }
-              }
-
-              @Override
-              public boolean onTouchEvent(MotionEvent e) {
-                  int a = e.getActionMasked();
-                  if (a == MotionEvent.ACTION_OUTSIDE) { close(); return true; }
-                  arm();
-                  if (a == MotionEvent.ACTION_DOWN) {
-                      t0 = e.getEventTime();
-                      maxP = 1;
-                      centroid(e, false);
-                      cx0 = cx; cy0 = cy;
-                  } else if (a == MotionEvent.ACTION_POINTER_DOWN) {
-                      if (e.getPointerCount() > maxP) maxP = e.getPointerCount();
-                      centroid(e, false);
-                  } else if (a == MotionEvent.ACTION_MOVE) {
-                      centroid(e, false);
-                  } else if (a == MotionEvent.ACTION_POINTER_UP) {
-                      centroid(e, true);
-                  } else if (a == MotionEvent.ACTION_UP) {
-                      finish(e.getEventTime() - t0);
-                  } else if (a == MotionEvent.ACTION_CANCEL) {
-                      maxP = 0;
-                  }
-                  return true;
-              }
-
-              void finish(long dur) {
-                  if (maxP <= 0) return;
-                  float dx = cx - cx0, dy = cy - cy0;
-                  float dist = (float) Math.sqrt(dx * dx + dy * dy);
-                  float thr = 0.16f * Math.min(getWidth(), getHeight());
-                  String act = null;
-                  if (dist < thr) {
-                      if (dur > 700) return;
-                      if (maxP == 1) {
-                          int col = Math.max(0, Math.min(2, (int) (cx0 / (getWidth() / 3f))));
-                          int row = Math.max(0, Math.min(2, (int) (cy0 / (getHeight() / 3f))));
-                          act = String.valueOf(row * 3 + col + 1);
-                      } else if (maxP == 2) act = "PLAY";
-                      else act = "CLR";
-                  } else if (Math.abs(dx) > Math.abs(dy)) {
-                      act = dx < 0 ? "DEL" : "PLAY";
-                  } else {
-                      if (dy < 0) act = "CLR";
-                      else { close(); return; }
-                  }
-                  run(act);
-              }
-
-              void run(final String act) {
-                  boolean play = FMWBase.apply(ctx, act, "pad");
-                  refresh();
-                  if (play) {
-                      new Thread(new Runnable() {
-                          public void run() { try { FMWBase.playNow(ctx); } catch (Throwable e) { } }
-                      }).start();
-                  }
+                  p.edit().putString("calc_disp", disp).putString("calc_acc", acc).putString("calc_op", op).putBoolean("calc_new", nw).apply();
               }
           }
           JAVA
           cat > "$X/widgets.xml" <<'XML'
-              <service android:name=".FMWService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
-              <service android:name=".FMPadService" android:exported="false" />
               <receiver android:name=".FMWTracker" android:exported="true" android:label="Follow Me tracker">
                   <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
                   <meta-data android:name="android.appwidget.provider" android:resource="@xml/fm_wi_tracker" />
@@ -2194,16 +3642,25 @@ jobs:
                   <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
                   <meta-data android:name="android.appwidget.provider" android:resource="@xml/fm_wi_pad" />
               </receiver>
-              <receiver android:name=".FMWLauncher" android:exported="true" android:label="Follow Me pop-up">
+              <receiver android:name=".FMWLauncher" android:exported="true" android:label="Follow Me">
                   <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
                   <meta-data android:name="android.appwidget.provider" android:resource="@xml/fm_wi_launcher" />
+              </receiver>
+              <receiver android:name=".FMWBar" android:exported="true" android:label="Follow Me toolbar">
+                  <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+                  <meta-data android:name="android.appwidget.provider" android:resource="@xml/fm_wi_bar" />
+              </receiver>
+              <receiver android:name=".FMWCalc" android:exported="true" android:label="Follow Me calculator">
+                  <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+                  <meta-data android:name="android.appwidget.provider" android:resource="@xml/fm_wi_calc" />
               </receiver>
           XML
           cat > "$X/gen_res.py" <<'PYGEN'
           import os, sys
           groups = sys.argv[1].split()
           R = 'app/src/main/res'
-          for d in ('layout', 'drawable', 'xml'):
+          PREV = {'dots': 'iVBORw0KGgoAAAANSUhEUgAAANwAAADcCAMAAAAshD+zAAAAwFBMVEURGCcUuKY7gvYixV5jZvGoVffvRETsSJn5cxbqswgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACZidJGAAAAQHRSTlP/////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWTU7mwAAA6tJREFUeNrt2tmuozAQhGHv2/s/8CyaM2QBTFxpyW7qv0fJd4foMu08M3W9P7+q64rQLC479RkFtEOeUUE74BkltF2e0WN71xlFtjedUUR74xldtmedUWZ70hlttkedUWd70Bl9tk13C5wxCnVGo+1HZ1Ta/un044zRqbuOS1sDv1W2Bp6uW5/iPpMN+Mpro7JPfBdxab9R2Ue+ut9l3BjtIq8cN067xruASwnRlYLoakV0fVxKiK4URFcrpPuDA2gdXuk3TrvAO8elhOhKQXS1wrpTXEqIrhREVyuuO8OlhOhKQXS1fkGnHIfbdnWlILpav6L7hm1HVwqiq1VWlxKiKwXR1Sqs04xLCdGVguhqFdYRtyguJURXCqKrVVhH3KK4lBBdKYiuVmEdccQRRxxxxBFH3Hw4vjgTNyOOnxmImxHHj7LL4lTfCnRfeRTc526LW/4m/gXdvGsGXDfxDgXlzbwgQnVTb79A3dyrPYg3+d4S8Jnpl7KjPrPAxpkxxhhjt8hvDTxttwaedluysgGffW1UJuDz+43KPvK5/YRpF3n2uHHa13jeIzprEZ1zsjrvEZ21iM45UZ3vN07r8Fw/aduJzlpE55yszntEZy2ic05W5z2isxbROSes04zzHtFZi+ick9V5j+isRXTOyeq8R3TWIjrnhHWacd4jOmsRnXPCOuIWxXmP6KxFdM4J64hbFOc9orMW0TknrCOOOOKII4444oibD8cXZ+JmxPEzA3Ez4vhRdlmc6luB7isPj4/r4lTfxHWvGXTvUHQviJRvv3Sv9nTvLZUvZbVvnBljjDG2bmFr4Om4NfB03pKVDfjia6MyAV/Yb1T2kS/vJ0y7yIvHjdO+xgsB0cWI6HKW1YWA6GJEdDmL6kK/cVqHl/tJ2050MSK6nGV1ISC6GBFdzrK6EBBdjIguZ2GdZlwIiC5GRJezrC4ERBcjostZVhcCoosR0eUsrNOMCwHRxYjochbWEbcoLgREFyOiy1lYR9yiuBAQXYyILmdhHXHEEUccccQRR9x8OL44Ezcjjp8ZiJsRx4+yy+JU3wp0X3l4fFwXp+Am3vSuGdopbvEdSge39oKoi1t5+9XHLbza+41rWveW7RJu0aXsZdyKG+e/uGZU1m6Aa0ptN8A1nbY74JpK2w+uabT9xzWFtpvgmj7bA66psz3imjbbE64psz3jmi7bC2513iumKdK1Hq7pse3gVuXtQVpTwdtntKaAd4Rohy0uO8ctIOz8+V9osbE1wpoL9gAAAABJRU5ErkJggg==', 'tracker': 'iVBORw0KGgoAAAANSUhEUgAAANwAAAFoCAMAAAALqGVkAAAAwFBMVEXgpOar3OWrr+Xw4d7vZan526djm/e3c/jxzVyeoada0KX3oprzoCz6nVzuwTc0wrJy1MlzdvL5eyMmva1HzniS4q/ycHARGCc3QVFjZvHvRETqswgUuKb5cxYixV7sSJk7gvaoVff+/v4AAADs6u9CSVciKTfT1djHyc1SWWSmqa4bIjAzOUaPk5tkaXRtc3yztruXnKNcYm7Y4+p1eoOFiZEqMD4mxmLW3Orz1/P71dRMUVz6llB9gYnxXl5Ki/Zum/vPAAAAQHRSTlP//////////////////////////////////////////////wD/////////////////////////////////////eDhA4QAAC0ZJREFUeNrt3Wl7ojoUAGDUaveZztwFWncWQcWlSjt2Or39///qEgRECFsSS4jnfJgFaobXJCeBhGckLTtkriPn4qW6uooIpZrLMn2SALRUniQELYUnCULD8iRxbEmdJJAtoZMEoiV4kli2Y50kmO1IJ4lmi+ok4WwRnSSe7aA7C5wsC6iTRLQFOklIm68THyfLYuqEx8myoDrRcbIsqg5w9cXJwgbgAAe4r8bJAgfgAAc4wAEOcIADHOAABzjAAQ5wgAPciXGKs9ZVNyax4/ZyZron9PU0dmK+2Z9oOhNMcQYqS309OvahhmF9KW4a/LOxK50fLqg5PzozC0/oRrI8s2Y4dZ2CU/VEcS8qVzjzeTPF456N+WTlXZIdPfM8m9rzyXSHTsSbrK2m4eyqEoqBw633Bzydg/nQOzqxjB203GquAS6IV3TuJQ2nHB9zUD+sEc7GVZAsTza7RGf0fnZj43FuotEtZ84X7gVzbuWnk0XsZ5uIa2clFFx+rQ6noFNxhI8zV8eHl17ry8Sp+oQfnKHj0vcquNTZUUvVvcyDwTmzpeLmV28IfOYG5yUNC9dRXjdmfChwxz9TxuKCBIy+qR0vuA1mfnKoqHjVuZduZOLkZ3SKE9wq0fLiY9pRi9XVaFzzjfvI7iKT+MQsF+c1S5ML3CJl9F5ajvEq++nBKYKzzYU3YTPT5gMnwynRK5rHKgaXFVeR47t5yqj/iptwotjO64KzbLkkzrJlrnHy+8LauqOxOZumz9eOs6XtrNHt7W62gccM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', 'piano': 'iVBORw0KGgoAAAANSUhEUgAAAWgAAADcCAMAAABqF8swAAAAwFBMVEX4+foRERERGCeco69rcoAAAADV1tdsbG0lJSXo6OmXl5hHR0ekpaaJiYpWVlZ3eHi2trfIyck0NDQ/QEC/wMDf4OAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXAenUAAAAQHRSTlP//////wD/////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAkRcksgAABHFJREFUeNrt3G1zojAUhuFI5R1R6e7//6tLsFSUBE6ABLa986WdaQ85zyUkyIyqeHpEDOGYgVQYh9FWKIexVjCHoVYwh6FWMIehVjiHkVY4h5FWMIehVjiHkVY4h5FWOIeRVjiHkVY4h5EGOjA0Ip6l1dj5Y3KcbWOzgm68Nrt3S6syDKHFmexT2iZ1LhhT797SygxG6PavamKczyfbOJ83KfgaA+ndW1qb4Qk9dFYLQ5kndS4YtnmQltZnGEOvCWWa1Llg3OXuLW2QoYeOgPabIXqHngkVuMmuy/1bWp+hh46A9g0dAQ30z4OOgPYPHQENNNBAA31k6AjoENAR0EADDTTQQAMNNNBAAw000EADDTTQQAMNNNBAAw000EADDTTQQAMNNNBAAw000EADDTTQQAMNNNBAAw000EADDTTQQAMNNNBAAw000EADDTTQQAMNNNBAAw000EADDTTQQAMNNNBAAw000EADDTTQQAMNNNBAAw000EADDTTQQAMNNNBAAw000EADDTTQQAMNNNBAAw000EADDTTQQAMNNNBAbws9PalpSucCV+gALa3OsAB6alLzlM4FrtABWlqbYQl0O6l1bFTgCh2gpZUZFkEr5ykX9yiFDtDSugzLoJ0ZKAAaaKBxAxpooIEGGmjcgAYaaKCBBho3oIEGGmiggQYaaKCBBhpooIEGGmiggQYaaKCBBhpooIEGGmiggQYaaKCBBtoDdFFnp1NTF7lgzuTxedKsvN6FTSbPT6F6KmhHpSNkTSrKoEetD58IofuOmvS2AvqW9bEKhznbkeZHgf7zHUGUoR15988XR2jD8eXQN31+VrlKbmklnDNV+T1tf5Zit9TlOnUu6CIUSdtVUVcy6OJxXTpAtx3d9euZL4TO9SWXyFN9K1zaX66HgNYRTonbkls+zs+7W+irqUQIfbFcQbPQqhm/vPtAT0WwQOspruZp5qCThdCl49nwVNCzVkeAnopggdavTVIb146ZpaNZukZnpi1HBF2NT6SZvS113QxlBVMRLNCNFtMBbo6b4WeyFNqyJQihr0eA7iNkphsV4wz3rnV951EHu+sIc0Z7XTr6CHLor02ttN1EWELrxWZ8DfyuNfpv91sqhM4e10BhOkOnQhuvAe93HdmR7joKF+jb4CuTSqfQJ8Nu+Lvuox8RhNDp8MupEsczugz6zlAd752hjlCKoPPv4yeGy3lujb78D8867n6gBxEk0NVzc2nGS8FM6DL807vE/emdL+ivCFmZVoIM9XNzMbynnoLOyoLn0Tz4Bxo3oIGmAOj9oWOgQ0DHQAMNNNBAHxk6Bto/dAw00D8POgbaN3QMdFDoRdKPI1AgdAY6KPQC6f7+kAKZ8zt0e4wP0QE+KBAXDKBfpSWDAnFBPIR+fSPuMCMFcwXxK3QcMbyMGOidoJH26jyARtqn8xAaaY/OL9BI+3N+hUbam/MbNNSemMfQSPtxHkMj7cXZAA21B2YzNNSbM9ugod6Y2Q6N9ZbK09Bob2TcjX/aazAffE1cyAAAAABJRU5ErkJggg==', 'pad': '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', 'launcher': 'iVBORw0KGgoAAAANSUhEUgAAAHgAAAB4CAMAAAAOusbgAAAAwFBMVEURGCdPRuUAAAD///8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADrVMk7AAAAQHRSTlP//wD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWVVCSQAAAaRJREFUeNrl21GOgzAMRVEb73/P8zOjUkEgCX6+7cQL4AgJhcR5tu26bLruHqwwe3QTqpe2idkmbXK2QVsBe0pbjXuUrcg9yFbEHmirc99lK3TfZKt097KVujvZat2XjMNmxbJVu3+ylbu/Mgub1cuTsO9rGn6CzuETsLdrGE5RB+0h2HsqH/be6oaT3V65D/axSoPd0+Uu2D1f7oB9rm5hkTuxkCa5D2V3SKZgd0Z2Z2R3SD59VOjh80dFhFj2JiyWL+AROu3Lihiks+EQwX4Ld9P5cGBwH520aEUM0xo4MPiezvk9RIzTOjgw+JqWwld0yg4glPIk3KblcGBwg66AT+kaODD4SP/zN17rq15s5dL+JaTuF/2PqR1IxW5Pu8v8hn112RlGfHb67NNi7clc3RHgeiBY14frc2GdPa6XyXVvsX4116Ff8DJEee+0MTdt4N3i596mgvfHohvzjcgIoKkILgey1Sdf4KzPaLzp+bqM57kWzOxx8UguELpg9paLOXPBbi7KzoX3uXEFbkADHEnhhnC4sSNw0AocLQOH6eTjgz/biiOc67CDZQAAAABJRU5ErkJggg==', 'bar': 'iVBORw0KGgoAAAANSUhEUgAAANwAAABQCAMAAABF9usQAAAAwFBMVEU3QVERGCcAAAD9/f1RWmhwd4Lm5+mUmqJdZXKDiZPT1diOk5x6gYzHyc5ianaboKhDTFtHUF/c3eCorLNrc36usrm3u8G8wMUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACoN7UdAAAAQHRSTlP//wD///////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAzPdLzgAAAqRJREFUeNrt3GuXgiAQBuAx6GJmtmvt/v9/urKmIMhlxI4yypdOfXib52SMGQgH98hWPTzFQ6quECEkLnP6gADNygMSNAsPiNBGeUDHZuqAkM3QASGawQNatqEOiNkGOqBmU3UwaoPwYX2P5TJM3KREa23LZthxAPGVLZyh4yIijdKWzxjiIjMHla0hQ8VFZyqVrSNjI7gZMvvUtWToOID41LVk9LiMIi7bAG4m23/qWjJa3Y5LF5dRxWU7LrowfrQOnjruwuzjnDjOZfswLvs0Tthy/hQQLkfN2OnOcTj1EP56hJx/e3DlMRInbLf3o8wqGltTKwqXs1zavq+PeBxj12MMrrMNdW8bCncXR0BvY+x3Dlw4byRD2lRdZ8N9clWvE7YTnwcXyjMzVJvU9TYcrtd5bFhcGM/IGNo6XS5LQ86Wrc5nw+NCeHqGbmtfeSmlYVuB0BU+2xRcw3uicKbt3fNkaeg+V7FhwHw4H0/LKBkrR6s7w2Qc1H7bVJybp2U8rozVRq9i6ueJxonvG1P63bw4F0/PMHViLrkpOiyutfl0EbiGxwNnS13XzpPKdxGJa+fJyqeLwZWX4D431HU9QOpwuK4H+HTTceUdc4ai6mR/63UonOxvHt1UnIM2XpjUKb2712Fwau9266bhnDRLYUL30mztWfANh+MnJaDRFbPiPDRbYUL3U4j+VBdy/DTPqwJ1WPJSmciqYs7D0kuzFiZ0i/wSz3yXGcJp9sJcukWvoYTTEry0F05LERdMSxB3T/uK8/4vz45bI+5AE7eFP/xJL9WgjTvQW0G0lYVtB2q40cWkRNZbWpYBk1gpu6k1zjG6ta1O92yaSHpfwfa2u9DeqER7ixntzYHEt3XS3pBLeys18U3wxG9fQPzGEyRuGfIHf0ky7Q6677kAAAAASUVORK5CYII=', 'calc': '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'}
+          for d in ('layout', 'drawable', 'xml', 'values'):
               os.makedirs(os.path.join(R, d), exist_ok=True)
           NS = 'xmlns:android="http://schemas.android.com/apk/res/android"'
           def w(path, text):
@@ -2221,8 +3678,8 @@ jobs:
               return '<LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="%s" android:orientation="horizontal">%s</LinearLayout>' % (wt, ''.join(children))
           def root(children, extra=''):
               return '<LinearLayout %s android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="6dp" android:background="@drawable/fm_w_bg"%s>%s</LinearLayout>' % (NS, extra, ''.join(children))
-          SEQ = ('<TextView android:id="@+id/fm_seq" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="%s" android:gravity="%s" '
-                 'android:padding="4dp" android:text="" android:textColor="#FFFFFF" android:textStyle="bold" android:autoSizeTextType="uniform" '
+          SEQ_T = ('<TextView android:id="@+id/fm_seq" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="%s" android:gravity="%s" '
+                 'android:padding="4dp" android:text="%s" android:textColor="#FFFFFF" android:textStyle="bold" android:autoSizeTextType="uniform" '
                  'android:autoSizeMinTextSize="10sp" android:autoSizeMaxTextSize="28sp" android:autoSizeStepGranularity="1sp"/>')
           COL = ['#EF4444', '#F97316', '#EAB308', '#22C55E', '#14B8A6', '#3B82F6', '#6366F1', '#A855F7', '#EC4899']
           if 'core' in groups:
@@ -2234,28 +3691,75 @@ jobs:
           if 'widgets' in groups:
               w('drawable/fm_w_bg.xml', shape('#E6111827', 16))
               w('drawable/fm_btn.xml', shape('#FF374151', 8))
-              w('drawable/fm_zone.xml', shape('#00000000', 0, '#33FFFFFF'))
+              w('drawable/fm_zone.xml', shape('#00000000', 0, '#77FFFFFF'))
               w('drawable/fm_key_w.xml', shape('#FFF9FAFB', 6, '#FF9CA3AF'))
+              w('drawable/fm_key_wh.xml', shape('#FFFDE68A', 6, '#FFF59E0B'))
               w('drawable/fm_key_b.xml', shape('#FF111111', 6, '#FF6B7280'))
+              w('drawable/fm_key_bh.xml', shape('#FFF59E0B', 6, '#FFFDE68A'))
+              def circ(r):
+                  return 'M50,50m-%d,0a%d,%d 0 1,0 %d,0a%d,%d 0 1,0 -%d,0' % (r, r, r, 2 * r, r, r, 2 * r)
+              def vec(paths):
+                  return '<vector %s android:width="100dp" android:height="100dp" android:viewportWidth="100" android:viewportHeight="100">%s</vector>' % (NS, ''.join('<path android:fillColor="%s" android:pathData="%s"/>' % p for p in paths))
               for i, c in enumerate(COL, 1):
-                  w('drawable/fm_c%d.xml' % i, oval(c))
                   w('drawable/fm_sq%d.xml' % i, shape(c, 8))
+                  w('drawable/fm_sqh%d.xml' % i, shape('#FFFFFFFF', 8, c).replace('android:width="1dp"', 'android:width="4dp"'))
+                  w('drawable/fm_dot%d.xml' % i, vec([(c, circ(44))]))
+                  w('drawable/fm_doth%d.xml' % i, vec([(c, circ(49)), ('#FFFFFFFF', circ(33))]))
+              SAMPLE = '1 2 3 4 5&#10;6 7 8 9 1&#10;2 3'
+              seqt = lambda wt, gr, txt='': SEQ_T % (wt, gr, txt)
               keys = lambda r: row([tv('fm_k%d' % (r * 3 + j + 1), str(r * 3 + j + 1), 'fm_sq%d' % (r * 3 + j + 1), size='15sp') for j in range(3)], '1.5')
               ctrl = row([tv('fm_del', '⌫', 'fm_btn'), tv('fm_play', '▶', 'fm_btn'), tv('fm_clr', '✕', 'fm_btn')], '1.2')
-              w('layout/fm_w_tracker.xml', root([SEQ % ('5', 'center_vertical')] + [keys(r) for r in range(3)] + [ctrl]))
-              dots = [row([tv('fm_k%d' % (r * 3 + j + 1), '', 'fm_c%d' % (r * 3 + j + 1), m='5dp') for j in range(3)]) for r in range(3)]
+              w('layout/fm_w_tracker.xml', root([seqt('5', 'center_vertical', SAMPLE)] + [keys(r) for r in range(3)] + [ctrl]))
+              def dot(n):
+                  return '<ImageView android:id="@+id/fm_k%d" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="3dp" android:scaleType="fitCenter" android:src="@drawable/fm_dot%d"/>' % (n, n)
+              dots = [row([dot(r * 3 + j + 1) for j in range(3)]) for r in range(3)]
               w('layout/fm_w_dots.xml', root(dots))
-              wh = ''.join(tv('fm_pw%d' % i, 'CDEFGAB'[i], 'fm_key_w', size='13sp', color='#111111', m='1dp') for i in range(7))
-              sp = lambda x: '<TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="%s" android:text=""/>' % x
-              bl = sp('0.5') + tv('fm_pb0', '', 'fm_key_b', m='1dp') + tv('fm_pb1', '', 'fm_key_b', m='1dp') + sp('1') + tv('fm_pb2', '', 'fm_key_b', m='1dp') + tv('fm_pb3', '', 'fm_key_b', m='1dp') + tv('fm_pb4', '', 'fm_key_b', m='1dp') + sp('0.5')
-              w('layout/fm_w_piano.xml', root([row([bl], '1'), row([wh], '1.4')]))
-              zones = '<LinearLayout android:id="@+id/fm_zones" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_margin="6dp" android:orientation="vertical">%s</LinearLayout>' % ''.join(
+              # piano: white keys full height, black keys overlay the top 60% centered on the white-key boundaries
+              def kv(i, bg, wt, txt='', color='#111111', size='13sp', m='1dp'):
+                  return tv(i, txt, bg, wt=wt, size=size, color=color, m=m)
+              wh = ''.join(kv('fm_pw%d' % i, 'fm_key_w', '1', 'CDEFGAB'[i]) for i in range(7))
+              sp = lambda x: '<TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="%s"/>' % x
+              blk = lambda i: tv('fm_pb%d' % i, '', 'fm_key_b', wt='0.6', m='0dp')
+              bl = sp('0.7') + blk(0) + sp('0.4') + blk(1) + sp('1.4') + blk(2) + sp('0.4') + blk(3) + sp('0.4') + blk(4) + sp('0.7')
+              piano_in = '<FrameLayout android:layout_width="match_parent" android:layout_height="match_parent"><LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal">%s</LinearLayout><LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"><LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="6" android:orientation="horizontal">%s</LinearLayout><TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="4"/></LinearLayout></FrameLayout>' % (wh, bl)
+              w('layout/fm_w_piano.xml', '<FrameLayout %s android:layout_width="match_parent" android:layout_height="match_parent" android:padding="6dp" android:background="@drawable/fm_w_bg">%s</FrameLayout>' % (NS, piano_in))
+              zones = '<LinearLayout android:id="@+id/fm_zones" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_margin="4dp" android:orientation="vertical">%s</LinearLayout>' % ''.join(
                   row([tv('fm_k%d' % (r * 3 + j + 1), '', 'fm_zone', m='0dp') for j in range(3)]) for r in range(3))
-              seqp = SEQ.replace('android:layout_height="0dp" android:layout_weight="%s"', 'android:layout_height="match_parent"')
-              w('layout/fm_w_pad.xml', '<FrameLayout %s android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/fm_w_bg">%s%s</FrameLayout>' % (NS, seqp % 'center', zones))
-              w('layout/fm_w_launcher.xml', '<FrameLayout %s android:layout_width="match_parent" android:layout_height="match_parent" android:padding="4dp" android:background="@drawable/fm_w_bg"><ImageView android:id="@+id/fm_launch" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"/></FrameLayout>' % NS)
-              for name, cw, ch, tw, th, lay in (('tracker', 110, 180, 2, 3, 'fm_w_tracker'), ('dots', 110, 110, 2, 2, 'fm_w_dots'), ('piano', 180, 110, 3, 2, 'fm_w_piano'), ('pad', 110, 110, 2, 2, 'fm_w_pad'), ('launcher', 40, 40, 1, 1, 'fm_w_launcher')):
-                  w('xml/fm_wi_%s.xml' % name, '<appwidget-provider %s android:minWidth="%ddp" android:minHeight="%ddp" android:targetCellWidth="%d" android:targetCellHeight="%d" android:minResizeWidth="%ddp" android:minResizeHeight="%ddp" android:resizeMode="horizontal|vertical" android:updatePeriodMillis="0" android:initialLayout="@layout/%s" android:widgetCategory="home_screen"/>' % (NS, cw, ch, tw, th, min(cw, 40), min(ch, 40), lay))
+              seqp = (SEQ_T % ('1', 'center', SAMPLE)).replace('android:layout_height="0dp" android:layout_weight="1"', 'android:layout_height="match_parent"')
+              w('layout/fm_w_pad.xml', '<FrameLayout %s android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/fm_w_bg">%s%s</FrameLayout>' % (NS, seqp, zones))
+              w('layout/fm_w_launcher.xml', '<FrameLayout %s android:layout_width="match_parent" android:layout_height="match_parent" android:padding="4dp" android:background="@drawable/fm_w_bg"><ImageView android:id="@+id/fm_launch" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="6dp" android:scaleType="fitCenter" android:src="@drawable/fm_bar_icon"/></FrameLayout>' % NS)
+              w('drawable/fm_ck.xml', shape('#FF2B3A4A', 12))
+              w('drawable/fm_cko.xml', shape('#FFF59E0B', 12))
+              w('drawable/fm_cko_dim.xml', shape('#FF6B4A12', 12))
+              w('drawable/fm_ckeq.xml', shape('#FF4A6A8A', 12))
+              w('drawable/fm_ckeq2.xml', shape('#FF547696', 12))
+              w('drawable/fm_ckg.xml', shape('#FF6B7280', 12))
+              w('drawable/fm_lcd.xml', shape('#FF222F3E', 14))
+              ck = lambda i, t, bg='fm_ck', sz='18sp': tv(i, t, bg, size=sz, m='3dp')
+              lcd = ('<FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.25" android:layout_margin="3dp" android:background="@drawable/fm_lcd">'
+                     '<TextView android:id="@+id/fm_cdisp" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="end|bottom" android:padding="10dp" android:text="0" android:textColor="#D1D5DB" '
+                     'android:fontFamily="monospace" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="14sp" android:autoSizeMaxTextSize="40sp" android:autoSizeStepGranularity="1sp"/>'
+                     '<TextView android:id="@+id/fm_cdot" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="top|start" android:layout_margin="7dp" android:text="●" android:textColor="#3B82F6" android:textSize="7sp" android:visibility="invisible"/>'
+                     '</FrameLayout>')
+              r1 = row([ck('fm_cac', 'AC', 'fm_ckg'), ck('fm_cpm', '±'), ck('fm_cdel', 'del', sz='15sp'), ck('fm_cdiv', '÷', 'fm_cko')])
+              r2 = row([ck('fm_c7', '7'), ck('fm_c8', '8'), ck('fm_c9', '9'), ck('fm_cmul', '×', 'fm_cko')])
+              r3 = row([ck('fm_c4', '4'), ck('fm_c5', '5'), ck('fm_c6', '6'), ck('fm_csub', '−', 'fm_cko')])
+              r4 = row([ck('fm_c1', '1'), ck('fm_c2', '2'), ck('fm_c3', '3'), ck('fm_cadd', '+', 'fm_cko')])
+              r5 = row([ck('fm_c0', '0'), ck('fm_cdot_k', '.'), ck('fm_cback', '◀'), ck('fm_ceq', '=', 'fm_ckeq')])
+              w('layout/fm_w_calc.xml', root([lcd, r1, r2, r3, r4, r5]))
+              w('layout/fm_w_bar.xml', root([row([tv('fm_bp', '▶', 'fm_btn', size='22sp', m='3dp'), tv('fm_bb', '⌫', 'fm_btn', size='22sp', m='3dp'), tv('fm_bc', '✕', 'fm_btn', size='22sp', m='3dp')])]))
+              import base64
+              os.makedirs(os.path.join(R, 'drawable-nodpi'), exist_ok=True)
+              for pn in ('tracker', 'dots', 'piano', 'pad', 'launcher', 'bar', 'calc'):
+                  if pn in PREV:
+                      open(os.path.join(R, 'drawable-nodpi/fm_prev_%s.png' % pn), 'wb').write(base64.b64decode(PREV[pn]))
+              for name, cw, ch, tw, th, lay in (('tracker', 110, 180, 2, 3, 'fm_w_tracker'), ('dots', 110, 110, 2, 2, 'fm_w_dots'), ('piano', 180, 110, 3, 2, 'fm_w_piano'), ('pad', 110, 110, 2, 2, 'fm_w_pad'), ('launcher', 40, 40, 1, 1, 'fm_w_launcher'), ('bar', 110, 40, 2, 1, 'fm_w_bar'), ('calc', 250, 320, 4, 5, 'fm_w_calc')):
+                  w('xml/fm_wi_%s.xml' % name, '<appwidget-provider %s android:minWidth="%ddp" android:minHeight="%ddp" android:targetCellWidth="%d" android:targetCellHeight="%d" android:minResizeWidth="%ddp" android:minResizeHeight="%ddp" android:resizeMode="horizontal|vertical" android:updatePeriodMillis="0" android:initialLayout="@layout/%s" android:previewLayout="@layout/%s"%s android:widgetCategory="home_screen"/>' % (NS, cw, ch, tw, th, min(cw, 40), min(ch, 40), lay, lay, (' android:previewImage="@drawable/fm_prev_%s"' % name) if name in PREV else ''))
+          if 'a11y' in groups:
+              w('xml/fm_a11y.xml', '<accessibility-service %s android:accessibilityEventTypes="typeWindowStateChanged" android:accessibilityFeedbackType="feedbackGeneric" android:accessibilityFlags="flagRequestAccessibilityButton|flagRequestFilterKeyEvents" android:canRequestFilterKeyEvents="true" android:notificationTimeout="100" android:description="@string/fm_a11y_desc"/>' % NS)
+              w('values/fm_a11y.xml', '<resources><string name="fm_a11y_desc">Lets Follow Me react to your volume keys and the accessibility button while other apps are open, and tuck its pop-up away in apps you choose. It does not read your screen.</string></resources>')
+          if 'ime' in groups:
+              w('xml/fm_ime.xml', '<input-method %s/>' % NS)
           PYGEN
           cat > "$X/apply.sh" <<'SH'
           #!/bin/bash
@@ -2264,10 +3768,10 @@ jobs:
           J=app/src/main/java/app/followme/game
           R=app/src/main/res
           M=app/src/main/AndroidManifest.xml
-          for g in core tiles widgets; do
+          for g in core tiles widgets trig net overlay2 ime a11y hud bubble; do
             for f in "$X/$g"/*.java; do rm -f "$J/$(basename "$f")"; done
           done
-          rm -f $R/layout/fm_*.xml $R/drawable/fm_*.xml $R/xml/fm_wi_*.xml
+          rm -f $R/layout/fm_*.xml $R/drawable/fm_*.xml $R/xml/fm_*.xml $R/values/fm_*.xml $R/drawable-nodpi/fm_*.png
           cp "$B/manifest.base" "$M"
           : > "$X/snip.xml"
           for g in $1; do
@@ -2298,7 +3802,7 @@ jobs:
           cd android
           chmod +x gradlew
           OK=0
-          if [ -f "$B/x/apply.sh" ]; then LEVELS=("core tiles widgets" "core tiles" "core" ""); else LEVELS=(""); fi
+          if [ -f "$B/x/apply.sh" ]; then LEVELS=("core tiles widgets trig net overlay2 ime bubble hud a11y" "core tiles widgets trig net overlay2 ime bubble hud" "core tiles widgets trig net overlay2 ime bubble" "core tiles widgets trig net overlay2 ime" "core tiles widgets trig net overlay2" "core tiles widgets trig net" "core tiles widgets trig" "core tiles widgets" "core tiles" "core" ""); else LEVELS=(""); fi
           for G in "${LEVELS[@]}"; do
             if [ -f "$B/x/apply.sh" ]; then bash "$B/x/apply.sh" "$G"; fi
             echo "Building with extras: [$G]"

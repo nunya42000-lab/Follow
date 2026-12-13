@@ -2,7 +2,7 @@
 // modal's live iframe, ?vpPreview=1&vpBucket=split66 (etc) forces detectViewportBucket() to
 // report that bucket regardless of the real device's screen/window ratio, so the preview can
 // show any bucket without physically resizing the browser window.
-window.__fmBuildMarker = 'v180-split4-widgets';
+window.__fmBuildMarker = 'v184b-native-all';
 
 /* ===== Android APK bridge (Capacitor). Inert in the browser / PWA: FMN stays null. ===== */
 const FMN = (() => {
@@ -86,6 +86,96 @@ window.fmShareRefresh = function(reset) {
 	if (btn) { btn.textContent = apk ? '🔄 Show web app instead' : '🔄 Show Android app instead'; btn.onclick = () => { _fmShareMode = apk ? 'pwa' : 'apk'; window.fmShareRefresh(); }; }
 };
 window.fmShareUrl = fmShareUrl;
+{ const _o = window.fmShareRefresh; window.fmShareRefresh = function(r) { _o(r); const b = document.getElementById('share-local-btn'); if (b) b.onclick = () => window.fmShareLocal(); }; }
+/* ---- tiny offline QR encoder (byte mode, ECC L/M, v1-40) ---- */
+const FMQR_EC={"L":[[[1,26,19]],[[1,44,34]],[[1,70,55]],[[1,100,80]],[[1,134,108]],[[2,86,68]],[[2,98,78]],[[2,121,97]],[[2,146,116]],[[2,86,68],[2,87,69]],[[4,101,81]],[[2,116,92],[2,117,93]],[[4,133,107]],[[3,145,115],[1,146,116]],[[5,109,87],[1,110,88]],[[5,122,98],[1,123,99]],[[1,135,107],[5,136,108]],[[5,150,120],[1,151,121]],[[3,141,113],[4,142,114]],[[3,135,107],[5,136,108]],[[4,144,116],[4,145,117]],[[2,139,111],[7,140,112]],[[4,151,121],[5,152,122]],[[6,147,117],[4,148,118]],[[8,132,106],[4,133,107]],[[10,142,114],[2,143,115]],[[8,152,122],[4,153,123]],[[3,147,117],[10,148,118]],[[7,146,116],[7,147,117]],[[5,145,115],[10,146,116]],[[13,145,115],[3,146,116]],[[17,145,115]],[[17,145,115],[1,146,116]],[[13,145,115],[6,146,116]],[[12,151,121],[7,152,122]],[[6,151,121],[14,152,122]],[[17,152,122],[4,153,123]],[[4,152,122],[18,153,123]],[[20,147,117],[4,148,118]],[[19,148,118],[6,149,119]]],"M":[[[1,26,16]],[[1,44,28]],[[1,70,44]],[[2,50,32]],[[2,67,43]],[[4,43,27]],[[4,49,31]],[[2,60,38],[2,61,39]],[[3,58,36],[2,59,37]],[[4,69,43],[1,70,44]],[[1,80,50],[4,81,51]],[[6,58,36],[2,59,37]],[[8,59,37],[1,60,38]],[[4,64,40],[5,65,41]],[[5,65,41],[5,66,42]],[[7,73,45],[3,74,46]],[[10,74,46],[1,75,47]],[[9,69,43],[4,70,44]],[[3,70,44],[11,71,45]],[[3,67,41],[13,68,42]],[[17,68,42]],[[17,74,46]],[[4,75,47],[14,76,48]],[[6,73,45],[14,74,46]],[[8,75,47],[13,76,48]],[[19,74,46],[4,75,47]],[[22,73,45],[3,74,46]],[[3,73,45],[23,74,46]],[[21,73,45],[7,74,46]],[[19,75,47],[10,76,48]],[[2,74,46],[29,75,47]],[[10,74,46],[23,75,47]],[[14,74,46],[21,75,47]],[[14,74,46],[23,75,47]],[[12,75,47],[26,76,48]],[[6,75,47],[34,76,48]],[[29,74,46],[14,75,47]],[[13,74,46],[32,75,47]],[[40,75,47],[7,76,48]],[[18,75,47],[31,76,48]]]};
+const FMQR_AL=[[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]];
+function fmQr(text, level){
+  const lv=level==='M'?'M':'L', eccBits=lv==='M'?0:1;
+  const data=Array.from(new TextEncoder().encode(String(text)));
+  let ver=0, ecg=null;
+  for(let v=1;v<=40;v++){
+    const g=FMQR_EC[lv][v-1]; let cap=0; g.forEach(b=>cap+=b[0]*b[2]);
+    if(4+(v<10?8:16)+8*data.length<=cap*8){ver=v;ecg=g;break;}
+  }
+  if(!ver) return null;
+  const size=ver*4+17;
+  let bits=[]; const put=(val,n)=>{for(let i=n-1;i>=0;i--)bits.push((val>>>i)&1);};
+  put(4,4); put(data.length,ver<10?8:16); data.forEach(b=>put(b,8));
+  let capBits=0; ecg.forEach(b=>capBits+=b[0]*b[2]*8);
+  put(0,Math.min(4,capBits-bits.length)); while(bits.length%8) bits.push(0);
+  const cw=[]; for(let i=0;i<bits.length;i+=8){let x=0;for(let j=0;j<8;j++)x=x*2+bits[i+j];cw.push(x);}
+  for(let p=0xEC;cw.length*8<capBits;p^=0xEC^0x11) cw.push(p);
+  const EXP=new Array(512),LOG=new Array(256); let x=1;
+  for(let i=0;i<255;i++){EXP[i]=x;LOG[x]=i;x<<=1;if(x&256)x^=0x11D;}
+  for(let i=255;i<512;i++)EXP[i]=EXP[i-255];
+  const mul=(a,b)=>a&&b?EXP[LOG[a]+LOG[b]]:0;
+  const gen=n=>{let r=[1];for(let i=0;i<n;i++){const nr=new Array(r.length+1).fill(0);for(let j=0;j<r.length;j++){nr[j]^=r[j];nr[j+1]^=mul(r[j],EXP[i]);}r=nr;}return r;};
+  const blocks=[]; let pos=0;
+  ecg.forEach(g=>{for(let b=0;b<g[0];b++){
+    const d=cw.slice(pos,pos+g[2]); pos+=g[2];
+    const n=g[1]-g[2], gp=gen(n), rem=new Array(n).fill(0);
+    d.forEach(v=>{const f=v^rem[0]; rem.shift(); rem.push(0); if(f)for(let i=0;i<n;i++)rem[i]^=mul(gp[i+1],f);});
+    blocks.push({d,e:rem});
+  }});
+  const out=[]; const maxD=Math.max(...blocks.map(b=>b.d.length)), maxE=Math.max(...blocks.map(b=>b.e.length));
+  for(let i=0;i<maxD;i++)blocks.forEach(b=>{if(i<b.d.length)out.push(b.d[i]);});
+  for(let i=0;i<maxE;i++)blocks.forEach(b=>out.push(b.e[i]));
+  const M=[],F=[]; for(let i=0;i<size;i++){M.push(new Array(size).fill(false));F.push(new Array(size).fill(false));}
+  const setF=(xx,yy,v)=>{if(xx>=0&&yy>=0&&xx<size&&yy<size){M[yy][xx]=!!v;F[yy][xx]=true;}};
+  for(let i=0;i<size;i++){setF(6,i,i%2===0);setF(i,6,i%2===0);}
+  const finder=(cx,cy)=>{for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){const d=Math.max(Math.abs(dx),Math.abs(dy));setF(cx+dx,cy+dy,d!==2&&d!==4);}};
+  finder(3,3);finder(size-4,3);finder(3,size-4);
+  const al=ver>1?FMQR_AL[ver-2]:[]; const an=al.length;
+  for(let i=0;i<an;i++)for(let j=0;j<an;j++){
+    if((i===0&&j===0)||(i===0&&j===an-1)||(i===an-1&&j===0))continue;
+    for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)setF(al[i]+dx,al[j]+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1);
+  }
+  const fmt=mask=>{
+    const d=(eccBits<<3)|mask; let r=d; for(let i=0;i<10;i++)r=(r<<1)^((r>>>9)*0x537);
+    const b=((d<<10)|r)^0x5412, g=i=>((b>>>i)&1)!==0;
+    for(let i=0;i<=5;i++)setF(8,i,g(i)); setF(8,7,g(6)); setF(8,8,g(7)); setF(7,8,g(8));
+    for(let i=9;i<15;i++)setF(14-i,8,g(i));
+    for(let i=0;i<8;i++)setF(size-1-i,8,g(i));
+    for(let i=8;i<15;i++)setF(8,size-15+i,g(i));
+    setF(8,size-8,true);
+  };
+  fmt(0);
+  if(ver>=7){
+    let r=ver; for(let i=0;i<12;i++)r=(r<<1)^((r>>>11)*0x1F25);
+    const b=(ver<<12)|r;
+    for(let i=0;i<18;i++){const v=((b>>>i)&1)!==0,a=size-11+i%3,c=Math.floor(i/3);setF(a,c,v);setF(c,a,v);}
+  }
+  let k=0;
+  for(let right=size-1;right>=1;right-=2){
+    if(right===6)right=5;
+    for(let vert=0;vert<size;vert++)for(let j=0;j<2;j++){
+      const xx=right-j, up=((right+1)&2)===0, yy=up?size-1-vert:vert;
+      if(!F[yy][xx]&&k<out.length*8){M[yy][xx]=((out[k>>>3]>>>(7-(k&7)))&1)!==0;k++;}
+    }
+  }
+  const mk=[(x,y)=>(x+y)%2===0,(x,y)=>y%2===0,(x,y)=>x%3===0,(x,y)=>(x+y)%3===0,(x,y)=>(Math.floor(x/3)+Math.floor(y/2))%2===0,(x,y)=>x*y%2+x*y%3===0,(x,y)=>(x*y%2+x*y%3)%2===0,(x,y)=>((x+y)%2+x*y%3)%2===0];
+  const applyMask=m=>{for(let y=0;y<size;y++)for(let xx=0;xx<size;xx++)if(!F[y][xx]&&mk[m](xx,y))M[y][xx]=!M[y][xx];};
+  const penalty=()=>{
+    let p=0;
+    for(let a=0;a<2;a++){for(let i=0;i<size;i++){let run=1;for(let j=1;j<size;j++){const c=a?M[j][i]:M[i][j],q=a?M[j-1][i]:M[i][j-1];if(c===q){run++;if(run===5)p+=3;else if(run>5)p++;}else run=1;}}}
+    for(let y=0;y<size-1;y++)for(let xx=0;xx<size-1;xx++){const c=M[y][xx];if(c===M[y][xx+1]&&c===M[y+1][xx]&&c===M[y+1][xx+1])p+=3;}
+    let dark=0;for(let y=0;y<size;y++)for(let xx=0;xx<size;xx++)if(M[y][xx])dark++;
+    p+=Math.floor(Math.abs(dark*20-size*size*10)/(size*size))*10;
+    return p;
+  };
+  let best=0,bp=1e9;
+  for(let m=0;m<8;m++){applyMask(m);fmt(m);const p=penalty();if(p<bp){bp=p;best=m;}applyMask(m);}
+  applyMask(best);fmt(best);
+  return {size,ver,get:(xx,yy)=>M[yy][xx]};
+}
+function fmQrSvg(text, px, level){
+  const q=fmQr(text,level); if(!q) return '';
+  const n=q.size+8; let d='';
+  for(let y=0;y<q.size;y++){let x=0;while(x<q.size){if(q.get(x,y)){let s=x;while(x<q.size&&q.get(x,y))x++;d+='M'+(s+4)+' '+(y+4)+'h'+(x-s)+'v1h-'+(x-s)+'z';}else x++;}}
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+n+' '+n+'" width="'+px+'" height="'+px+'" shape-rendering="crispEdges"><rect width="'+n+'" height="'+n+'" fill="#fff"/><path fill="#000" d="'+d+'"/></svg>';
+}
+window.fmQr=fmQr; window.fmQrSvg=fmQrSvg;
 /* Android has no Web Speech API inside a WebView: emulate it on top of the native recognizer. */
 if (FMN && !('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
 	let cur = null;
@@ -203,6 +293,12 @@ const FM_ACTION_LIST = [
 		{ id: 'help', e: '❓', t: 'Help', run: () => fmClickId('headerhelpbtn') },
 		{ id: 'share', e: '📤', t: 'Share', run: () => fmClickId('headersharebtn') },
 		{ id: 'overlay', e: '🫧', t: 'Floating pop-up', apk: 1, run: () => { fmn('overlayNow'); setTimeout(() => fmn('toBack'), 300); } },
+		{ id: 'ghost', e: '👻', t: 'Pop-up click-through on/off', apk: 1, run: () => fmn('extras', { m: 'ov.toggleGhost', args: {} }) },
+		{ id: 'pill', e: '⚪', t: 'Pop-up small circle / open', apk: 1, run: () => fmn('extras', { m: 'ov.pill', args: {} }) },
+		{ id: 'autoplay-on', e: '🔁', t: 'Auto-play ON', run: () => { const e = document.getElementById('autoplay-toggle'); if (e && !e.checked) e.click(); } },
+		{ id: 'autoplay-off', e: '⏹️', t: 'Auto-play OFF', run: () => { const e = document.getElementById('autoplay-toggle'); if (e && e.checked) e.click(); } },
+		{ id: 'sound-on', e: '🔊', t: 'Sound ON', run: () => { const e = document.getElementById('audio-toggle'); if (e && !e.checked) e.click(); } },
+		{ id: 'sound-off', e: '🔇', t: 'Sound OFF', run: () => { const e = document.getElementById('audio-toggle'); if (e && e.checked) e.click(); } },
 		{ id: 'update', e: '⬆️', t: 'Check for update', apk: 1, run: () => window.apkCheckUpdate(false) }
 	] }
 ];
@@ -214,7 +310,15 @@ window.fmRunAction = function(id) { const a = FM_ACT[id]; if (!a) return false; 
 const FM_VOL_KEYS = ['upPress', 'upHold', 'downPress', 'downHold'];
 let _volRep = null;
 const fmVolStop = () => { if (_volRep) { clearInterval(_volRep); _volRep = null; } };
+const fmTicks = n => { const p = []; for (let i = 0; i < n; i++) { p.push(35); p.push(80); } p.pop(); try { navigator.vibrate(p); } catch (e) {} };
+let _chN = 0, _chT = null;
+function fmChord() {
+	_chN = Math.min(3, _chN + 1); fmTicks(_chN);
+	clearTimeout(_chT);
+	_chT = setTimeout(() => { const n = _chN; _chN = 0; const id = (appSettings.apkChord || {})['a' + n]; if (id && FM_ACT[id]) fmRunAction(id); }, _chN >= 3 ? 60 : 650);
+}
 window.fmVolKey = function(dir, phase) {
+	if (phase === 'chord') { fmChord(); return; }
 	const m = appSettings.apkVolMap || {};
 	if (phase === 'release') { fmVolStop(); return; }
 	const id = m[(dir > 0 ? 'up' : 'down') + (phase === 'hold' ? 'Hold' : 'Press')];
@@ -226,6 +330,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) fmVol
 window.fmVolSync = function() {
 	const m = appSettings.apkVolMap || {}, o = {};
 	FM_VOL_KEYS.forEach(k => { o[k] = !!(m[k] && m[k] !== 'none' && FM_ACT[m[k]]); });
+	o.chord = !!appSettings.apkChordOn;
 	fmn('volKeys', o);
 };
 window.apkIconNames = ['Classic', 'Art Deco', 'Crystal', 'Papercraft', 'Celestial', 'Cyberpunk', 'Machine', 'Quantum', 'Industrial', 'Style 01', 'Style 02', 'Style 03', 'Style 04', 'Style 05', 'Style 06', 'Style 07', 'Style 08', 'Style 09', 'Style 10', 'Style 11', 'Style 12', 'Style 13', 'Style 14', 'Style 15', 'Style 16', 'Style 17', 'Style 18', 'Style 19', 'Style 20', 'Style 21', 'Style 22', 'Style 23', 'Style 24', 'Style 25', 'Style 26', 'Style 27', 'Style 28', 'Style 29', 'Style 30', 'Style 31', 'Style 32', 'Style 33', 'Style 34', 'Style 35', 'Style 36', 'Style 37', 'Style 38', 'Style 39', 'Style 40', 'Style 41', 'Style 42', 'Style 43', 'Style 44', 'Style 45', 'Style 46', 'Style 47', 'Style 48'];
@@ -388,6 +493,11 @@ function apkOverlaySync() {
 		if (on) seq = (((getState().sequences || [])[0]) || []).join(' ') || '—';
 	} catch (e) { on = false; }
 	fmWidgetPush();
+	if (on) {
+		let len = 0, tgt = 20; try { len = (((getState().sequences || [])[0]) || []).length; tgt = +getProfileSettings().sequenceLength || 20; } catch (e) {}
+		const f = Math.min(1, len / Math.max(1, tgt));
+		fmn('extras', { m: 'ov.state', args: { ring: f, color: len === 0 ? '#64748B' : f >= 1 ? '#EF4444' : f > 0.7 ? '#F59E0B' : '#22C55E' } });
+	}
 	const payload = { on, keys, layout: appSettings.apkOverlayLayout || 'side', seq, title: 'Follow Me' };
 	const k = JSON.stringify(payload);
 	if (k === _apkOvKey) return;
@@ -447,9 +557,9 @@ function apkWireTrueToggles() {
 		};
 	}
 }
-function apkActionOptions(sel, cur, withNone) {
+function apkActionOptions(sel, cur, withNone, noneLabel) {
 	sel.innerHTML = '';
-	if (withNone) { const o = document.createElement('option'); o.value = 'none'; o.textContent = 'Normal (phone volume)'; sel.appendChild(o); }
+	if (withNone) { const o = document.createElement('option'); o.value = 'none'; o.textContent = noneLabel || 'Normal (phone volume)'; sel.appendChild(o); }
 	FM_ACTION_LIST.forEach(g => {
 		const og = document.createElement('optgroup'); og.label = g.g;
 		g.items.forEach(a => { if (a.apk && !FMN) return; const o = document.createElement('option'); o.value = a.id; o.textContent = a.e + ' ' + a.t; og.appendChild(o); });
@@ -474,7 +584,7 @@ function apkBuildVolMap() {
 }
 /* Saved setups: whole-settings snapshots (not sequences), kept in their own storage key. */
 const FM_SETUP_KEY = 'fm_setups';
-const FM_SETUP_KEEP = ['apkAltSetup', 'apkBar', 'apkVpFixed', 'apkVolMap', 'apkHapticAmp', 'apkLeaveMode'];
+const FM_SETUP_KEEP = ['apkChordOn', 'apkChord', 'apkTap', 'apkMedia', 'apkAuto', 'apkOvTilt', 'apkImeFmt', 'apkA11y', 'apkHud', 'apkCalc', 'apkSonar', 'apkAltSetup', 'apkBar', 'apkVpFixed', 'apkVolMap', 'apkHapticAmp', 'apkLeaveMode'];
 function fmSetups() { try { const j = JSON.parse(localStorage.getItem(FM_SETUP_KEY) || '{}'); return { order: j.order || [], items: j.items || {} }; } catch (e) { return { order: [], items: {} }; } }
 function fmSetupsPut(s) { try { localStorage.setItem(FM_SETUP_KEY, JSON.stringify(s)); } catch (e) { showToast('Could not save (storage full?)'); } }
 function fmSetupSave(name, id) {
@@ -498,6 +608,236 @@ function fmSetupApply(id) {
 		return true;
 	} catch (e) { window.__fmNoSave = false; showToast('Could not switch setup'); return false; }
 }
+
+/* Triggers: back-tap, lock-screen buttons, earbuds / charger / orientation auto-profiles. Native side sends fmTrigger(kind, value). */
+window.fmOvEvt = o => { if (!o) return; if (o.run) fmRunAction(o.run); else apkOverlayKey(o); };
+window.fmTrigger = function(k, v) {
+	try {
+		if (k === 'tap') { const t = appSettings.apkTap || {}; if (!t.on) return; const id = t['t' + v]; if (id && FM_ACT[id]) { fmTicks(1); fmRunAction(id); } return; }
+		if (k === 'a11y') { if (v && FM_ACT[v]) { fmTicks(1); fmRunAction(v); } return; }
+		if (k === 'media') { const m = appSettings.apkMedia || {}; if (!m.on) return; const id = m[v === 'prev' ? 'prev' : v === 'next' ? 'next' : 'play']; if (v !== 'stop' && id && FM_ACT[id]) fmRunAction(id); return; }
+		const a = appSettings.apkAuto || {}; if (!a.on) return;
+		const key = k === 'earbuds' ? (v === '1' ? 'earbuds-in' : 'earbuds-out') : k === 'charge' ? (v === '1' ? 'charge-on' : 'charge-off') : (v === 'l' ? 'landscape' : 'portrait');
+		const r = (a.rules || {})[key]; if (!r) return;
+		if (r.setup && r.setup !== 'none' && localStorage.getItem('fm_active_setup') !== r.setup) {
+			try { localStorage.setItem('fm_post_act', r.act && r.act !== 'none' ? r.act : ''); } catch (e) {}
+			fmSetupApply(r.setup); return;
+		}
+		if (r.act && r.act !== 'none' && FM_ACT[r.act]) fmRunAction(r.act);
+	} catch (e) { console.warn('trigger', e); }
+};
+(function() {
+	if (!FMN) return;
+	try { window.matchMedia('(orientation: landscape)').addEventListener('change', e => window.fmTrigger('orient', e.matches ? 'l' : 'p')); } catch (e) {}
+	setTimeout(() => { try { const a = localStorage.getItem('fm_post_act'); if (a !== null) { localStorage.removeItem('fm_post_act'); if (a && FM_ACT[a]) fmRunAction(a); } } catch (e) {} }, 2500);
+})();
+function apkSyncTrig() {
+	if (!FMN) return;
+	const t = appSettings.apkTap || {}, m = appSettings.apkMedia || {}, a = appSettings.apkAuto || {};
+	let txt = 'Ready'; try { txt = (((getState().sequences || [])[0]) || []).join(' ') || 'Ready'; } catch (e) {}
+	fmn('extras', { m: 'trig.cfg', args: { tap: !!t.on, sens: +t.sens || 5, auto: !!a.on, media: !!m.on, text: txt } });
+	fmn('extras', { m: 'ov.cfg', args: { tilt: !!appSettings.apkOvTilt, profile: localStorage.getItem('fm_active_setup') || 'default' } });
+	fmn('extras', { m: 'ime.cfg', args: { fmt: appSettings.apkImeFmt || 'space' } });
+	const A = appSettings.apkA11y || {}, C = appSettings.apkCalc || {};
+	fmn('extras', { m: 'a11y.cfg', args: { btn: A.btn || 'overlay', up: A.up || '', dn: A.dn || '', ch: A.ch || '', keys: !!A.keys, ov: !!A.ov, park: A.park || '' } });
+	fmn('extras', { m: 'hud.cfg', args: { on: !!appSettings.apkHud } });
+	fmn('extras', { m: 'pref', args: { calcTrig: C.trig || 'eq2', calcStyle: C.style || 'swap' } });
+	fmVolSync();
+}
+window.apkSyncTrig = apkSyncTrig;
+const FM_AUTO_EVENTS = [['earbuds-in', '🎧 Earbuds connect'], ['earbuds-out', '🎧 Earbuds disconnect'], ['charge-on', '🔌 Charger plugged in'], ['charge-off', '🔌 Charger unplugged'], ['landscape', '↔️ Phone turns sideways'], ['portrait', '↕️ Phone turns upright']];
+function fmQrModal(svg, caption) {
+	const d = document.createElement('div');
+	d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px';
+	d.innerHTML = '<div style="background:#fff;padding:6px;border-radius:12px;width:min(88vw,70vh)">' + svg.replace(/ width="\d+" height="\d+"/, ' style="width:100%;height:auto;display:block"') + '</div><div style="color:#fff;font:700 12px sans-serif;text-align:center;max-width:90vw"></div><button type="button" style="padding:10px 24px;border-radius:10px;background:#374151;color:#fff;font:700 13px sans-serif">Close</button>';
+	d.children[1].textContent = caption;
+	d.children[2].onclick = () => d.remove();
+	document.body.appendChild(d);
+}
+window.fmShowSetupQr = async function() {
+	const code = await settingsToBackupCode();
+	const link = (window.FM_WEB_URL || (location.origin + location.pathname)) + '#cfg=' + encodeURIComponent(code);
+	const svg = fmQrSvg(link, 400, 'L');
+	if (!svg) { showToast('Too big for a QR code. Use the .fme file or the link instead'); return; }
+	fmQrModal(svg, 'Scan with another phone\'s camera to load this setup (' + link.length + ' characters).' + (link.length > 1200 ? ' Large code: hold steady and bring it close.' : ''));
+};
+window.fmShareLocal = async function() {
+	const r = await fmn('extras', { m: 'net.start', args: {} });
+	let o = {}; try { o = JSON.parse((r && r.r) || '{}'); } catch (e) {}
+	if (!o.url) { showToast(r && r.missing ? 'Offline sharing is not in this build' : o.err === 'no_network' ? 'Connect to Wi-Fi or turn on your hotspot first' : 'Could not start offline sharing'); return; }
+	const img = document.getElementById('qr-img'), cap = document.getElementById('share-caption');
+	if (img) { img.style.display = ''; img.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(fmQrSvg(o.url, 410, 'L')); }
+	if (cap) cap.textContent = '📡 Same Wi-Fi or hotspot only. Scan, or type ' + o.url + ' (stops in 10 min)';
+};
+function apkBindSel(id, get, set, withNone) {
+	const el = document.getElementById(id); if (!el) return;
+	apkActionOptions(el, get(), withNone, 'Do nothing');
+	el.onchange = () => { set(el.value); saveState(); apkSyncTrig(); };
+}
+function apkBindChk(id, get, set, after) {
+	const el = document.getElementById(id); if (!el) return;
+	el.checked = !!get();
+	el.onchange = () => { set(el.checked); saveState(); apkSyncTrig(); if (after) after(el.checked); };
+}
+function apkWireTrig() {
+	const sub = (key, f) => { appSettings[key] = Object.assign({}, appSettings[key], f); };
+	apkBindChk('apk-chord-on', () => appSettings.apkChordOn, v => { appSettings.apkChordOn = v; });
+	[1, 2, 3].forEach(n => apkBindSel('apk-chord-' + n, () => (appSettings.apkChord || {})['a' + n], v => sub('apkChord', { ['a' + n]: v }), true));
+	apkBindChk('apk-tap-on', () => (appSettings.apkTap || {}).on, v => sub('apkTap', { on: v }));
+	const ts = document.getElementById('apk-tap-sens'); if (ts) { ts.value = String((appSettings.apkTap || {}).sens || 5); ts.onchange = () => { sub('apkTap', { sens: +ts.value }); saveState(); apkSyncTrig(); }; }
+	[2, 3].forEach(n => apkBindSel('apk-tap-' + n, () => (appSettings.apkTap || {})['t' + n], v => sub('apkTap', { ['t' + n]: v }), true));
+	apkBindChk('apk-media-on', () => (appSettings.apkMedia || {}).on, v => sub('apkMedia', { on: v }), v => { if (v) fmn('notifRequest'); });
+	['prev', 'play', 'next'].forEach(k => apkBindSel('apk-media-' + k, () => (appSettings.apkMedia || {})[k], v => sub('apkMedia', { [k]: v }), true));
+	apkBindChk('apk-auto-on', () => (appSettings.apkAuto || {}).on, v => sub('apkAuto', { on: v }));
+	const box = document.getElementById('apk-auto-rules');
+	if (box) {
+		box.innerHTML = '';
+		const st = fmSetups();
+		FM_AUTO_EVENTS.forEach(([key, label]) => {
+			const r = ((appSettings.apkAuto || {}).rules || {})[key] || {};
+			const w = document.createElement('div'); w.className = 'p-2 rounded border border-custom space-y-1';
+			const l = document.createElement('div'); l.className = 'text-[11px] font-bold'; l.textContent = label; w.appendChild(l);
+			const a = document.createElement('select'); a.className = 'settings-input w-full p-2 rounded text-xs font-semibold';
+			a.innerHTML = '<option value="none">Keep current setup</option>' + st.order.map(id => '<option value="' + id + '">Switch to: ' + (st.items[id].name || id).replace(/</g, '&lt;') + '</option>').join('');
+			a.value = r.setup || 'none'; if (a.value !== (r.setup || 'none')) a.value = 'none';
+			const b = document.createElement('select'); b.className = 'settings-input w-full p-2 rounded text-xs font-semibold';
+			apkActionOptions(b, r.act, true, 'No action');
+			const save = () => { const au = appSettings.apkAuto = Object.assign({ on: false, rules: {} }, appSettings.apkAuto); au.rules = Object.assign({}, au.rules, { [key]: { setup: a.value, act: b.value } }); saveState(); };
+			a.onchange = save; b.onchange = save;
+			w.appendChild(a); w.appendChild(b); box.appendChild(w);
+		});
+	}
+	apkBindChk('apk-ov-tilt', () => appSettings.apkOvTilt, v => { appSettings.apkOvTilt = v; });
+	const po = document.getElementById('apk-ov-pill-on'), pf = document.getElementById('apk-ov-pill-off');
+	const prof = () => localStorage.getItem('fm_active_setup') || 'default';
+	if (po) po.onclick = () => { fmn('extras', { m: 'ov.cfg', args: { profile: prof(), open: false } }); showToast('Pop-up will start as a small circle'); };
+	if (pf) pf.onclick = () => { fmn('extras', { m: 'ov.cfg', args: { profile: prof(), open: true } }); showToast('Pop-up will start open'); };
+	const ie = document.getElementById('apk-ime-enable'), isw = document.getElementById('apk-ime-switch'), ifm = document.getElementById('apk-ime-fmt'), ist = document.getElementById('apk-ime-status');
+	if (ie) ie.onclick = () => fmn('extras', { m: 'ime.settings', args: {} }).then(r => { if (r && r.missing) showToast('Keyboard is not in this build'); });
+	if (isw) isw.onclick = () => fmn('extras', { m: 'ime.picker', args: {} });
+	if (ifm) { ifm.value = appSettings.apkImeFmt || 'space'; ifm.onchange = () => { appSettings.apkImeFmt = ifm.value; saveState(); apkSyncTrig(); }; }
+	if (ist) fmn('extras', { m: 'ime.state', args: {} }).then(r => { let o = {}; try { o = JSON.parse((r && r.r) || '{}'); } catch (e) {} ist.textContent = r && r.missing ? 'Keyboard: not in this build' : (o.enabled ? 'Keyboard is turned on in Android ✅' : 'Keyboard is off. Tap Turn on keyboard, then enable Follow Me.'); });
+	const lq = document.getElementById('apk-link-qr'); if (lq) lq.onclick = () => window.fmShowSetupQr();
+	apkWireNative();
+	apkSyncTrig();
+}
+window.apkWireTrig = apkWireTrig;
+/* Accessibility service, bubble, second screen, calculator widget options, sound tools. */
+function apkWireNative() {
+	const A = () => Object.assign({ btn: 'overlay', up: '', dn: '', ch: '', keys: false, ov: false, park: '' }, appSettings.apkA11y);
+	const sa = f => { appSettings.apkA11y = Object.assign(A(), f); };
+	apkBindSel('apk-a11y-btn', () => A().btn, v => sa({ btn: v }), true);
+	apkBindSel('apk-a11y-up', () => A().up, v => sa({ up: v }), true);
+	apkBindSel('apk-a11y-dn', () => A().dn, v => sa({ dn: v }), true);
+	apkBindSel('apk-a11y-ch', () => A().ch, v => sa({ ch: v }), true);
+	apkBindChk('apk-a11y-keys', () => A().keys, v => sa({ keys: v }));
+	apkBindChk('apk-a11y-ov', () => A().ov, v => sa({ ov: v }));
+	apkBindChk('apk-hud', () => appSettings.apkHud, v => { appSettings.apkHud = v; }, v => { if (v) fmWidgetPush(); });
+	const fill = (id, items, cur, key) => {
+		const el = document.getElementById(id); if (!el) return;
+		el.innerHTML = items.map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join('');
+		el.value = (appSettings.apkCalc || {})[key] || cur;
+		el.onchange = () => { appSettings.apkCalc = Object.assign({ trig: 'eq2', style: 'swap' }, appSettings.apkCalc, { [key]: el.value }); saveState(); apkSyncTrig(); };
+	};
+	fill('apk-calc-trig', [['eq2', '= pressed twice quickly'], ['pm', '± key'], ['dot', '. key']], 'eq2', 'trig');
+	fill('apk-calc-style', [['swap', 'Keys change to M1–M4, PLAY, CLR and colors'], ['stealth', 'Stealth: keys stay the same, tiny dot lights up']], 'swap', 'style');
+	const go = (id, f) => { const e = document.getElementById(id); if (e) e.onclick = f; };
+	go('apk-a11y-open', () => fmn('extras', { m: 'a11y.open', args: {} }).then(r => { if (r && r.missing) showToast('Accessibility shortcuts are not in this build'); }));
+	go('apk-bubble-on', () => fmn('extras', { m: 'bubble.show', args: {} }).then(r => { let o = {}; try { o = JSON.parse((r && r.r) || '{}'); } catch (e) {} showToast(r && r.missing ? 'Bubbles are not in this build' : o.err === 'android11' ? 'Needs Android 11 or newer' : o.err === 'notif' ? 'Allow notifications first' : o.err ? 'Could not show the bubble' : 'Bubble sent: check your notifications if it does not pop up'); }));
+	go('apk-bubble-off', () => fmn('extras', { m: 'bubble.hide', args: {} }));
+	const park = document.getElementById('apk-a11y-park'), st = document.getElementById('apk-a11y-status');
+	const refresh = async () => {
+		const r = await fmn('extras', { m: 'a11y.state', args: {} }); let o = {}; try { o = JSON.parse((r && r.r) || '{}'); } catch (e) {}
+		if (st) st.textContent = r && r.missing ? 'Accessibility shortcuts: not in this build' : o.running ? 'Accessibility shortcuts are on ✅' : o.enabled ? 'Turned on in Android, starting…' : 'Accessibility shortcuts are off';
+		if (!park) return;
+		const sel = new Set((A().park || '').split(',').filter(Boolean)), seen = new Map();
+		sel.forEach(p => seen.set(p, p)); (o.recent || []).forEach(x => seen.set(x.p, x.n));
+		park.innerHTML = '';
+		if (!seen.size) { park.innerHTML = '<p class="text-[10px] text-gray-400">No apps yet.</p>'; return; }
+		seen.forEach((n, p) => {
+			const l = document.createElement('label'); l.className = 'flex items-center gap-2 text-xs';
+			const c = document.createElement('input'); c.type = 'checkbox'; c.checked = sel.has(p);
+			c.onchange = () => { c.checked ? sel.add(p) : sel.delete(p); sa({ park: Array.from(sel).join(',') }); saveState(); apkSyncTrig(); };
+			l.appendChild(c); l.appendChild(document.createTextNode(' ' + n)); park.appendChild(l);
+		});
+	};
+	go('apk-a11y-refresh', refresh);
+	refresh();
+	apkWireSound();
+}
+const FM_CH = { start: 700, stop: 500, step: 90, gap: 50, f: d => 900 + d * 200 };
+let _ac = null, _chL = null, _sn = null;
+function fmAC() { if (!_ac) _ac = new (window.AudioContext || window.webkitAudioContext)(); if (_ac.state === 'suspended') _ac.resume(); return _ac; }
+const fmRawMic = () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+function fmChirpSend() {
+	const seq = (((getState().sequences || [])[0]) || []).map(n => parseInt(n, 10)).filter(n => n >= 1 && n <= 9);
+	if (!seq.length) { showToast('Nothing to send'); return; }
+	const ac = fmAC(), g = ac.createGain(); g.gain.value = 0.9; g.connect(ac.destination);
+	let t = ac.currentTime + 0.15; const L = FM_CH.step / 1000;
+	const tone = f => {
+		const o = ac.createOscillator(), e = ac.createGain(); o.frequency.value = f;
+		e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(1, t + 0.01); e.gain.setValueAtTime(1, t + L - 0.012); e.gain.linearRampToValueAtTime(0, t + L);
+		o.connect(e); e.connect(g); o.start(t); o.stop(t + L + 0.01); t += (FM_CH.step + FM_CH.gap) / 1000;
+	};
+	tone(FM_CH.start); seq.forEach(d => tone(FM_CH.f(d))); tone(FM_CH.stop);
+	showToast('Sending ' + seq.length + ' numbers by sound');
+}
+async function fmChirpListen(on) {
+	if (_chL) { _chL(); _chL = null; }
+	if (!on) return true;
+	let st; try { st = await fmRawMic(); } catch (e) { showToast('Microphone not allowed'); return false; }
+	const ac = fmAC(), src = ac.createMediaStreamSource(st), an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0; src.connect(an);
+	const buf = new Float32Array(an.frequencyBinCount), hz = ac.sampleRate / an.fftSize, cands = [[FM_CH.start, 'S'], [FM_CH.stop, 'E']];
+	for (let d = 1; d <= 9; d++) cands.push([FM_CH.f(d), d]);
+	let cur = null, cnt = 0, active = false, out = [];
+	const onTone = t => {
+		if (t === 'S') { active = true; out = []; }
+		else if (t === 'E') { if (active && out.length) { const o = out.slice(); out.forEach(d => addValue(String(d))); showToast('Received ' + o.join(' ')); } active = false; }
+		else if (active && out.length < 40) out.push(t);
+	};
+	const iv = setInterval(() => {
+		an.getFloatFrequencyData(buf);
+		let floor = 0, n = 0, best = null, bv = -300;
+		for (let i = Math.round(450 / hz); i < Math.round(3600 / hz); i++) { floor += buf[i]; n++; }
+		floor /= n;
+		cands.forEach(([f, id]) => { const b = Math.round(f / hz), v = Math.max(buf[b - 1], buf[b], buf[b + 1]); if (v > bv) { bv = v; best = id; } });
+		const tone = bv - floor > 25 ? best : null;
+		if (tone === cur) cnt++; else { cur = tone; cnt = 1; }
+		if (cnt === 2 && tone !== null) onTone(tone);
+	}, 20);
+	_chL = () => { clearInterval(iv); try { src.disconnect(); } catch (e) {} st.getTracks().forEach(t => t.stop()); };
+	return true;
+}
+async function fmSonar(on) {
+	if (_sn) { _sn(); _sn = null; }
+	const msg = document.getElementById('apk-snd-status');
+	if (!on) return true;
+	let st; try { st = await fmRawMic(); } catch (e) { showToast('Microphone not allowed'); return false; }
+	const ac = fmAC(), osc = ac.createOscillator(), g = ac.createGain(); osc.frequency.value = 19000; g.gain.value = 0.25; osc.connect(g); g.connect(ac.destination); osc.start();
+	const src = ac.createMediaStreamSource(st), an = ac.createAnalyser(); an.fftSize = 4096; an.smoothingTimeConstant = 0.3; src.connect(an);
+	const buf = new Float32Array(an.frequencyBinCount), hz = ac.sampleRate / an.fftSize, cb = Math.round(19000 / hz);
+	let base = null, last = 0, warn = 0;
+	const iv = setInterval(() => {
+		an.getFloatFrequencyData(buf);
+		const car = Math.max(buf[cb - 1], buf[cb], buf[cb + 1]); let side = -300;
+		for (let k = 4; k <= 16; k++) side = Math.max(side, buf[cb - k], buf[cb + k]);
+		if (car < -95) { if (msg && Date.now() - warn > 3000) { warn = Date.now(); msg.textContent = 'Wave sensor: the speaker/mic cannot do 19 kHz on this phone'; } return; }
+		const rel = side - car; if (base === null) base = rel;
+		if (rel - base > 10 && Date.now() - last > 900) { last = Date.now(); const id = (appSettings.apkSonar || {}).act; if (id && FM_ACT[id]) { fmTicks(1); fmRunAction(id); } }
+		else base = base * 0.97 + rel * 0.03;
+	}, 40);
+	_sn = () => { clearInterval(iv); try { osc.stop(); osc.disconnect(); src.disconnect(); } catch (e) {} st.getTracks().forEach(t => t.stop()); };
+	if (msg) msg.textContent = 'Wave sensor is listening';
+	return true;
+}
+function apkWireSound() {
+	const s = document.getElementById('apk-chirp-send'), l = document.getElementById('apk-chirp-listen'), son = document.getElementById('apk-sonar-on');
+	if (s) s.onclick = fmChirpSend;
+	if (l) { let on = false; l.onclick = async () => { const ok = await fmChirpListen(!on); if (ok) { on = !on; l.textContent = on ? '⏹ Stop listening' : '👂 Listen for a sequence'; } }; }
+	if (son) { son.checked = false; son.onchange = async () => { const ok = await fmSonar(son.checked); if (!ok) son.checked = false; }; }
+	apkBindSel('apk-sonar-act', () => (appSettings.apkSonar || {}).act, v => { appSettings.apkSonar = Object.assign({ on: false, act: 'play' }, appSettings.apkSonar, { act: v }); }, true);
+}
+
 function apkSyncExtras() {
 	const s = fmSetups(), alt = s.items[appSettings.apkAltSetup];
 	fmn('extras', { m: 'config', args: { altName: alt ? alt.name : '' } });
@@ -564,6 +904,57 @@ function apkBuildBar() {
 	};
 	draw();
 }
+/* Settings file (.fme) and share link. Both carry the same backup code, plus the saved setups. */
+window.fmBundle = async function() {
+	const code = await settingsToBackupCode();
+	return JSON.stringify({ fm: 1, kind: 'followme-settings', made: new Date().toISOString(), code, setups: fmSetups() });
+};
+window.fmExportFile = async function() {
+	const txt = await fmBundle();
+	const area = document.getElementById('hex-code-area');
+	if (area) area.value = JSON.parse(txt).code;
+	try {
+		const a = document.createElement('a');
+		a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
+		a.download = 'FollowMe-settings.fme';
+		document.body.appendChild(a); a.click(); a.remove();
+		showToast('Settings file saved ⬇️');
+	} catch (e) { showToast('Download blocked - copy the code instead'); }
+};
+window.fmImportText = async function(txt) {
+	let o = null;
+	try { o = JSON.parse(txt); } catch (e) { o = null; }
+	const code = o && o.kind === 'followme-settings' ? o.code : String(txt).trim();
+	if (!code) throw new Error('empty');
+	if (!confirm('This replaces ALL current settings with the file\'s settings. Continue?')) return false;
+	if (o && o.setups && o.setups.items) localStorage.setItem(FM_SETUP_KEY, JSON.stringify(o.setups));
+	await importSettingsFromBackupCode(code);
+	showToast('Settings loaded ✅');
+	return true;
+};
+window.fmCopyLink = async function() {
+	const code = await settingsToBackupCode();
+	const link = (window.FM_WEB_URL || (location.origin + location.pathname)) + '#cfg=' + encodeURIComponent(code);
+	try { await navigator.clipboard.writeText(link); showToast('Link copied 🔗'); }
+	catch (e) { const area = document.getElementById('hex-code-area'); if (area) area.value = link; showToast('Clipboard blocked - link is in the box'); }
+	return link;
+};
+/* Opening a #cfg= link (from another phone) offers to load it. The hash never leaves the device, so this works offline. */
+function fmCheckCfgLink() {
+	const h = location.hash || '';
+	if (h.indexOf('#cfg=') !== 0) return;
+	let code = h.slice(5);
+	try { code = decodeURIComponent(code); } catch (e) { }
+	history.replaceState(null, '', location.pathname + location.search);
+	if (!code) return;
+	setTimeout(async () => {
+		if (!confirm('Load the setup shared in this link? It replaces your current settings. Sequences are not changed.')) return;
+		try { await importSettingsFromBackupCode(code); showToast('Shared setup loaded ✅'); }
+		catch (e) { alert('That link does not hold a valid setup.'); }
+	}, 1500);
+}
+document.addEventListener('DOMContentLoaded', fmCheckCfgLink);
+
 /* Launch actions from shortcuts, tiles, widgets and the notification bar */
 window.fmHandleLaunch = function(act) {
 	if (!act) return;
@@ -587,6 +978,7 @@ async function fmWidgetPull() {
 			if (op === 'd') { snapshotForUndo(); handleBackspace(null); }
 			else if (op === 'c') { snapshotForUndo(); resetCurrentMachine(); }
 			else if (op.charAt(0) === 'a') addValue(op.slice(2));
+			else if (op.charAt(0) === 'm') { const n = (parseInt(op.slice(2), 10) || 1) - 1, st = getState(), ps = getProfileSettings(); if (ps.currentMode === CONFIG.MODES.SIMON && n < ps.machineCount) { st.nextSequenceIndex = n; saveState(); showToast('Machine ' + (n + 1)); } }
 		} catch (e) {}
 	});
 }
@@ -596,11 +988,22 @@ function fmWidgetPush() {
 	_wTimer = setTimeout(() => {
 		let seq = [];
 		try { seq = (((getState().sequences || [])[0]) || []).map(String); } catch (e) {}
-		fmn('extras', { m: 'seq', args: { seq, speed: +fmRS().playbackSpeed || 1, wmode: appSettings.apkWidgetPlay || 'tones' } });
+		if ((appSettings.apkMedia || {}).on) fmn('extras', { m: 'trig.media', args: { text: seq.join(' ') || 'Ready' } });
+		fmn('extras', { m: 'seq', args: { seq, speed: +fmRS().playbackSpeed || 1 } });
+		if (appSettings.apkHud) fmn('extras', { m: 'hud.text', args: { t: seq.join(' ') } });
 	}, 350);
 }
 window.fmWidgetPush = fmWidgetPush;
 function apkWireSettings() {
+	const sig = document.getElementById('apk-sig-on');
+	if (sig) { sig.checked = !!appSettings.isHapticSignatureEnabled; sig.onchange = () => { appSettings.isHapticSignatureEnabled = sig.checked; saveState(); }; }
+	const sigT = document.getElementById('apk-sig-test');
+	if (sigT) sigT.onclick = () => fmFeelTest();
+	const fx = document.getElementById('apk-file-export'), fi = document.getElementById('apk-file-import'), fl = document.getElementById('apk-link-copy');
+	if (fx) fx.onclick = () => window.fmExportFile();
+	if (fi) fi.onchange = () => { const f = fi.files && fi.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { window.fmImportText(String(r.result)).catch(() => alert('That file is not a valid Follow Me settings file.')); fi.value = ''; }; r.readAsText(f); };
+	if (fl) fl.onclick = () => window.fmCopyLink();
+	{ const lq0 = document.getElementById('apk-link-qr'); if (lq0) lq0.onclick = () => window.fmShowSetupQr(); }
 	if (!FMN) return;
 	if (appSettings.apkLeaveMode === 'pip' || appSettings.apkAutoPip) { appSettings.apkLeaveMode = 'none'; appSettings.apkTruePip = true; appSettings.apkAutoPip = true; saveState(); }
 	fmn('pipAuto', { on: !!appSettings.apkTruePip });
@@ -638,9 +1041,9 @@ function apkWireSettings() {
 	const hs = document.getElementById('apk-haptic-select');
 	if (hs) { hs.value = String(appSettings.apkHapticAmp ?? 255); hs.onchange = () => { appSettings.apkHapticAmp = +hs.value; saveState(); }; }
 	apkBuildVolMap();
-	{ const wp = document.getElementById('apk-widget-play'); if (wp) { wp.value = appSettings.apkWidgetPlay || 'tones'; wp.onchange = () => { appSettings.apkWidgetPlay = wp.value; saveState(); fmWidgetPush(); }; } }
-	apkBuildSetups();
+		apkBuildSetups();
 	apkBuildBar();
+	apkWireTrig();
 	apkWireTrueToggles();
 	if (!appSettings.apkVpFixed) { appSettings.apkVpFixed = true; appSettings.isAutosizeEnabled = true; saveState(); }
 	apkRefreshOverlayStatus();
@@ -1258,6 +1661,7 @@ const DEFAULT_APP = {
 	isUniqueRoundsAutoClearEnabled: true,
 	isAudioEnabled: false,
 	isHapticsEnabled: false,
+	isHapticSignatureEnabled: false,
 	isFlashEnabled: false,
 	pauseSetting: 200,
 	isSpeedDeletingEnabled: true,
@@ -1278,6 +1682,17 @@ const DEFAULT_APP = {
 	apkAutoPip: false,
 	apkLeaveMode: 'none',
 	apkOverlayLayout: 'side',
+	apkChordOn: false,
+	apkChord: { a1: 'play', a2: 'undo', a3: 'clear' },
+	apkTap: { on: false, sens: 5, t2: 'play', t3: 'clear' },
+	apkMedia: { on: false, prev: 'undo', play: 'play', next: 'clear' },
+	apkAuto: { on: false, rules: {} },
+	apkOvTilt: false,
+	apkImeFmt: 'space',
+	apkA11y: { btn: 'overlay', up: '', dn: '', ch: '', keys: false, ov: false, park: '' },
+	apkHud: false,
+	apkCalc: { trig: 'eq2', style: 'swap' },
+	apkSonar: { on: false, act: 'play' },
 	apkUiWidth: 450,
 	apkTruePinned: false,
 	apkTrueDnd: false,
@@ -7983,7 +8398,7 @@ function renderPracticeUI(container) {
 	const b = document.body.classList;
 	b.add('practice-on');
 	b.toggle('practice-split-active', split);
-	const side = split && prM.length >= 3 && window.innerWidth >= 400 && window.innerHeight >= 600;
+	const side = split && prM.length >= 3 && window.innerWidth >= 320 && window.innerHeight >= 440;
 	b.toggle('practice-side', side);
 	if (side) document.body.style.setProperty('--pr-left', Math.round(window.innerWidth * 0.48) + 'px');
 	b.toggle('practice-realistic-active', real);
@@ -8037,8 +8452,29 @@ function renderPracticeUI(container) {
 	practiceLockNative(!split && nativeVis && !!prM[0] && prM[0].playing);
 }
 
+/* Haptic digit signatures: each value gets its own pulse count and pulse length, so 1-9 (and C-B) can be told apart by feel. */
+function fmSigPattern(tok) {
+	const t = String(tok), letters = 'CDEFGAB';
+	let n = /^[1-9]$/.test(t) ? +t : (letters.indexOf(t) >= 0 ? letters.indexOf(t) + 1 : 0);
+	if (!n) return [10];
+	const on = [18, 34, 56][(n - 1) % 3], pat = [];
+	for (let i = 0; i < n; i++) { pat.push(on); if (i < n - 1) pat.push(30); }
+	return pat;
+}
+function fmFeel(tok) {
+	if (!appSettings.isHapticSignatureEnabled || appSettings.isDndEnabled || !appSettings.isHapticsEnabled || !navigator.vibrate) return vibrate();
+	navigator.vibrate(fmSigPattern(tok));
+}
+function fmFeelTest() {
+	let t = 0;
+	for (let d = 1; d <= 9; d++) setTimeout(() => navigator.vibrate(fmSigPattern(String(d))), t += 1400);
+}
+window.fmFeelTest = fmFeelTest;
+window.fmSigPattern = fmSigPattern;
+window.fmFeel = fmFeel;
+
 function addValue(value) {
-	vibrate();
+	fmFeel(value);
 	const state = getState();
 	const settings = getProfileSettings();
 	if (appSettings.runtimeSettings.isPracticeModeEnabled) { practiceNative(value); return; }
@@ -12437,3 +12873,48 @@ if (_lightboxModal) {
   }
   global.HybridInputEngine = HybridInputEngine;
 })(window);
+/* Tiny window mode: in a very short window (split-screen at 10-20%) the sequence floats and the keys become one line. */
+(function fmTinyWin() {
+	const KEY = 'fm_tiny_rect';
+	let rect = null, drag = null, sz = null, dragEl = null, sizeEl = null;
+	const ld = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
+	const clamp = r => {
+		const W = window.innerWidth, H = window.innerHeight;
+		r.w = Math.max(90, Math.min(W - 4, r.w)); r.h = Math.max(40, Math.min(H - 4, r.h));
+		r.x = Math.max(0, Math.min(W - 40, r.x)); r.y = Math.max(0, Math.min(H - 20, r.y));
+		return r;
+	};
+	function apply() {
+		const s = document.body.style;
+		s.setProperty('--tw-x', rect.x + 'px'); s.setProperty('--tw-y', rect.y + 'px'); s.setProperty('--tw-w', rect.w + 'px'); s.setProperty('--tw-h', rect.h + 'px');
+	}
+	function make() {
+		if (dragEl) return;
+		dragEl = document.createElement('div'); dragEl.id = 'tw-drag'; dragEl.textContent = '⠿ move';
+		sizeEl = document.createElement('div'); sizeEl.id = 'tw-size';
+		document.body.appendChild(dragEl); document.body.appendChild(sizeEl);
+		const bind = (el, kind) => {
+			el.addEventListener('pointerdown', e => { e.preventDefault(); el.setPointerCapture(e.pointerId); const o = { sx: e.clientX, sy: e.clientY, r: Object.assign({}, rect) }; if (kind === 'm') drag = o; else sz = o; });
+			el.addEventListener('pointermove', e => {
+				const o = kind === 'm' ? drag : sz; if (!o) return;
+				const dx = e.clientX - o.sx, dy = e.clientY - o.sy;
+				rect = clamp(kind === 'm' ? { x: o.r.x + dx, y: o.r.y + dy, w: o.r.w, h: o.r.h } : { x: o.r.x, y: o.r.y, w: o.r.w + dx, h: o.r.h + dy });
+				apply();
+			});
+			const end = () => { if (kind === 'm') drag = null; else sz = null; try { localStorage.setItem(KEY, JSON.stringify(rect)); } catch (e) {} };
+			el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+		};
+		bind(dragEl, 'm'); bind(sizeEl, 's');
+	}
+	function check() {
+		const tiny = window.innerHeight <= 240 || window.innerWidth <= 220;
+		document.body.classList.toggle('tiny-win', tiny);
+		if (!tiny) return;
+		make();
+		rect = clamp(ld() || { x: 4, y: 4, w: Math.round(window.innerWidth * 0.7), h: Math.max(50, window.innerHeight - 50) });
+		apply();
+	}
+	window.addEventListener('resize', check);
+	window.addEventListener('orientationchange', () => setTimeout(check, 200));
+	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', check); else check();
+})();

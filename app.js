@@ -2,7 +2,7 @@
 // modal's live iframe, ?vpPreview=1&vpBucket=split66 (etc) forces detectViewportBucket() to
 // report that bucket regardless of the real device's screen/window ratio, so the preview can
 // show any bucket without physically resizing the browser window.
-window.__fmBuildMarker = 'v187-screenshots-dir';
+window.__fmBuildMarker = 'v188-look-options';
 
 /* ===== Android APK bridge (Capacitor). Inert in the browser / PWA: FMN stays null. ===== */
 const FMN = (() => {
@@ -584,7 +584,7 @@ function apkBuildVolMap() {
 }
 /* Saved setups: whole-settings snapshots (not sequences), kept in their own storage key. */
 const FM_SETUP_KEY = 'fm_setups';
-const FM_SETUP_KEEP = ['apkChordOn', 'apkChord', 'apkTap', 'apkMedia', 'apkAuto', 'apkOvTilt', 'apkImeFmt', 'apkA11y', 'apkHud', 'apkCalc', 'apkSonar', 'apkAltSetup', 'apkBar', 'apkVpFixed', 'apkVolMap', 'apkHapticAmp', 'apkLeaveMode'];
+const FM_SETUP_KEEP = ['apkChordOn', 'apkChord', 'apkTap', 'apkMedia', 'apkAuto', 'apkOvTilt', 'apkImeFmt', 'apkA11y', 'apkHud', 'apkCalc', 'apkSonar', 'apkWStyle', 'apkOvLook', 'apkAltSetup', 'apkBar', 'apkVpFixed', 'apkVolMap', 'apkHapticAmp', 'apkLeaveMode'];
 function fmSetups() { try { const j = JSON.parse(localStorage.getItem(FM_SETUP_KEY) || '{}'); return { order: j.order || [], items: j.items || {} }; } catch (e) { return { order: [], items: {} }; } }
 function fmSetupsPut(s) { try { localStorage.setItem(FM_SETUP_KEY, JSON.stringify(s)); } catch (e) { showToast('Could not save (storage full?)'); } }
 function fmSetupSave(name, id) {
@@ -641,7 +641,9 @@ function apkSyncTrig() {
 	const A = appSettings.apkA11y || {}, C = appSettings.apkCalc || {};
 	fmn('extras', { m: 'a11y.cfg', args: { btn: A.btn || 'overlay', up: A.up || '', dn: A.dn || '', ch: A.ch || '', keys: !!A.keys, ov: !!A.ov, park: A.park || '' } });
 	fmn('extras', { m: 'hud.cfg', args: { on: !!appSettings.apkHud } });
-	fmn('extras', { m: 'pref', args: { calcTrig: C.trig || 'pm', calcStyle: C.style || 'swap' } });
+	fmn('extras', { m: 'pref', args: { calcTrig: C.trig || 'pm', calcStyle: C.style || 'swap', wstyle: JSON.stringify(appSettings.apkWStyle || {}) } });
+	const L = appSettings.apkOvLook || {};
+	fmn('extras', { m: 'ov.look', args: { theme: L.theme || 'midnight', idle: +L.idle || 0, round: !!L.round, snap: !!L.snap, haptic: !!L.haptic, mask: !!L.mask, clear: !!L.clear, compact: !!L.compact } });
 	fmVolSync();
 }
 window.apkSyncTrig = apkSyncTrig;
@@ -764,6 +766,7 @@ function apkWireNative() {
 	go('apk-a11y-refresh', refresh);
 	refresh();
 	apkWireSound();
+	apkWireLook();
 }
 const FM_CH = { start: 700, stop: 500, step: 90, gap: 50, f: d => 900 + d * 200 };
 let _ac = null, _chL = null, _sn = null;
@@ -829,6 +832,33 @@ async function fmSonar(on) {
 	_sn = () => { clearInterval(iv); try { osc.stop(); osc.disconnect(); src.disconnect(); } catch (e) {} st.getTracks().forEach(t => t.stop()); };
 	if (msg) msg.textContent = 'Wave sensor is listening';
 	return true;
+}
+function apkWireLook() {
+	const g = id => document.getElementById(id);
+	const tg = g('apk-wst-target'); if (!tg) return;
+	const fill = (el, list, inherit) => { el.innerHTML = (inherit ? '<option value="">Same as all widgets</option>' : '') + list.map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join(''); };
+	tg.innerHTML = [['all', 'All widgets'], ['tracker', 'Tracker 2x3'], ['dots', 'Dots 2x2'], ['piano', 'Piano 3x2'], ['pad', 'Pad 2x2'], ['launcher', 'Launcher 1x1'], ['bar', 'Toolbar 1x2 (tall)'], ['barh', 'Toolbar 2x1 (wide)'], ['calc', 'Calculator 4x5']].map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join('');
+	const C = [['midnight', 'Midnight (default)'], ['black', 'Black'], ['indigo', 'Indigo'], ['forest', 'Forest'], ['wine', 'Wine'], ['graphite', 'Graphite']], O = [['100', '100%'], ['90', '90% (default)'], ['75', '75%'], ['50', '50%'], ['25', '25%'], ['0', '0% (see-through)']], R = [['0', 'Square'], ['8', 'Slightly rounded'], ['16', 'Rounded (default)'], ['28', 'Very rounded']];
+	const els = { c: g('apk-wst-c'), o: g('apk-wst-o'), r: g('apk-wst-r') }, def = { c: 'midnight', o: '90', r: '16' };
+	const load = () => {
+		const k = tg.value, cur = (appSettings.apkWStyle || {})[k] || {}, inh = k !== 'all';
+		fill(els.c, C, inh); fill(els.o, O, inh); fill(els.r, R, inh);
+		['c', 'o', 'r'].forEach(f => { els[f].value = cur[f] || (inh ? '' : def[f]); });
+	};
+	tg.onchange = load; load();
+	['c', 'o', 'r'].forEach(f => { els[f].onchange = () => {
+		const k = tg.value, w = Object.assign({}, appSettings.apkWStyle); w[k] = Object.assign({}, w[k]);
+		if (els[f].value) w[k][f] = els[f].value; else delete w[k][f];
+		appSettings.apkWStyle = w; saveState(); apkSyncTrig(); setTimeout(() => fmn('extras', { m: 'refresh', args: {} }), 300);
+	}; });
+	const rs = g('apk-wst-reset'); if (rs) rs.onclick = () => { appSettings.apkWStyle = {}; saveState(); apkSyncTrig(); load(); setTimeout(() => fmn('extras', { m: 'refresh', args: {} }), 300); showToast('Widget looks reset'); };
+	const L = () => Object.assign({ theme: 'midnight', idle: 0 }, appSettings.apkOvLook);
+	const sl = (id, list, get, set) => { const el = g(id); if (!el) return; fill(el, list, false); el.value = String(get()); el.onchange = () => { set(el.value); saveState(); apkSyncTrig(); }; };
+	sl('apk-ovl-theme', C, () => L().theme, v => { appSettings.apkOvLook = Object.assign(L(), { theme: v }); });
+	sl('apk-ovl-idle', [['0', 'Never'], ['5', '5 seconds'], ['10', '10 seconds'], ['20', '20 seconds'], ['45', '45 seconds']], () => L().idle, v => { appSettings.apkOvLook = Object.assign(L(), { idle: +v }); });
+	const sz = g('apk-ovl-size'); if (sz) { fill(sz, [['0.8', 'Small'], ['1', 'Normal'], ['1.2', 'Large'], ['1.4', 'Larger'], ['1.6', 'Huge']], false); sz.value = String(L().size || 1); sz.onchange = () => { appSettings.apkOvLook = Object.assign(L(), { size: +sz.value }); saveState(); fmn('extras', { m: 'ov.look', args: { size: +sz.value } }); }; }
+	const op = g('apk-ovl-op'); if (op) { fill(op, [['100', '100%'], ['85', '85%'], ['70', '70%'], ['50', '50%']], false); op.value = String(L().op || 100); op.onchange = () => { appSettings.apkOvLook = Object.assign(L(), { op: +op.value }); saveState(); fmn('extras', { m: 'ov.look', args: { opacity: +op.value / 100 } }); }; }
+	[['round', 'apk-ovl-round'], ['snap', 'apk-ovl-snap'], ['haptic', 'apk-ovl-haptic'], ['mask', 'apk-ovl-mask'], ['clear', 'apk-ovl-clear'], ['compact', 'apk-ovl-compact']].forEach(([k, id]) => apkBindChk(id, () => L()[k], v => { appSettings.apkOvLook = Object.assign(L(), { [k]: v }); }));
 }
 function apkWireSound() {
 	const s = document.getElementById('apk-chirp-send'), l = document.getElementById('apk-chirp-listen'), son = document.getElementById('apk-sonar-on');
@@ -1693,6 +1723,8 @@ const DEFAULT_APP = {
 	apkHud: false,
 	apkCalc: { trig: 'pm', style: 'swap' },
 	apkSonar: { on: false, act: 'play' },
+	apkWStyle: {},
+	apkOvLook: { theme: 'midnight', idle: 0, round: false, snap: false, haptic: false, mask: false, clear: false, compact: false },
 	apkUiWidth: 450,
 	apkTruePinned: false,
 	apkTrueDnd: false,

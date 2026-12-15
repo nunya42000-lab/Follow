@@ -2,7 +2,7 @@
 // modal's live iframe, ?vpPreview=1&vpBucket=split66 (etc) forces detectViewportBucket() to
 // report that bucket regardless of the real device's screen/window ratio, so the preview can
 // show any bucket without physically resizing the browser window.
-window.__fmBuildMarker = 'v186-accordions';
+window.__fmBuildMarker = 'v187-screenshots-dir';
 
 /* ===== Android APK bridge (Capacitor). Inert in the browser / PWA: FMN stays null. ===== */
 const FMN = (() => {

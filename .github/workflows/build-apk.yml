@@ -3960,6 +3960,14 @@ jobs:
           "$BT/apksigner" sign --ks "$RUNNER_TEMP/fm.keystore" --ks-pass env:KS_PASS \
             --key-pass env:KS_PASS --ks-key-alias fm --out "$GITHUB_WORKSPACE/FollowMe.apk" "$B/aligned.apk"
           "$BT/apksigner" verify "$GITHUB_WORKSPACE/FollowMe.apk"
+          unzip -tq "$GITHUB_WORKSPACE/FollowMe.apk" || { echo "::error::APK zip is corrupt"; exit 1; }
+          "$BT/aapt2" dump badging "$GITHUB_WORKSPACE/FollowMe.apk" > "$B/badging.txt" || { echo "::error::APK manifest is invalid"; exit 1; }
+          {
+            echo '```'
+            grep -E "^package:|^sdkVersion|^targetSdkVersion" "$B/badging.txt"
+            echo "size bytes: $(stat -c %s "$GITHUB_WORKSPACE/FollowMe.apk")"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:

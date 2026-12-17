@@ -2,7 +2,7 @@
 // modal's live iframe, ?vpPreview=1&vpBucket=split66 (etc) forces detectViewportBucket() to
 // report that bucket regardless of the real device's screen/window ratio, so the preview can
 // show any bucket without physically resizing the browser window.
-window.__fmBuildMarker = 'v189-android-tab-order';
+window.__fmBuildMarker = 'v190-split-side-input';
 
 /* ===== Android APK bridge (Capacitor). Inert in the browser / PWA: FMN stays null. ===== */
 const FMN = (() => {
@@ -8470,7 +8470,7 @@ function renderPracticeUI(container) {
 		requestAnimationFrame(() => {
 			document.documentElement.style.setProperty('--pr-footer-h', foot.offsetHeight + 'px'); practiceGestureLayout();
 			if (side) {
-				const rt = root.getBoundingClientRect().top, fb = foot.getBoundingClientRect().top;
+				const rt = root.getBoundingClientRect().top, fb = window.innerHeight;
 				const per = (fb - rt - 8) / prM.length - 26;
 				document.body.style.setProperty('--pr-gw', Math.max(56, Math.min(Math.round(window.innerWidth * 0.48) - 22, Math.round(per))) + 'px');
 			}

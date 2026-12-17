@@ -1116,12 +1116,25 @@ body:not([data-viewport-bucket="portrait"]) .pr-split.pr-quad .pr-machines { dis
 body:not([data-viewport-bucket="portrait"]) .pr-split.pr-quad .pr-machines .pr-panel { width: auto; }
 body.practice-side .pr-root { flex: 1 1 auto; align-self: stretch; }
 body.practice-side .pr-split.pr-quad { flex: 1 1 auto; flex-direction: row; align-items: stretch; justify-content: flex-start; gap: .5rem; width: 100%; }
-body.practice-side .pr-split.pr-quad .pr-machines { display: flex; flex-direction: column; flex: 0 0 var(--pr-left, 48%); width: var(--pr-left, 48%); gap: .3rem; }
+body.practice-side .pr-split.pr-quad .pr-machines { display: flex; flex-direction: column; justify-content: flex-start !important; align-content: flex-start !important; flex: 0 0 var(--pr-left, 48%); width: var(--pr-left, 48%); gap: .3rem; }
 body.practice-side .pr-split.pr-quad .pr-machines .pr-panel { flex: 0 0 auto; width: 100%; padding: .25rem; gap: .15rem; }
 body.practice-side .pr-split.pr-quad .pr-grid { max-width: var(--pr-gw, 140px); }
 body.practice-side .pr-split.pr-quad .pr-seq { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; max-width: none; justify-content: flex-end; }
 body.practice-side .pr-split.pr-quad .pr-row { flex: 0 0 auto; width: 100%; max-width: none; min-height: 3rem; }
-html body.practice-side.practice-split-active #input-footer:not(.hidden) { padding-left: calc(var(--pr-left, 48%) + .5rem) !important; box-sizing: border-box; }
+html body.practice-side.practice-split-active:not(:is([data-input-mode="key9"],[data-input-mode="key12"])) #input-footer:not(.hidden) { padding-left: calc(var(--pr-left, 48%) + .5rem) !important; box-sizing: border-box; }
+html body.practice-side.practice-split-active:is([data-input-mode="key9"],[data-input-mode="key12"]) #input-footer:not(.hidden) { left: calc(var(--pr-left, 173px) + .5rem) !important; right: 0 !important; width: auto !important; padding: .35rem !important; box-sizing: border-box; justify-content: center !important; align-items: flex-end !important; gap: .3rem !important; border-radius: .9rem 0 0 0; }
+html body.practice-side.practice-split-active:is([data-input-mode="key9"],[data-input-mode="key12"]) #input-footer { --pr-kb: min(2.75rem, calc((100vw - var(--pr-left, 173px) - .5rem - .7rem - 2.4rem - .9rem) / var(--pr-cols, 3))); }
+html body.practice-side.practice-split-active[data-input-mode="key12"] #input-footer { --pr-cols: 4; }
+html body.practice-side.practice-split-active:is([data-input-mode="key9"],[data-input-mode="key12"]) #input-footer #pad-key9, html body.practice-side.practice-split-active:is([data-input-mode="key9"],[data-input-mode="key12"]) #input-footer #pad-key12 { width: auto !important; max-width: none !important; margin: 0 !important; flex: 0 0 auto !important; }
+html body.practice-side.practice-split-active:is([data-input-mode="key9"],[data-input-mode="key12"]) #input-footer #pad-key9 .grid, html body.practice-side.practice-split-active:is([data-input-mode="key9"],[data-input-mode="key12"]) #input-footer #pad-key12 .grid { gap: .3rem !important; margin: 0 !important; width: auto !important; }
+html body.practice-side.practice-split-active:is([data-input-mode="key9"],[data-input-mode="key12"]) #input-footer .btn-pad-number { width: var(--pr-kb) !important; height: var(--pr-kb) !important; min-height: 0 !important; aspect-ratio: 1 / 1 !important; font-size: calc(var(--pr-kb) * .42) !important; padding: 0 !important; margin: 0 !important; }
+html body.practice-side.practice-split-active:is([data-input-mode="key9"],[data-input-mode="key12"]) #input-footer .pr-cb { width: 1.7rem !important; height: 1.7rem !important; min-height: 0 !important; font-size: .8rem !important; }
+html body.practice-side.practice-split-active:is([data-input-mode="key9"],[data-input-mode="key12"]) #input-footer .pr-ctrl-col { gap: .25rem !important; }
+body.practice-side:is([data-input-mode="key9"],[data-input-mode="key12"]) .pr-split.pr-quad .pr-seq { padding-bottom: calc(var(--pr-footer-h, 0px) + 6px); }
+html body.practice-side.practice-split-active:is([data-input-mode="key9"],[data-input-mode="key12"]) #app { max-height: none !important; height: auto !important; padding-bottom: 0 !important; overflow: visible !important; }
+html body.practice-side.practice-split-active:is([data-input-mode="key9"],[data-input-mode="key12"]) #sequence-container { padding-bottom: 0 !important; overflow: visible !important; align-content: start !important; align-items: start !important; justify-content: start !important; }
+html body.practice-side.practice-split-active:is([data-input-mode="key9"],[data-input-mode="key12"]) .pr-root { min-height: calc(100dvh - 24px); flex-direction: column !important; justify-content: flex-start !important; align-items: stretch !important; }
+html body.practice-side.practice-split-active:is([data-input-mode="key9"],[data-input-mode="key12"]) .pr-split.pr-quad { align-self: stretch; flex: 1 1 auto; }
 html body.practice-on.practice-on.practice-on.practice-split-active #input-footer > #practice-ctrl { width: auto !important; min-width: 0 !important; flex: 0 0 auto !important; }
 body.practice-split-active.practice-on:not(.practice-side) #sequence-container { padding-bottom: calc(var(--pr-footer-h, 0px) + 8px) !important; }
 body.practice-split-active:not(.practice-side) .pr-split.pr-quad .pr-grid { max-width: min(var(--pr-gw, 230px), calc(230px * var(--pr-k, 1))); }

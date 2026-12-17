@@ -1304,7 +1304,9 @@ jobs:
           t = open(b, encoding='utf-8').read()
           import os
           n = os.environ.get('RUN_NUMBER', '1')
-          t = t.replace('versionCode 1', 'versionCode ' + n).replace('versionName "1.0"', 'versionName "1.' + n + '"')
+          import time
+          vc = str(int(time.time() // 60))
+          t = t.replace('versionCode 1', 'versionCode ' + vc).replace('versionName "1.0"', 'versionName "1.' + n + '"')
           open(b, 'w', encoding='utf-8').write(t)
           EOF
           R=app/src/main/res
@@ -3979,7 +3981,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          NOTES="$(printf 'Build %s\nweb:%s\nbuilder:%s' "${{ github.run_number }}" "$WEB_SHA" "$GITHUB_SHA")"
+          VC=$(grep -oP "versionCode='\K[0-9]+" "$B/badging.txt" || echo "${{ github.run_number }}")
+          NOTES="$(printf 'Build %s\nweb:%s\nbuilder:%s' "$VC" "$WEB_SHA" "$GITHUB_SHA")"
           if gh release view latest >/dev/null 2>&1; then
             gh release upload latest FollowMe.apk --clobber
             gh release edit latest --notes "$NOTES"

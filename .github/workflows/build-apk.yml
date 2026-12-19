@@ -3295,6 +3295,7 @@ jobs:
               public void onReceive(final Context c, Intent i) {
                   if ("fm.w.key".equals(i.getAction())) {
                       final String t = i.getStringExtra("t"), k = i.getStringExtra("k");
+                      if ("launch".equals(k)) { FMExtras.dyn(c, "ov", "launch", "{}"); return; }
                       if ("calc".equals(k) || ("bar".equals(k) && "PLAY".equals(t))) {
                           boolean pl = "bar".equals(k);
                           try { if ("calc".equals(k)) pl = FMWCalc.press(c, t); } catch (Throwable e) { }
@@ -3644,8 +3645,8 @@ jobs:
               @Override
               RemoteViews build(Context c) {
                   RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.fm_w_launcher);
-                  v.setImageViewResource(R.id.fm_launch, R.drawable.fm_bar_icon);
-                  v.setOnClickPendingIntent(R.id.fm_launch, keyPi(c, "bar", "PLAY"));
+                  v.setImageViewResource(R.id.fm_launch, c.getApplicationInfo().icon);
+                  v.setOnClickPendingIntent(R.id.fm_launch, keyPi(c, "launch", "OVL"));
                   return v;
               }
           }
@@ -3866,7 +3867,7 @@ jobs:
           }
           JAVA
           cat > "$X/widgets.xml" <<'XML'
-              <receiver android:name=".FMWLauncher" android:exported="true" android:label="① Play 1x1">
+              <receiver android:name=".FMWLauncher" android:exported="true" android:label="① Pop-up 1x1">
                   <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
                   <meta-data android:name="android.appwidget.provider" android:resource="@xml/fm_wi_launcher" />
               </receiver>

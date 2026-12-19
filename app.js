@@ -837,7 +837,7 @@ function apkWireLook() {
 	const g = id => document.getElementById(id);
 	const tg = g('apk-wst-target'); if (!tg) return;
 	const fill = (el, list, inherit) => { el.innerHTML = (inherit ? '<option value="">Same as all widgets</option>' : '') + list.map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join(''); };
-	tg.innerHTML = [['all', 'All widgets'], ['tracker', 'Tracker 2x3'], ['dots', 'Dots 2x2'], ['piano', 'Piano 3x2'], ['pianos', 'Piano sideways 2x5'], ['pad', 'Pad 2x2'], ['launcher', 'Play 1x1'], ['bar', 'Toolbar 1x2 (tall)'], ['barh', 'Toolbar 2x1 (wide)'], ['calc', 'Calculator 4x5'], ['keys12', '12 keys rounds 4x5']].map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join('');
+	tg.innerHTML = [['all', 'All widgets'], ['tracker', 'Tracker 2x3'], ['dots', 'Dots 2x2'], ['piano', 'Piano 3x2'], ['pianos', 'Piano sideways 2x5'], ['pad', 'Pad 2x2'], ['launcher', 'Pop-up 1x1'], ['bar', 'Toolbar 1x2 (tall)'], ['barh', 'Toolbar 2x1 (wide)'], ['calc', 'Calculator 4x5'], ['keys12', '12 keys rounds 4x5']].map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join('');
 	const C = [['midnight', 'Midnight (default)'], ['black', 'Black'], ['indigo', 'Indigo'], ['forest', 'Forest'], ['wine', 'Wine'], ['graphite', 'Graphite']], O = [['100', '100%'], ['90', '90% (default)'], ['75', '75%'], ['50', '50%'], ['25', '25%'], ['0', '0% (see-through)']], R = [['0', 'Square'], ['8', 'Slightly rounded'], ['16', 'Rounded (default)'], ['28', 'Very rounded']];
 	const els = { c: g('apk-wst-c'), o: g('apk-wst-o'), r: g('apk-wst-r') }, def = { c: 'midnight', o: '90', r: '16' };
 	const load = () => {

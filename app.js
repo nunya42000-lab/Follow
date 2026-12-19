@@ -2,7 +2,7 @@
 // modal's live iframe, ?vpPreview=1&vpBucket=split66 (etc) forces detectViewportBucket() to
 // report that bucket regardless of the real device's screen/window ratio, so the preview can
 // show any bucket without physically resizing the browser window.
-window.__fmBuildMarker = 'v190-split-side-input';
+window.__fmBuildMarker = 'v191-widgets-keys12-pianos';
 
 /* ===== Android APK bridge (Capacitor). Inert in the browser / PWA: FMN stays null. ===== */
 const FMN = (() => {
@@ -584,7 +584,7 @@ function apkBuildVolMap() {
 }
 /* Saved setups: whole-settings snapshots (not sequences), kept in their own storage key. */
 const FM_SETUP_KEY = 'fm_setups';
-const FM_SETUP_KEEP = ['apkChordOn', 'apkChord', 'apkTap', 'apkMedia', 'apkAuto', 'apkOvTilt', 'apkImeFmt', 'apkA11y', 'apkHud', 'apkCalc', 'apkSonar', 'apkWStyle', 'apkOvLook', 'apkAltSetup', 'apkBar', 'apkVpFixed', 'apkVolMap', 'apkHapticAmp', 'apkLeaveMode'];
+const FM_SETUP_KEEP = ['apkChordOn', 'apkChord', 'apkTap', 'apkMedia', 'apkAuto', 'apkOvTilt', 'apkImeFmt', 'apkA11y', 'apkHud', 'apkCalc', 'apkSonar', 'apkWStyle', 'apkWNoAuto', 'apkOvLook', 'apkAltSetup', 'apkBar', 'apkVpFixed', 'apkVolMap', 'apkHapticAmp', 'apkLeaveMode'];
 function fmSetups() { try { const j = JSON.parse(localStorage.getItem(FM_SETUP_KEY) || '{}'); return { order: j.order || [], items: j.items || {} }; } catch (e) { return { order: [], items: {} }; } }
 function fmSetupsPut(s) { try { localStorage.setItem(FM_SETUP_KEY, JSON.stringify(s)); } catch (e) { showToast('Could not save (storage full?)'); } }
 function fmSetupSave(name, id) {
@@ -641,7 +641,7 @@ function apkSyncTrig() {
 	const A = appSettings.apkA11y || {}, C = appSettings.apkCalc || {};
 	fmn('extras', { m: 'a11y.cfg', args: { btn: A.btn || 'overlay', up: A.up || '', dn: A.dn || '', ch: A.ch || '', keys: !!A.keys, ov: !!A.ov, park: A.park || '' } });
 	fmn('extras', { m: 'hud.cfg', args: { on: !!appSettings.apkHud } });
-	fmn('extras', { m: 'pref', args: { calcTrig: C.trig || 'pm', calcStyle: C.style || 'swap', wstyle: JSON.stringify(appSettings.apkWStyle || {}) } });
+	fmn('extras', { m: 'pref', args: { calcTrig: C.trig || 'pm', calcStyle: C.style || 'swap', wstyle: JSON.stringify(appSettings.apkWStyle || {}), wAuto: !appSettings.apkWNoAuto } });
 	const L = appSettings.apkOvLook || {};
 	fmn('extras', { m: 'ov.look', args: { theme: L.theme || 'midnight', idle: +L.idle || 0, round: !!L.round, snap: !!L.snap, haptic: !!L.haptic, mask: !!L.mask, clear: !!L.clear, compact: !!L.compact } });
 	fmVolSync();
@@ -837,7 +837,7 @@ function apkWireLook() {
 	const g = id => document.getElementById(id);
 	const tg = g('apk-wst-target'); if (!tg) return;
 	const fill = (el, list, inherit) => { el.innerHTML = (inherit ? '<option value="">Same as all widgets</option>' : '') + list.map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join(''); };
-	tg.innerHTML = [['all', 'All widgets'], ['tracker', 'Tracker 2x3'], ['dots', 'Dots 2x2'], ['piano', 'Piano 3x2'], ['pad', 'Pad 2x2'], ['launcher', 'Launcher 1x1'], ['bar', 'Toolbar 1x2 (tall)'], ['barh', 'Toolbar 2x1 (wide)'], ['calc', 'Calculator 4x5']].map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join('');
+	tg.innerHTML = [['all', 'All widgets'], ['tracker', 'Tracker 2x3'], ['dots', 'Dots 2x2'], ['piano', 'Piano 3x2'], ['pianos', 'Piano sideways 2x5'], ['pad', 'Pad 2x2'], ['launcher', 'Play 1x1'], ['bar', 'Toolbar 1x2 (tall)'], ['barh', 'Toolbar 2x1 (wide)'], ['calc', 'Calculator 4x5'], ['keys12', '12 keys rounds 4x5']].map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join('');
 	const C = [['midnight', 'Midnight (default)'], ['black', 'Black'], ['indigo', 'Indigo'], ['forest', 'Forest'], ['wine', 'Wine'], ['graphite', 'Graphite']], O = [['100', '100%'], ['90', '90% (default)'], ['75', '75%'], ['50', '50%'], ['25', '25%'], ['0', '0% (see-through)']], R = [['0', 'Square'], ['8', 'Slightly rounded'], ['16', 'Rounded (default)'], ['28', 'Very rounded']];
 	const els = { c: g('apk-wst-c'), o: g('apk-wst-o'), r: g('apk-wst-r') }, def = { c: 'midnight', o: '90', r: '16' };
 	const load = () => {
@@ -851,6 +851,7 @@ function apkWireLook() {
 		if (els[f].value) w[k][f] = els[f].value; else delete w[k][f];
 		appSettings.apkWStyle = w; saveState(); apkSyncTrig(); setTimeout(() => fmn('extras', { m: 'refresh', args: {} }), 300);
 	}; });
+	const wa = g('apk-w-noauto'); if (wa) { wa.checked = !!appSettings.apkWNoAuto; wa.onchange = () => { appSettings.apkWNoAuto = wa.checked; saveState(); apkSyncTrig(); }; }
 	const rs = g('apk-wst-reset'); if (rs) rs.onclick = () => { appSettings.apkWStyle = {}; saveState(); apkSyncTrig(); load(); setTimeout(() => fmn('extras', { m: 'refresh', args: {} }), 300); showToast('Widget looks reset'); };
 	const L = () => Object.assign({ theme: 'midnight', idle: 0 }, appSettings.apkOvLook);
 	const sl = (id, list, get, set) => { const el = g(id); if (!el) return; fill(el, list, false); el.value = String(get()); el.onchange = () => { set(el.value); saveState(); apkSyncTrig(); }; };
@@ -998,17 +999,29 @@ window.fmHandleLaunch = function(act) {
 };
 window.fmPoll = async function() { await fmWidgetPull(); const r = await fmn('takeAction'); if (r && r.action) window.fmHandleLaunch(r.action); };
 /* Home-screen widgets: they keep their own copy of the sequence; ops made there are replayed here, snapshots are pushed back. */
-let _wTimer = null;
+let _wTimer = null, _wMach = 0, _wU = 0;
+/* where a widget op lands: -1 = normal app routing, otherwise a machine index (99 = machine not in use) */
+function fmWTarget() {
+	const ps = getProfileSettings();
+	if (_wU) return 0;
+	if (ps.currentMode === CONFIG.MODES.SIMON) return _wMach >= ps.machineCount ? 99 : _wMach;
+	return _wMach === 0 ? -1 : 99;
+}
 async function fmWidgetPull() {
 	const r = await fmn('extras', { m: 'pull', args: {} });
 	if (!r || !r.r) return;
 	let o; try { o = JSON.parse(r.r); } catch (e) { return; }
 	(o.ops || []).forEach(op => {
 		try {
-			if (op === 'd') { snapshotForUndo(); handleBackspace(null); }
-			else if (op === 'c') { snapshotForUndo(); resetCurrentMachine(); }
-			else if (op.charAt(0) === 'a') addValue(op.slice(2));
-			else if (op.charAt(0) === 'm') { const n = (parseInt(op.slice(2), 10) || 1) - 1, st = getState(), ps = getProfileSettings(); if (ps.currentMode === CONFIG.MODES.SIMON && n < ps.machineCount) { st.nextSequenceIndex = n; saveState(); showToast('Machine ' + (n + 1)); } }
+			if (op === 'd') { snapshotForUndo(); const t = fmWTarget(); if (t < 0) handleBackspace(null); else { const st = getState(); if (st.sequences[t] && st.sequences[t].length) { st.sequences[t].pop(); renderUI(); saveState(); } } }
+			else if (op === 'c') { snapshotForUndo(); const t = fmWTarget(); if (t < 0) resetCurrentMachine(); else { const st = getState(); st.sequences[t] = []; renderUI(); saveState(); } }
+			else if (op.charAt(0) === 'a') {
+				const t = fmWTarget();
+				if (t < 0) addValue(op.slice(2));
+				else if (t < 99) { const st = getState(); if (!st.sequences[t]) st.sequences[t] = []; st.sequences[t].push(op.slice(2)); fmFeel(op.slice(2)); renderUI(); saveState(); }
+			}
+			else if (op.charAt(0) === 'm') { _wU = 0; const n = (parseInt(op.slice(2), 10) || 1) - 1; _wMach = n; }
+			else if (op.charAt(0) === 'u') { _wU = parseInt(op.slice(2), 10) || 1; const st = getState(); if (getProfileSettings().currentMode === CONFIG.MODES.UNIQUE_ROUNDS) { st.currentRound = _wU; saveState(); } }
 		} catch (e) {}
 	});
 }
@@ -1016,10 +1029,10 @@ function fmWidgetPush() {
 	if (!FMN) return;
 	clearTimeout(_wTimer);
 	_wTimer = setTimeout(() => {
-		let seq = [];
-		try { seq = (((getState().sequences || [])[0]) || []).map(String); } catch (e) {}
+		let seq = [], seqs = [], useq = null, round = 1;
+		try { const sq = getState().sequences || []; seqs = [0, 1, 2, 3].map(i => (sq[i] || []).map(String)); seq = seqs[0]; if (getProfileSettings().currentMode === CONFIG.MODES.UNIQUE_ROUNDS) { useq = seqs[0]; round = parseInt(getState().currentRound) || 1; } } catch (e) {}
 		if ((appSettings.apkMedia || {}).on) fmn('extras', { m: 'trig.media', args: { text: seq.join(' ') || 'Ready' } });
-		fmn('extras', { m: 'seq', args: { seq, speed: +fmRS().playbackSpeed || 1 } });
+		fmn('extras', { m: 'seq', args: { seq, seqs, useq, round, speed: +fmRS().playbackSpeed || 1 } });
 		if (appSettings.apkHud) fmn('extras', { m: 'hud.text', args: { t: seq.join(' ') } });
 	}, 350);
 }
@@ -1724,6 +1737,7 @@ const DEFAULT_APP = {
 	apkCalc: { trig: 'pm', style: 'swap' },
 	apkSonar: { on: false, act: 'play' },
 	apkWStyle: {},
+	apkWNoAuto: false,
 	apkOvLook: { theme: 'midnight', idle: 0, round: false, snap: false, haptic: false, mask: false, clear: false, compact: false },
 	apkUiWidth: 450,
 	apkTruePinned: false,

@@ -1366,7 +1366,7 @@ jobs:
           import org.json.JSONObject;
 
           public class FMExtras {
-              static final String[] WIDGETS = { "FMWTracker", "FMWDots", "FMWPiano", "FMWPad", "FMWLauncher", "FMWBar", "FMWBarH", "FMWCalc" };
+              static final String[] WIDGETS = { "FMWTracker", "FMWDots", "FMWPiano", "FMWPad", "FMWLauncher", "FMWBar", "FMWBarH", "FMWCalc", "FMWPianoS", "FMWKeys12" };
 
               static SharedPreferences xp(Context c) { return c.getSharedPreferences("fm_x", Context.MODE_PRIVATE); }
 
@@ -1378,7 +1378,7 @@ jobs:
                       if (m.equals("seq")) { seq(c, a); return "{}"; }
                       if (m.equals("pull")) return pull(c);
                       if (m.equals("refresh")) { refreshWidgets(c); return "{}"; }
-                      if (m.equals("pref")) { if (a.has("wstyle")) xp(c).edit().putString("wstyle", a.optString("wstyle", "")).apply(); xp(c).edit().putString("calc_trig", a.optString("calcTrig", "pm")).putString("calc_style", a.optString("calcStyle", "swap")).apply(); refreshWidgets(c); return "{}"; }
+                      if (m.equals("pref")) { if (a.has("wstyle")) xp(c).edit().putString("wstyle", a.optString("wstyle", "")).apply(); xp(c).edit().putBoolean("w_auto", a.optBoolean("wAuto", true)).putString("calc_trig", a.optString("calcTrig", "pm")).putString("calc_style", a.optString("calcStyle", "swap")).apply(); refreshWidgets(c); return "{}"; }
                       int dot = m.indexOf('.');
                       if (dot > 0) return dyn(c, m.substring(0, dot), m.substring(dot + 1), json);
                   } catch (Throwable t) { }
@@ -1488,12 +1488,22 @@ jobs:
                   SharedPreferences p = xp(c);
                   p.edit().putString("speed", String.valueOf(a.optDouble("speed", 1.0))).putString("wmode", a.optString("wmode", "tones")).apply();
                   if (p.getString("ops", "").length() == 0) {
-                      JSONArray s = a.optJSONArray("seq");
-                      StringBuilder sb = new StringBuilder();
-                      if (s != null) for (int i = 0; i < s.length(); i++) { if (i > 0) sb.append(','); sb.append(s.optString(i, "")); }
-                      p.edit().putString("seq", sb.toString()).apply();
+                      JSONArray ss = a.optJSONArray("seqs");
+                      SharedPreferences.Editor ed = p.edit();
+                      if (ss != null) for (int m = 0; m < ss.length() && m < 4; m++) ed.putString("sm" + (m + 1), join(ss.optJSONArray(m)));
+                      else ed.putString("sm1", join(a.optJSONArray("seq")));
+                      JSONArray u = a.optJSONArray("useq");
+                      if (u != null) ed.putString("sequ", join(u)).putInt("round", Math.max(1, a.optInt("round", 1)));
+                      ed.apply();
+                      p.edit().putString("seq", p.getString("sm" + p.getInt("mach", 1), "")).apply();
                   }
                   refreshWidgets(c);
+              }
+
+              static String join(JSONArray s) {
+                  StringBuilder sb = new StringBuilder();
+                  if (s != null) for (int i = 0; i < s.length(); i++) { if (i > 0) sb.append(','); sb.append(s.optString(i, "")); }
+                  return sb.toString();
               }
 
               static String pull(Context c) {
@@ -3285,7 +3295,6 @@ jobs:
               public void onReceive(final Context c, Intent i) {
                   if ("fm.w.key".equals(i.getAction())) {
                       final String t = i.getStringExtra("t"), k = i.getStringExtra("k");
-                      if ("launch".equals(k)) { FMExtras.dyn(c, "ov", "launch", "{}"); return; }
                       if ("calc".equals(k) || ("bar".equals(k) && "PLAY".equals(t))) {
                           boolean pl = "bar".equals(k);
                           try { if ("calc".equals(k)) pl = FMWCalc.press(c, t); } catch (Throwable e) { }
@@ -3331,9 +3340,27 @@ jobs:
                   return v;
               }
 
-              static List<String> seq(Context c) {
+              static String skey(Context c) { return "sm" + FMExtras.xp(c).getInt("mach", 1); }
+
+              static List<String> split(String s) {
                   List<String> l = new ArrayList<String>();
-                  String s = FMExtras.xp(c).getString("seq", "");
+                  if (s != null && s.length() > 0) for (String t : s.split(",")) if (t.length() > 0) l.add(t);
+                  return l;
+              }
+
+              static String join(List<String> s) {
+                  StringBuilder sb = new StringBuilder();
+                  for (int i = 0; i < s.size(); i++) { if (i > 0) sb.append(','); sb.append(s.get(i)); }
+                  return sb.toString();
+              }
+
+              /* the unique-rounds widget keeps its own single sequence and round counter */
+              static List<String> seqU(Context c) { return split(FMExtras.xp(c).getString("sequ", "")); }
+
+              static List<String> seq(Context c) {
+                  SharedPreferences p0 = FMExtras.xp(c);
+                  List<String> l = new ArrayList<String>();
+                  String s = p0.getString(skey(c), p0.getString("seq", ""));
                   if (s.length() > 0) for (String t : s.split(",")) if (t.length() > 0) l.add(t);
                   return l;
               }
@@ -3351,8 +3378,37 @@ jobs:
               }
 
               /* Applies one widget key to the shared sequence. Returns true when the whole sequence should now be played. */
+              static boolean autoOn(Context c) { return FMExtras.xp(c).getBoolean("w_auto", true); }
+
+              /* Unique rounds: one sequence, as long as the round number. Auto-plays when the round is full. */
+              static boolean applyU(Context c, String t) {
+                  SharedPreferences p = FMExtras.xp(c);
+                  List<String> s = seqU(c);
+                  int round = Math.max(1, p.getInt("round", 1));
+                  String op = null;
+                  boolean play = false;
+                  if (t.equals("PLAY")) play = true;
+                  else if (t.equals("DEL")) { if (!s.isEmpty()) s.remove(s.size() - 1); op = "d"; }
+                  else if (t.equals("CLR")) { s.clear(); op = "c"; }
+                  else if (t.equals("NEXT")) { round = Math.min(99, round + 1); s.clear(); op = "c"; }
+                  else {
+                      if (s.size() >= round) return false;
+                      s.add(t);
+                      op = "a:" + t;
+                      play = autoOn(c) && s.size() >= round;
+                  }
+                  if (op != null) {
+                      String ops = p.getString("ops", "");
+                      String add = "u:" + round + "," + op;
+                      p.edit().putString("sequ", join(s)).putInt("round", round).putString("ops", ops.length() == 0 ? add : ops + "," + add).apply();
+                      FMExtras.refreshWidgets(c);
+                  }
+                  return play && !s.isEmpty();
+              }
+
               static boolean apply(Context c, String t, String kind) {
                   if (t == null) return false;
+                  if ("keys12".equals(kind)) return applyU(c, t);
                   SharedPreferences p = FMExtras.xp(c);
                   List<String> s = seq(c);
                   boolean play = false;
@@ -3368,13 +3424,13 @@ jobs:
                   } else {
                       s.add(t);
                       op = "a:" + t;
-                      play = "dots".equals(kind) || "piano".equals(kind);
+                      play = autoOn(c) && ("dots".equals(kind) || "piano".equals(kind) || "pianos".equals(kind));
                   }
                   if (op != null) {
-                      StringBuilder sb = new StringBuilder();
-                      for (int i = 0; i < s.size(); i++) { if (i > 0) sb.append(','); sb.append(s.get(i)); }
+                      String js = join(s);
                       String ops = p.getString("ops", "");
-                      p.edit().putString("seq", sb.toString()).putString("ops", ops.length() == 0 ? op : ops + "," + op).apply();
+                      String add = "m:" + p.getInt("mach", 1) + "," + op;
+                      p.edit().putString("seq", js).putString(skey(c), js).putString("ops", ops.length() == 0 ? add : ops + "," + add).apply();
                       FMExtras.refreshWidgets(c);
                   }
                   return play && !s.isEmpty();
@@ -3387,14 +3443,6 @@ jobs:
                   i.putExtra("k", kind);
                   i.setData(Uri.parse("fm://w/" + kind + "/" + tok));
                   return PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
-              }
-
-              static PendingIntent openPi(Context c, String act) {
-                  Intent i = new Intent(c, MainActivity.class);
-                  i.setAction("fm.w.open." + act);
-                  if (act.length() > 0) i.putExtra("fm_action", act);
-                  i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                  return PendingIntent.getActivity(c, 3000, i, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
               }
           }
           JAVA
@@ -3420,6 +3468,10 @@ jobs:
               static final int[] PW = { R.id.fm_pw0, R.id.fm_pw1, R.id.fm_pw2, R.id.fm_pw3, R.id.fm_pw4, R.id.fm_pw5, R.id.fm_pw6 };
               static final int[] PB = { R.id.fm_pb0, R.id.fm_pb1, R.id.fm_pb2, R.id.fm_pb3, R.id.fm_pb4 };
 
+              static final int[] SW = { R.id.fm_sw0, R.id.fm_sw1, R.id.fm_sw2, R.id.fm_sw3, R.id.fm_sw4, R.id.fm_sw5, R.id.fm_sw6 };
+              static final int[] SB = { R.id.fm_sb0, R.id.fm_sb1, R.id.fm_sb2, R.id.fm_sb3, R.id.fm_sb4 };
+              static final int[] U = { R.id.fm_u1, R.id.fm_u2, R.id.fm_u3, R.id.fm_u4, R.id.fm_u5, R.id.fm_u6, R.id.fm_u7, R.id.fm_u8, R.id.fm_u9, R.id.fm_u10, R.id.fm_u11, R.id.fm_u12 };
+
               static synchronized int next() { return ++gen; }
 
               static void toggle(Context c, String kind) {
@@ -3435,7 +3487,7 @@ jobs:
               }
 
               static void runLoop(Context c, String kind, int my) {
-                  List<String> s = FMWBase.seq(c);
+                  List<String> s = "keys12".equals(kind) ? FMWBase.seqU(c) : FMWBase.seq(c);
                   SharedPreferences p = FMExtras.xp(c);
                   double sp = 1.0;
                   try { sp = Double.parseDouble(p.getString("speed", "1.0")); } catch (Exception e) { }
@@ -3460,13 +3512,13 @@ jobs:
               static boolean set(Context c, String kind, String t, boolean on) {
                   if ("all".equals(kind)) {
                       boolean any = false;
-                      String[] ks = { "tracker", "dots", "piano", "calc" };
+                      String[] ks = { "tracker", "dots", "piano", "pianos", "calc" };
                       for (int i = 0; i < ks.length; i++) any |= set(c, ks[i], t, on);
                       return any;
                   }
                   try {
                       AppWidgetManager wm = AppWidgetManager.getInstance(c);
-                      String cls = "tracker".equals(kind) ? "FMWTracker" : "dots".equals(kind) ? "FMWDots" : "calc".equals(kind) ? "FMWCalc" : "FMWPiano";
+                      String cls = "tracker".equals(kind) ? "FMWTracker" : "dots".equals(kind) ? "FMWDots" : "calc".equals(kind) ? "FMWCalc" : "pianos".equals(kind) ? "FMWPianoS" : "keys12".equals(kind) ? "FMWKeys12" : "FMWPiano";
                       int[] ids = wm.getAppWidgetIds(new ComponentName(c, "app.followme.game." + cls));
                       if (ids == null || ids.length == 0) return false;
                       RemoteViews rv;
@@ -3481,6 +3533,19 @@ jobs:
                           rv = new RemoteViews(c.getPackageName(), R.layout.fm_w_calc);
                           boolean sw = FMExtras.xp(c).getBoolean("calc_armed", false) && "swap".equals(FMExtras.xp(c).getString("calc_style", "swap"));
                           rv.setInt(FMWCalc.DIG[d + 1], "setBackgroundResource", on ? SQH[d] : (sw ? SQ[d] : R.drawable.fm_ck));
+                      } else if ("keys12".equals(kind)) {
+                          int d = -1;
+                          try { d = Integer.parseInt(t) - 1; } catch (Exception e) { }
+                          if (d < 0 || d > 11) return false;
+                          rv = new RemoteViews(c.getPackageName(), R.layout.fm_w_keys12);
+                          rv.setInt(U[d], "setBackgroundResource", on ? R.drawable.fm_cko : R.drawable.fm_ck);
+                      } else if ("pianos".equals(kind)) {
+                          rv = new RemoteViews(c.getPackageName(), R.layout.fm_w_pianos);
+                          int w = "CDEFGAB".indexOf(t);
+                          int d = digit(t);
+                          if (t != null && t.length() == 1 && w >= 0) rv.setInt(SW[w], "setBackgroundResource", on ? R.drawable.fm_key_wh : R.drawable.fm_key_w);
+                          else if (d >= 0 && d < 5) rv.setInt(SB[d], "setBackgroundResource", on ? R.drawable.fm_key_bh : R.drawable.fm_key_b);
+                          else return false;
                       } else if ("dots".equals(kind)) {
                           int d = digit(t);
                           if (d < 0) return false;
@@ -3579,8 +3644,8 @@ jobs:
               @Override
               RemoteViews build(Context c) {
                   RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.fm_w_launcher);
-                  v.setImageViewResource(R.id.fm_launch, c.getApplicationInfo().icon);
-                  v.setOnClickPendingIntent(R.id.fm_launch, keyPi(c, "launch", "OVL"));
+                  v.setImageViewResource(R.id.fm_launch, R.drawable.fm_bar_icon);
+                  v.setOnClickPendingIntent(R.id.fm_launch, keyPi(c, "bar", "PLAY"));
                   return v;
               }
           }
@@ -3706,7 +3771,7 @@ jobs:
                       if (t.equals("DEL")) { FMWBase.apply(c, "DEL", "tracker"); return false; }
                       if (t.equals("BACK")) return true;
                       int m = t.equals("DIV") ? 1 : t.equals("MUL") ? 2 : t.equals("SUB") ? 3 : t.equals("ADD") ? 4 : 0;
-                      if (m > 0) { String o = p.getString("ops", ""); p.edit().putInt("mach", m).putString("ops", (o.length() == 0 ? "" : o + ",") + "m:" + m).apply(); }
+                      if (m > 0) { p.edit().putInt("mach", m).putString("seq", p.getString("sm" + m, "")).apply(); }
                       return false;
                   }
                   calc(p, t);
@@ -3757,38 +3822,89 @@ jobs:
               }
           }
           JAVA
+          cat > "$X/widgets/FMWPianoS.java" <<'JAVA'
+          package app.followme.game;
+
+          import android.content.Context;
+          import android.widget.RemoteViews;
+
+          public class FMWPianoS extends FMWBase {
+              @Override
+              RemoteViews build(Context c) {
+                  RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.fm_w_pianos);
+                  String[] wt = { "C", "D", "E", "F", "G", "A", "B" };
+                  for (int i = 0; i < 7; i++) v.setOnClickPendingIntent(FMWFlash.SW[i], keyPi(c, "pianos", wt[i]));
+                  for (int i = 0; i < 5; i++) v.setOnClickPendingIntent(FMWFlash.SB[i], keyPi(c, "pianos", String.valueOf(i + 1)));
+                  return v;
+              }
+          }
+          JAVA
+          cat > "$X/widgets/FMWKeys12.java" <<'JAVA'
+          package app.followme.game;
+
+          import android.content.Context;
+          import android.widget.RemoteViews;
+
+          /* 12 keys, unique rounds: round N takes N keys, auto-plays when full; the next-round key moves on. */
+          public class FMWKeys12 extends FMWBase {
+              @Override
+              RemoteViews build(Context c) {
+                  RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.fm_w_keys12);
+                  java.util.List<String> s = seqU(c);
+                  int round = Math.max(1, FMExtras.xp(c).getInt("round", 1));
+                  StringBuilder sb = new StringBuilder("R" + round + "  " + s.size() + "/" + round + "\n");
+                  for (int i = 0; i < s.size(); i++) { if (i > 0) sb.append(' '); sb.append(s.get(i)); }
+                  v.setTextViewText(R.id.fm_seq, sb.toString());
+                  for (int i = 0; i < 12; i++) v.setOnClickPendingIntent(FMWFlash.U[i], keyPi(c, "keys12", String.valueOf(i + 1)));
+                  v.setTextViewText(R.id.fm_up, FMWFlash.running ? "\u23F8" : "\u25B6");
+                  v.setOnClickPendingIntent(R.id.fm_up, keyPi(c, "keys12", "PLAY"));
+                  v.setOnClickPendingIntent(R.id.fm_ub, keyPi(c, "keys12", "DEL"));
+                  v.setOnClickPendingIntent(R.id.fm_uc, keyPi(c, "keys12", "CLR"));
+                  v.setOnClickPendingIntent(R.id.fm_un, keyPi(c, "keys12", "NEXT"));
+                  return v;
+              }
+          }
+          JAVA
           cat > "$X/widgets.xml" <<'XML'
-              <receiver android:name=".FMWTracker" android:exported="true" android:label="Follow Me tracker">
-                  <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-                  <meta-data android:name="android.appwidget.provider" android:resource="@xml/fm_wi_tracker" />
-              </receiver>
-              <receiver android:name=".FMWDots" android:exported="true" android:label="Follow Me dots">
-                  <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-                  <meta-data android:name="android.appwidget.provider" android:resource="@xml/fm_wi_dots" />
-              </receiver>
-              <receiver android:name=".FMWPiano" android:exported="true" android:label="Follow Me piano">
-                  <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-                  <meta-data android:name="android.appwidget.provider" android:resource="@xml/fm_wi_piano" />
-              </receiver>
-              <receiver android:name=".FMWPad" android:exported="true" android:label="Follow Me pad">
-                  <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-                  <meta-data android:name="android.appwidget.provider" android:resource="@xml/fm_wi_pad" />
-              </receiver>
-              <receiver android:name=".FMWLauncher" android:exported="true" android:label="Follow Me">
+              <receiver android:name=".FMWLauncher" android:exported="true" android:label="① Play 1x1">
                   <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
                   <meta-data android:name="android.appwidget.provider" android:resource="@xml/fm_wi_launcher" />
               </receiver>
-              <receiver android:name=".FMWBar" android:exported="true" android:label="Follow Me toolbar tall">
+              <receiver android:name=".FMWBar" android:exported="true" android:label="② Toolbar 1x2">
                   <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
                   <meta-data android:name="android.appwidget.provider" android:resource="@xml/fm_wi_bar" />
               </receiver>
-              <receiver android:name=".FMWBarH" android:exported="true" android:label="Follow Me toolbar wide">
+              <receiver android:name=".FMWBarH" android:exported="true" android:label="③ Toolbar 2x1">
                   <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
                   <meta-data android:name="android.appwidget.provider" android:resource="@xml/fm_wi_barh" />
               </receiver>
-              <receiver android:name=".FMWCalc" android:exported="true" android:label="Follow Me calculator">
+              <receiver android:name=".FMWDots" android:exported="true" android:label="④ Dots 2x2">
+                  <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+                  <meta-data android:name="android.appwidget.provider" android:resource="@xml/fm_wi_dots" />
+              </receiver>
+              <receiver android:name=".FMWPad" android:exported="true" android:label="⑤ Touchpad 2x2">
+                  <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+                  <meta-data android:name="android.appwidget.provider" android:resource="@xml/fm_wi_pad" />
+              </receiver>
+              <receiver android:name=".FMWTracker" android:exported="true" android:label="⑥ Tracker 2x3">
+                  <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+                  <meta-data android:name="android.appwidget.provider" android:resource="@xml/fm_wi_tracker" />
+              </receiver>
+              <receiver android:name=".FMWPiano" android:exported="true" android:label="⑦ Piano 3x2">
+                  <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+                  <meta-data android:name="android.appwidget.provider" android:resource="@xml/fm_wi_piano" />
+              </receiver>
+              <receiver android:name=".FMWPianoS" android:exported="true" android:label="⑧ Piano sideways 2x5">
+                  <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+                  <meta-data android:name="android.appwidget.provider" android:resource="@xml/fm_wi_pianos" />
+              </receiver>
+              <receiver android:name=".FMWCalc" android:exported="true" android:label="⑨ Calculator 4x5">
                   <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
                   <meta-data android:name="android.appwidget.provider" android:resource="@xml/fm_wi_calc" />
+              </receiver>
+              <receiver android:name=".FMWKeys12" android:exported="true" android:label="⑩ 12 keys rounds 4x5">
+                  <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+                  <meta-data android:name="android.appwidget.provider" android:resource="@xml/fm_wi_keys12" />
               </receiver>
           XML
           cat > "$X/gen_res.py" <<'PYGEN'
@@ -3888,6 +4004,19 @@ jobs:
               r4 = row([ck('fm_c1', '1'), ck('fm_c2', '2'), ck('fm_c3', '3'), ck('fm_cadd', '+', 'fm_cko')])
               r5 = row([ck('fm_c0', '0'), ck('fm_cdot_k', '.'), ck('fm_cback', '◀'), ck('fm_ceq', '=', 'fm_ckeq')])
               w('layout/fm_w_calc.xml', root([lcd, r1, r2, r3, r4, r5]))
+              # sideways piano (2x5): white keys are rows, black keys are short bars on the left
+              swh = ''.join('<TextView android:id="@+id/fm_sw%d" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_margin="1dp" android:gravity="center|end" android:paddingEnd="10dp" android:text="%s" android:textColor="#111111" android:textSize="13sp" android:textStyle="bold" android:background="@drawable/fm_key_w"/>' % (i, 'CDEFGAB'[i]) for i in range(7))
+              vsp = lambda x: '<TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="%s"/>' % x
+              vblk = lambda i: '<TextView android:id="@+id/fm_sb%d" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.6" android:background="@drawable/fm_key_b"/>' % i
+              vbl = vsp('0.7') + vblk(0) + vsp('0.4') + vblk(1) + vsp('1.4') + vblk(2) + vsp('0.4') + vblk(3) + vsp('0.4') + vblk(4) + vsp('0.7')
+              ps_in = ('<FrameLayout android:layout_width="match_parent" android:layout_height="match_parent"><LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">%s</LinearLayout>'
+                       '<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal"><LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="5.5" android:orientation="vertical">%s</LinearLayout><TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="4.5"/></LinearLayout></FrameLayout>') % (swh, vbl)
+              w('layout/fm_w_pianos.xml', '<FrameLayout %s android:layout_width="match_parent" android:layout_height="match_parent" android:padding="6dp" android:background="@drawable/fm_w_bg">%s</FrameLayout>' % (NS, ps_in))
+              # 12 keys, unique rounds (4x5)
+              ukeys = [row([tv('fm_u%d' % (r * 4 + j + 1), str(r * 4 + j + 1), 'fm_ck', size='18sp', m='3dp') for j in range(4)]) for r in range(3)]
+              useq = SEQ_T % ('1', 'center', 'R1  0/1')
+              uctl = row([tv('fm_up', '\u25B6', 'fm_ckeq', size='20sp', m='3dp'), tv('fm_ub', '\u232B', 'fm_ckg', size='20sp', m='3dp'), tv('fm_uc', '\u2715', 'fm_ckg', size='20sp', m='3dp'), tv('fm_un', '\u23ED', 'fm_cko', size='20sp', m='3dp')])
+              w('layout/fm_w_keys12.xml', root([useq.replace('android:layout_height="0dp" android:layout_weight="1"', 'android:layout_height="0dp" android:layout_weight="1.1"')] + ukeys + [uctl]))
               vb = lambda i, t: '<TextView android:id="@+id/%s" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_margin="3dp" android:gravity="center" android:text="%s" android:textColor="#FFFFFF" android:textSize="22sp" android:textStyle="bold" android:background="@drawable/fm_btn"/>' % (i, t)
               w('layout/fm_w_barh.xml', root([row([tv('fm_hp', '▶', 'fm_btn', size='22sp', m='3dp'), tv('fm_hb', '⌫', 'fm_btn', size='22sp', m='3dp'), tv('fm_hc', '✕', 'fm_btn', size='22sp', m='3dp')])]))
               w('layout/fm_w_bar.xml', root([vb('fm_bp', '▶'), vb('fm_bb', '⌫'), vb('fm_bc', '✕')]))
@@ -3896,7 +4025,7 @@ jobs:
               for pn in ('tracker', 'dots', 'piano', 'pad', 'launcher', 'bar', 'barh', 'calc'):
                   if pn in PREV:
                       open(os.path.join(R, 'drawable-nodpi/fm_prev_%s.png' % pn), 'wb').write(base64.b64decode(PREV[pn]))
-              for name, cw, ch, tw, th, lay in (('tracker', 110, 180, 2, 3, 'fm_w_tracker'), ('dots', 110, 110, 2, 2, 'fm_w_dots'), ('piano', 180, 110, 3, 2, 'fm_w_piano'), ('barh', 110, 40, 2, 1, 'fm_w_barh'), ('pad', 110, 110, 2, 2, 'fm_w_pad'), ('launcher', 40, 40, 1, 1, 'fm_w_launcher'), ('bar', 40, 110, 1, 2, 'fm_w_bar'), ('calc', 250, 320, 4, 5, 'fm_w_calc')):
+              for name, cw, ch, tw, th, lay in (('tracker', 110, 180, 2, 3, 'fm_w_tracker'), ('dots', 110, 110, 2, 2, 'fm_w_dots'), ('piano', 180, 110, 3, 2, 'fm_w_piano'), ('barh', 110, 40, 2, 1, 'fm_w_barh'), ('pad', 110, 110, 2, 2, 'fm_w_pad'), ('launcher', 40, 40, 1, 1, 'fm_w_launcher'), ('bar', 40, 110, 1, 2, 'fm_w_bar'), ('calc', 250, 320, 4, 5, 'fm_w_calc'), ('pianos', 110, 280, 2, 5, 'fm_w_pianos'), ('keys12', 250, 320, 4, 5, 'fm_w_keys12')):
                   w('xml/fm_wi_%s.xml' % name, '<appwidget-provider %s android:minWidth="%ddp" android:minHeight="%ddp" android:targetCellWidth="%d" android:targetCellHeight="%d" android:minResizeWidth="%ddp" android:minResizeHeight="%ddp" android:resizeMode="horizontal|vertical" android:updatePeriodMillis="0" android:initialLayout="@layout/%s" android:previewLayout="@layout/%s"%s android:widgetCategory="home_screen"/>' % (NS, cw, ch, tw, th, min(cw, 40), min(ch, 40), lay, lay, (' android:previewImage="@drawable/fm_prev_%s"' % name) if name in PREV else ''))
           if 'a11y' in groups:
               w('xml/fm_a11y.xml', '<accessibility-service %s android:accessibilityEventTypes="typeWindowStateChanged" android:accessibilityFeedbackType="feedbackGeneric" android:accessibilityFlags="flagRequestAccessibilityButton|flagRequestFilterKeyEvents" android:canRequestFilterKeyEvents="true" android:notificationTimeout="100" android:description="@string/fm_a11y_desc"/>' % NS)

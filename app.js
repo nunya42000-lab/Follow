@@ -2,7 +2,7 @@
 // modal's live iframe, ?vpPreview=1&vpBucket=split66 (etc) forces detectViewportBucket() to
 // report that bucket regardless of the real device's screen/window ratio, so the preview can
 // show any bucket without physically resizing the browser window.
-window.__fmBuildMarker = 'v191-widgets-keys12-pianos';
+window.__fmBuildMarker = 'v192-places-bt-glasses';
 
 /* ===== Android APK bridge (Capacitor). Inert in the browser / PWA: FMN stays null. ===== */
 const FMN = (() => {
@@ -584,7 +584,7 @@ function apkBuildVolMap() {
 }
 /* Saved setups: whole-settings snapshots (not sequences), kept in their own storage key. */
 const FM_SETUP_KEY = 'fm_setups';
-const FM_SETUP_KEEP = ['apkChordOn', 'apkChord', 'apkTap', 'apkMedia', 'apkAuto', 'apkOvTilt', 'apkImeFmt', 'apkA11y', 'apkHud', 'apkCalc', 'apkSonar', 'apkWStyle', 'apkWNoAuto', 'apkOvLook', 'apkAltSetup', 'apkBar', 'apkVpFixed', 'apkVolMap', 'apkHapticAmp', 'apkLeaveMode'];
+const FM_SETUP_KEEP = ['apkChordOn', 'apkChord', 'apkTap', 'apkMedia', 'apkAuto', 'apkOvTilt', 'apkImeFmt', 'apkA11y', 'apkHud', 'apkCalc', 'apkSonar', 'apkWStyle', 'apkWNoAuto', 'apkPlaces', 'apkBt', 'apkGlass', 'apkOvLook', 'apkAltSetup', 'apkBar', 'apkVpFixed', 'apkVolMap', 'apkHapticAmp', 'apkLeaveMode'];
 function fmSetups() { try { const j = JSON.parse(localStorage.getItem(FM_SETUP_KEY) || '{}'); return { order: j.order || [], items: j.items || {} }; } catch (e) { return { order: [], items: {} }; } }
 function fmSetupsPut(s) { try { localStorage.setItem(FM_SETUP_KEY, JSON.stringify(s)); } catch (e) { showToast('Could not save (storage full?)'); } }
 function fmSetupSave(name, id) {
@@ -616,16 +616,54 @@ window.fmTrigger = function(k, v) {
 		if (k === 'tap') { const t = appSettings.apkTap || {}; if (!t.on) return; const id = t['t' + v]; if (id && FM_ACT[id]) { fmTicks(1); fmRunAction(id); } return; }
 		if (k === 'a11y') { if (v && FM_ACT[v]) { fmTicks(1); fmRunAction(v); } return; }
 		if (k === 'media') { const m = appSettings.apkMedia || {}; if (!m.on) return; const id = m[v === 'prev' ? 'prev' : v === 'next' ? 'next' : 'play']; if (v !== 'stop' && id && FM_ACT[id]) fmRunAction(id); return; }
+		if (k === 'loc') { const q = String(v).split(','); window.fmPlaceCheck(parseFloat(q[0]), parseFloat(q[1])); return; }
+		if (k === 'bt') { const q = String(v).split('|'); fmBtEvent(q[0] === '1', q.slice(1).join('|')); return; }
 		const a = appSettings.apkAuto || {}; if (!a.on) return;
 		const key = k === 'earbuds' ? (v === '1' ? 'earbuds-in' : 'earbuds-out') : k === 'charge' ? (v === '1' ? 'charge-on' : 'charge-off') : (v === 'l' ? 'landscape' : 'portrait');
 		const r = (a.rules || {})[key]; if (!r) return;
-		if (r.setup && r.setup !== 'none' && localStorage.getItem('fm_active_setup') !== r.setup) {
-			try { localStorage.setItem('fm_post_act', r.act && r.act !== 'none' ? r.act : ''); } catch (e) {}
-			fmSetupApply(r.setup); return;
-		}
-		if (r.act && r.act !== 'none' && FM_ACT[r.act]) fmRunAction(r.act);
+		fmApplyRule(r);
 	} catch (e) { console.warn('trigger', e); }
 };
+function fmApplyRule(r) {
+	if (!r) return;
+	if (r.setup && r.setup !== 'none' && localStorage.getItem('fm_active_setup') !== r.setup && fmSetups().items[r.setup]) {
+		try { localStorage.setItem('fm_post_act', r.act && r.act !== 'none' ? r.act : ''); } catch (e) {}
+		fmSetupApply(r.setup); return;
+	}
+	if (r.act && r.act !== 'none' && FM_ACT[r.act]) fmRunAction(r.act);
+}
+/* Places: the web side owns the logic. Fixes come from the Android app (fmTrigger 'loc') or from the browser while the page is open. */
+function fmDist(a, b, c, d) { const R = 6371000, t = x => x * Math.PI / 180, dl = t(c - a), dg = t(d - b), h = Math.sin(dl / 2) ** 2 + Math.cos(t(a)) * Math.cos(t(c)) * Math.sin(dg / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
+window.fmPlaceCheck = function(lat, lon) {
+	const P = appSettings.apkPlaces || {}; if (!P.on || !isFinite(lat) || !isFinite(lon)) return null;
+	const list = P.list || [], cur = localStorage.getItem('fm_place') || '';
+	let hit = null, best = 1e12;
+	list.forEach(p => { const d = fmDist(lat, lon, p.lat, p.lon), lim = p.id === cur ? p.r * 1.3 : p.r; if (d <= lim && d < best) { best = d; hit = p; } });
+	const id = hit ? hit.id : '';
+	if (id === cur) return id;
+	try { localStorage.setItem('fm_place', id); } catch (e) {}
+	showToast(hit ? 'At ' + hit.name : 'Left your places');
+	fmApplyRule(hit ? hit : P.away);
+	return id;
+};
+let _plWatch = 0;
+function fmPlaceWeb() {
+	const P = appSettings.apkPlaces || {};
+	if (!P.on || !(P.list || []).length || !navigator.geolocation) return;
+	try { navigator.geolocation.getCurrentPosition(g => window.fmPlaceCheck(g.coords.latitude, g.coords.longitude), () => {}, { maximumAge: 120000, timeout: 20000 }); } catch (e) {}
+}
+setInterval(() => { if (!document.hidden) fmPlaceWeb(); }, 120000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) fmPlaceWeb(); });
+setTimeout(fmPlaceWeb, 4000);
+/* Bluetooth profiles: match by device name (case-insensitive, partial). */
+function fmBtEvent(on, name) {
+	const B = appSettings.apkBt || {}; if (!B.on) return;
+	const n = String(name || '').toLowerCase(); if (!n) return;
+	const d = (B.list || []).find(x => n.indexOf(String(x.name).toLowerCase()) >= 0 || String(x.name).toLowerCase().indexOf(n) >= 0);
+	if (!d) return;
+	showToast((on ? 'Connected: ' : 'Disconnected: ') + name);
+	fmApplyRule(on ? { setup: d.setup, act: d.act } : { setup: d.offSetup, act: d.offAct });
+}
 (function() {
 	if (!FMN) return;
 	try { window.matchMedia('(orientation: landscape)').addEventListener('change', e => window.fmTrigger('orient', e.matches ? 'l' : 'p')); } catch (e) {}
@@ -641,6 +679,7 @@ function apkSyncTrig() {
 	const A = appSettings.apkA11y || {}, C = appSettings.apkCalc || {};
 	fmn('extras', { m: 'a11y.cfg', args: { btn: A.btn || 'overlay', up: A.up || '', dn: A.dn || '', ch: A.ch || '', keys: !!A.keys, ov: !!A.ov, park: A.park || '' } });
 	fmn('extras', { m: 'hud.cfg', args: { on: !!appSettings.apkHud } });
+	fmn('extras', { m: 'geo.cfg', args: { loc: !!((appSettings.apkPlaces || {}).on && ((appSettings.apkPlaces || {}).list || []).length), bt: !!(appSettings.apkBt || {}).on } });
 	fmn('extras', { m: 'pref', args: { calcTrig: C.trig || 'pm', calcStyle: C.style || 'swap', wstyle: JSON.stringify(appSettings.apkWStyle || {}), wAuto: !appSettings.apkWNoAuto } });
 	const L = appSettings.apkOvLook || {};
 	fmn('extras', { m: 'ov.look', args: { theme: L.theme || 'midnight', idle: +L.idle || 0, round: !!L.round, snap: !!L.snap, haptic: !!L.haptic, mask: !!L.mask, clear: !!L.clear, compact: !!L.compact } });
@@ -681,7 +720,96 @@ function apkBindChk(id, get, set, after) {
 	el.checked = !!get();
 	el.onchange = () => { set(el.checked); saveState(); apkSyncTrig(); if (after) after(el.checked); };
 }
+function apkWirePlaces() {
+	const g = id => document.getElementById(id);
+	const ensure = () => { appSettings.apkPlaces = Object.assign({ on: false, list: [], away: { setup: 'none', act: 'none' } }, appSettings.apkPlaces); appSettings.apkBt = Object.assign({ on: false, list: [] }, appSettings.apkBt); appSettings.apkGlass = Object.assign({ on: false, n: 0, sep: ' ', alert: true, ongoing: false, blank: false }, appSettings.apkGlass); };
+	ensure();
+	const st = fmSetups();
+	const setupOpts = el => { el.innerHTML = '<option value="none">Keep current setup</option>' + st.order.map(id => '<option value="' + id + '">Switch to: ' + (st.items[id].name || id).replace(/</g, '&lt;') + '</option>').join(''); };
+	const save = () => { saveState(); apkSyncTrig(); };
+	const perm = list => { if (FMN) fmn('permRequest', { perms: list }); };
+	/* places */
+	const pon = g('apk-pl-on');
+	if (pon) {
+		pon.checked = !!appSettings.apkPlaces.on;
+		pon.onchange = () => { appSettings.apkPlaces.on = pon.checked; save(); if (pon.checked) { perm(['android.permission.ACCESS_FINE_LOCATION', 'android.permission.ACCESS_COARSE_LOCATION']); fmPlaceWeb(); } };
+	}
+	const ps = g('apk-pl-setup'), pa = g('apk-pl-act'), as = g('apk-pl-away-setup'), aa = g('apk-pl-away-act');
+	if (ps) setupOpts(ps); if (as) setupOpts(as);
+	if (pa) apkActionOptions(pa, 'none', true, 'No action'); if (aa) apkActionOptions(aa, 'none', true, 'No action');
+	if (as) { as.value = appSettings.apkPlaces.away.setup || 'none'; if (as.value !== (appSettings.apkPlaces.away.setup || 'none')) as.value = 'none'; as.onchange = () => { appSettings.apkPlaces.away.setup = as.value; save(); }; }
+	if (aa) { aa.value = appSettings.apkPlaces.away.act || 'none'; aa.onchange = () => { appSettings.apkPlaces.away.act = aa.value; save(); }; }
+	const drawPl = () => {
+		const box = g('apk-pl-list'); if (!box) return; box.innerHTML = '';
+		appSettings.apkPlaces.list.forEach(p => {
+			const row = document.createElement('div'); row.className = 'flex items-center gap-2 p-2 rounded border border-custom text-xs';
+			const nm = st.items[p.setup] ? st.items[p.setup].name : '';
+			row.innerHTML = '<div class="flex-1"><b></b><div class="text-gray-400"></div></div><button type="button" class="px-2 py-1 bg-red-700 rounded text-white font-bold">✕</button>';
+			row.querySelector('b').textContent = '📍 ' + p.name;
+			row.querySelector('.text-gray-400').textContent = p.r + ' m' + (nm ? ' → ' + nm : '') + (p.act && p.act !== 'none' ? ' + action' : '');
+			row.querySelector('button').onclick = () => { appSettings.apkPlaces.list = appSettings.apkPlaces.list.filter(x => x.id !== p.id); save(); drawPl(); };
+			box.appendChild(row);
+		});
+	};
+	drawPl();
+	const pAdd = g('apk-pl-add');
+	if (pAdd) pAdd.onclick = async () => {
+		const name = ((g('apk-pl-name') || {}).value || '').trim() || ('Place ' + (appSettings.apkPlaces.list.length + 1));
+		perm(['android.permission.ACCESS_FINE_LOCATION', 'android.permission.ACCESS_COARSE_LOCATION']);
+		let fix = null;
+		try { fix = await new Promise((ok, no) => navigator.geolocation.getCurrentPosition(p => ok({ lat: p.coords.latitude, lon: p.coords.longitude }), no, { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 })); } catch (e) {}
+		if (!fix && FMN) { const r = await fmn('extras', { m: 'geo.loc', args: {} }); try { const o = r && r.r ? JSON.parse(r.r) : null; if (o && o.lat != null) fix = { lat: o.lat, lon: o.lon }; } catch (e) {} }
+		if (!fix) { showToast('No location yet. Allow location, switch on GPS, and try again'); return; }
+		appSettings.apkPlaces.list.push({ id: 'p' + Date.now().toString(36), name: name.slice(0, 24), lat: fix.lat, lon: fix.lon, r: +(g('apk-pl-r') || {}).value || 150, setup: ps ? ps.value : 'none', act: pa ? pa.value : 'none' });
+		appSettings.apkPlaces.on = true; if (pon) pon.checked = true;
+		if (g('apk-pl-name')) g('apk-pl-name').value = '';
+		save(); drawPl(); showToast('Saved ' + name);
+	};
+	/* bluetooth */
+	const bon = g('apk-bt-on'), bs = g('apk-bt-setup'), ba = g('apk-bt-act'), bo = g('apk-bt-off'), bp = g('apk-bt-pick');
+	if (bon) { bon.checked = !!appSettings.apkBt.on; bon.onchange = () => { appSettings.apkBt.on = bon.checked; save(); if (bon.checked) perm(['android.permission.BLUETOOTH_CONNECT']); }; }
+	if (bs) setupOpts(bs); if (bo) setupOpts(bo);
+	if (ba) apkActionOptions(ba, 'none', true, 'No action');
+	const loadPaired = async () => {
+		if (!bp) return; bp.innerHTML = '<option value="">Type a name below, or pick a paired device</option>';
+		if (!FMN) return;
+		const r = await fmn('extras', { m: 'geo.btList', args: {} });
+		try { const o = r && r.r ? JSON.parse(r.r) : {}; (o.list || []).forEach(n => { const op = document.createElement('option'); op.value = n; op.textContent = n; bp.appendChild(op); }); } catch (e) {}
+	};
+	loadPaired();
+	const bRef = g('apk-bt-refresh'); if (bRef) bRef.onclick = () => { perm(['android.permission.BLUETOOTH_CONNECT']); setTimeout(loadPaired, 1500); };
+	const drawBt = () => {
+		const box = g('apk-bt-list'); if (!box) return; box.innerHTML = '';
+		appSettings.apkBt.list.forEach((d, i) => {
+			const row = document.createElement('div'); row.className = 'flex items-center gap-2 p-2 rounded border border-custom text-xs';
+			row.innerHTML = '<div class="flex-1"><b></b><div class="text-gray-400"></div></div><button type="button" class="px-2 py-1 bg-red-700 rounded text-white font-bold">✕</button>';
+			row.querySelector('b').textContent = '🔵 ' + d.name;
+			const a = st.items[d.setup] ? st.items[d.setup].name : '', b = st.items[d.offSetup] ? st.items[d.offSetup].name : '';
+			row.querySelector('.text-gray-400').textContent = (a ? 'on: ' + a : 'on: keep') + (d.act && d.act !== 'none' ? ' + action' : '') + (b ? ' · off: ' + b : '');
+			row.querySelector('button').onclick = () => { appSettings.apkBt.list.splice(i, 1); save(); drawBt(); };
+			box.appendChild(row);
+		});
+	};
+	drawBt();
+	const bAdd = g('apk-bt-add');
+	if (bAdd) bAdd.onclick = () => {
+		const name = (((g('apk-bt-name') || {}).value || '').trim() || (bp ? bp.value : '')).trim();
+		if (!name) { showToast('Pick or type a device name'); return; }
+		appSettings.apkBt.list.push({ name: name.slice(0, 40), setup: bs ? bs.value : 'none', act: ba ? ba.value : 'none', offSetup: bo ? bo.value : 'none', offAct: 'none' });
+		appSettings.apkBt.on = true; if (bon) bon.checked = true; perm(['android.permission.BLUETOOTH_CONNECT']);
+		if (g('apk-bt-name')) g('apk-bt-name').value = '';
+		save(); drawBt(); showToast('Saved ' + name);
+	};
+	/* glasses */
+	const gon = g('apk-gl-on'); if (gon) { gon.checked = !!appSettings.apkGlass.on; gon.onchange = () => { appSettings.apkGlass.on = gon.checked; save(); if (gon.checked) { fmn('notifRequest'); fmWidgetPush(); } else fmn('extras', { m: 'glass.hide', args: {} }); }; }
+	const gsel = (id, key, conv) => { const el = g(id); if (!el) return; el.value = String(appSettings.apkGlass[key]); el.onchange = () => { appSettings.apkGlass[key] = conv(el.value); save(); fmWidgetPush(); }; };
+	gsel('apk-gl-n', 'n', v => +v); gsel('apk-gl-sep', 'sep', v => v);
+	const gchk = (id, key) => { const el = g(id); if (!el) return; el.checked = !!appSettings.apkGlass[key]; el.onchange = () => { appSettings.apkGlass[key] = el.checked; save(); fmWidgetPush(); }; };
+	gchk('apk-gl-alert', 'alert'); gchk('apk-gl-ongoing', 'ongoing'); gchk('apk-gl-blank', 'blank');
+	const gt = g('apk-gl-test'); if (gt) gt.onclick = () => { if (!FMN) { showToast('Needs the Android app'); return; } fmn('notifRequest'); fmn('extras', { m: 'glass.show', args: { text: fmGlassText(['1', '2', '3', '4', '5', '6', '7', '8']), alert: true, ongoing: false } }); showToast('Test sent'); };
+}
 function apkWireTrig() {
+	apkWirePlaces();
 	const sub = (key, f) => { appSettings[key] = Object.assign({}, appSettings[key], f); };
 	apkBindChk('apk-chord-on', () => appSettings.apkChordOn, v => { appSettings.apkChordOn = v; });
 	[1, 2, 3].forEach(n => apkBindSel('apk-chord-' + n, () => (appSettings.apkChord || {})['a' + n], v => sub('apkChord', { ['a' + n]: v }), true));
@@ -1025,6 +1153,16 @@ async function fmWidgetPull() {
 		} catch (e) {}
 	});
 }
+function fmGlassText(seq) {
+	const G = appSettings.apkGlass || {}, n = +G.n || 0, sep = G.sep === 'none' ? '' : G.sep === '-' ? '-' : G.sep === ',' ? ', ' : ' ';
+	return (n > 0 ? seq.slice(-n) : seq).join(sep);
+}
+function fmGlassPush(seq) {
+	const G = appSettings.apkGlass || {}; if (!G.on || !FMN) return;
+	const t = fmGlassText(seq || []);
+	if (!t && G.blank) { fmn('extras', { m: 'glass.hide', args: {} }); return; }
+	fmn('extras', { m: 'glass.show', args: { text: t || '—', alert: G.alert !== false, ongoing: !!G.ongoing } });
+}
 function fmWidgetPush() {
 	if (!FMN) return;
 	clearTimeout(_wTimer);
@@ -1034,6 +1172,7 @@ function fmWidgetPush() {
 		if ((appSettings.apkMedia || {}).on) fmn('extras', { m: 'trig.media', args: { text: seq.join(' ') || 'Ready' } });
 		fmn('extras', { m: 'seq', args: { seq, seqs, useq, round, speed: +fmRS().playbackSpeed || 1 } });
 		if (appSettings.apkHud) fmn('extras', { m: 'hud.text', args: { t: seq.join(' ') } });
+		fmGlassPush(seq);
 	}, 350);
 }
 window.fmWidgetPush = fmWidgetPush;
@@ -1738,6 +1877,9 @@ const DEFAULT_APP = {
 	apkSonar: { on: false, act: 'play' },
 	apkWStyle: {},
 	apkWNoAuto: false,
+	apkPlaces: { on: false, list: [], away: { setup: 'none', act: 'none' } },
+	apkBt: { on: false, list: [] },
+	apkGlass: { on: false, n: 0, sep: ' ', alert: true, ongoing: false, blank: false },
 	apkOvLook: { theme: 'midnight', idle: 0, round: false, snap: false, haptic: false, mask: false, clear: false, compact: false },
 	apkUiWidth: 450,
 	apkTruePinned: false,

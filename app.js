@@ -1129,6 +1129,7 @@ window.fmPoll = async function() { await fmWidgetPull(); const r = await fmn('ta
 /* Home-screen widgets: they keep their own copy of the sequence; ops made there are replayed here, snapshots are pushed back. */
 let _wTimer = null, _wMach = 0, _wU = 0;
 /* where a widget op lands: -1 = normal app routing, otherwise a machine index (99 = machine not in use) */
+function fmSeqFix(st, t) { for (let i = 0; i <= t; i++) if (!Array.isArray(st.sequences[i])) st.sequences[i] = []; return st.sequences[t]; }
 function fmWTarget() {
 	const ps = getProfileSettings();
 	if (_wU) return 0;
@@ -1141,12 +1142,12 @@ async function fmWidgetPull() {
 	let o; try { o = JSON.parse(r.r); } catch (e) { return; }
 	(o.ops || []).forEach(op => {
 		try {
-			if (op === 'd') { snapshotForUndo(); const t = fmWTarget(); if (t < 0) handleBackspace(null); else { const st = getState(); if (st.sequences[t] && st.sequences[t].length) { st.sequences[t].pop(); renderUI(); saveState(); } } }
-			else if (op === 'c') { snapshotForUndo(); const t = fmWTarget(); if (t < 0) resetCurrentMachine(); else { const st = getState(); st.sequences[t] = []; renderUI(); saveState(); } }
+			if (op === 'd') { snapshotForUndo(); const t = fmWTarget(); if (t < 0) handleBackspace(null); else { const st = getState(); const q = fmSeqFix(st, t); if (q.length) { q.pop(); renderUI(); saveState(); } } }
+			else if (op === 'c') { snapshotForUndo(); const t = fmWTarget(); if (t < 0) resetCurrentMachine(); else { const st = getState(); fmSeqFix(st, t).length = 0; renderUI(); saveState(); } }
 			else if (op.charAt(0) === 'a') {
 				const t = fmWTarget();
 				if (t < 0) addValue(op.slice(2));
-				else if (t < 99) { const st = getState(); if (!st.sequences[t]) st.sequences[t] = []; st.sequences[t].push(op.slice(2)); fmFeel(op.slice(2)); renderUI(); saveState(); }
+				else if (t < 99) { const st = getState(); fmSeqFix(st, t).push(op.slice(2)); fmFeel(op.slice(2)); renderUI(); saveState(); }
 			}
 			else if (op.charAt(0) === 'm') { _wU = 0; const n = (parseInt(op.slice(2), 10) || 1) - 1; _wMach = n; }
 			else if (op.charAt(0) === 'u') { _wU = parseInt(op.slice(2), 10) || 1; const st = getState(); if (getProfileSettings().currentMode === CONFIG.MODES.UNIQUE_ROUNDS) { st.currentRound = _wU; saveState(); } }
@@ -2282,13 +2283,18 @@ let globalCounterActions = {
 	reset: null
 };
 const getProfileSettings = () => appSettings.runtimeSettings;
-const getState = () => appState['current_session'] || (appState['current_session'] = {
+const getState = () => fmSeqSane(appState['current_session'] || (appState['current_session'] = {
 		sequences: Array.from({
 				length: CONFIG.MAX_MACHINES
 			}, () => []),
 		nextSequenceIndex: 0,
 		currentRound: 1
-});
+}));
+function fmSeqSane(st) {
+	if (!Array.isArray(st.sequences)) st.sequences = [];
+	for (let i = 0; i < CONFIG.MAX_MACHINES; i++) if (!Array.isArray(st.sequences[i])) st.sequences[i] = [];
+	return st;
+}
 let _savedScrollY = 0;
 let _scrollLocked = false;
 let ambientLightSensor = null;
@@ -8689,7 +8695,7 @@ function addValue(value) {
 	}
 	let isFirstInput = true;
 	state.sequences.forEach(s => {
-			if (s.length > 0) isFirstInput = false;
+			if (s && s.length > 0) isFirstInput = false;
 	});
 	if (isFirstInput) {
 		if (appSettings.isAutoTimerEnabled && appSettings.showTimer && globalTimerActions.reset && globalTimerActions.start) {

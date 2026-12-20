@@ -2292,7 +2292,7 @@ const getState = () => fmSeqSane(appState['current_session'] || (appState['curre
 }));
 function fmSeqSane(st) {
 	if (!Array.isArray(st.sequences)) st.sequences = [];
-	for (let i = 0; i < CONFIG.MAX_MACHINES; i++) if (!Array.isArray(st.sequences[i])) st.sequences[i] = [];
+	for (let i = 0, n = Math.max(CONFIG.MAX_MACHINES, st.sequences.length); i < n; i++) if (!Array.isArray(st.sequences[i])) st.sequences[i] = [];
 	return st;
 }
 let _savedScrollY = 0;
@@ -8791,7 +8791,7 @@ function handleBackspace(e) {
 	}
 	let isEmpty = true;
 	state.sequences.forEach(s => {
-			if (s.length > 0) isEmpty = false;
+			if (s && s.length > 0) isEmpty = false;
 	});
 	if (isEmpty && appSettings.isAutoTimerEnabled && appSettings.showTimer && globalTimerActions.stop) {
 		globalTimerActions.stop();

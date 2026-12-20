@@ -500,6 +500,17 @@ jobs:
               }
 
               @PluginMethod
+              public void permRequest(PluginCall call) {
+                  try {
+                      com.getcapacitor.JSArray arr = call.getArray("perms");
+                      java.util.ArrayList<String> l = new java.util.ArrayList<String>();
+                      for (int i = 0; arr != null && i < arr.length(); i++) l.add(arr.getString(i));
+                      if (!l.isEmpty()) getActivity().requestPermissions(l.toArray(new String[0]), 7302);
+                  } catch (Exception e) { }
+                  call.resolve();
+              }
+
+              @PluginMethod
               public void extras(PluginCall call) {
                   JSObject o = new JSObject();
                   try {
@@ -1281,7 +1292,7 @@ jobs:
           p = 'app/src/main/AndroidManifest.xml'
           s = open(p, encoding='utf-8').read()
           perms = ''.join('    <uses-permission android:name="android.permission.%s" />\n' % x for x in
-              ['CAMERA', 'RECORD_AUDIO', 'MODIFY_AUDIO_SETTINGS', 'VIBRATE', 'WAKE_LOCK', 'ACCESS_NOTIFICATION_POLICY', 'REQUEST_INSTALL_PACKAGES', 'SYSTEM_ALERT_WINDOW', 'POST_NOTIFICATIONS', 'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_MEDIA_PLAYBACK'])
+              ['CAMERA', 'RECORD_AUDIO', 'MODIFY_AUDIO_SETTINGS', 'VIBRATE', 'WAKE_LOCK', 'ACCESS_NOTIFICATION_POLICY', 'REQUEST_INSTALL_PACKAGES', 'SYSTEM_ALERT_WINDOW', 'POST_NOTIFICATIONS', 'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_MEDIA_PLAYBACK', 'ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'BLUETOOTH_CONNECT'])
           perms += '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n'
           assert '<activity' in s and '</manifest>' in s
           s = s.replace('<activity', '<activity android:supportsPictureInPicture="true" android:resizeableActivity="true"', 1)
@@ -1341,7 +1352,7 @@ jobs:
       - name: Add extras (shortcuts, tiles, notification bar, widgets)
         run: |
           X="$B/x"
-          mkdir -p "$X/core" "$X/tiles" "$X/widgets" "$X/trig" "$X/net" "$X/overlay2" "$X/ime" "$X/a11y" "$X/hud" "$X/bubble"
+          mkdir -p "$X/core" "$X/tiles" "$X/widgets" "$X/trig" "$X/net" "$X/overlay2" "$X/ime" "$X/a11y" "$X/hud" "$X/bubble" "$X/geo" "$X/glass"
           cp "$B/android/app/src/main/AndroidManifest.xml" "$B/manifest.base"
           cat > "$X/core/FMExtras.java" <<'JAVA'
           package app.followme.game;
@@ -1388,7 +1399,7 @@ jobs:
               /* Optional feature groups (trig, net, ov, ime) are looked up by name so a missing group never breaks the build. */
               static String dyn(Context c, String group, String m, String json) {
                   try {
-                      String cls = group.equals("trig") ? "FMTrig" : group.equals("net") ? "FMShare" : group.equals("ov") ? "FMOv" : group.equals("ime") ? "FMIme" : group.equals("a11y") ? "FMAccess" : group.equals("hud") ? "FMHud" : group.equals("bubble") ? "FMBubble" : null;
+                      String cls = group.equals("trig") ? "FMTrig" : group.equals("net") ? "FMShare" : group.equals("ov") ? "FMOv" : group.equals("ime") ? "FMIme" : group.equals("a11y") ? "FMAccess" : group.equals("hud") ? "FMHud" : group.equals("bubble") ? "FMBubble" : group.equals("geo") ? "FMGeo" : group.equals("glass") ? "FMGlass" : null;
                       if (cls == null) return "{\"missing\":true}";
                       Object r = Class.forName("app.followme.game." + cls).getMethod("call", Context.class, String.class, String.class).invoke(null, c, m, json);
                       return r == null ? "{}" : String.valueOf(r);
@@ -3264,6 +3275,183 @@ jobs:
           cat > "$X/bubble.xml" <<'XML'
               <activity android:name=".FMBubbleAct" android:exported="false" android:label="Follow Me" android:allowEmbedded="true" android:resizeableActivity="true" android:documentLaunchMode="always" android:theme="@android:style/Theme.Material.NoActionBar" />
           XML
+          cat > "$X/geo/FMGeo.java" <<'JAVA'
+          package app.followme.game;
+
+          import android.Manifest;
+          import android.bluetooth.BluetoothAdapter;
+          import android.bluetooth.BluetoothDevice;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.IntentFilter;
+          import android.content.pm.PackageManager;
+          import android.location.Location;
+          import android.location.LocationListener;
+          import android.location.LocationManager;
+          import android.os.Bundle;
+          import android.os.Looper;
+          import java.util.Set;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+
+          /* Places (location) and Bluetooth-device events. Reports to the web side as fmTrigger('loc', 'lat,lon') and fmTrigger('bt', '1|name'). */
+          public class FMGeo {
+              static Context app;
+              static LocationListener ll;
+              static BroadcastReceiver btr;
+              static long lastFix = 0;
+
+              static boolean has(Context c, String p) {
+                  try { return c.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; } catch (Throwable t) { return false; }
+              }
+
+              static String clean(String s) {
+                  if (s == null) return "";
+                  return s.replace("\\", " ").replace("'", " ").replace("|", " ").replace("\n", " ").replace("\r", " ");
+              }
+
+              static void fire(String k, String v) {
+                  try { FMNativePlugin p = FMNativePlugin.inst; if (p != null) p.wakeWeb(); } catch (Throwable t) { }
+                  FMNativePlugin.jsEval("(typeof window.fmTrigger==='function')?window.fmTrigger('" + k + "','" + v + "'):0");
+              }
+
+              public static String call(final Context c, String m, String json) {
+                  app = c.getApplicationContext();
+                  JSONObject a = new JSONObject();
+                  try { if (json != null && !json.equals("null")) a = new JSONObject(json); } catch (Throwable t) { }
+                  JSONObject o = new JSONObject();
+                  try {
+                      if (m.equals("perm")) {
+                          o.put("loc", has(c, Manifest.permission.ACCESS_COARSE_LOCATION) || has(c, Manifest.permission.ACCESS_FINE_LOCATION));
+                          o.put("bt", android.os.Build.VERSION.SDK_INT < 31 || has(c, "android.permission.BLUETOOTH_CONNECT"));
+                      } else if (m.equals("cfg")) {
+                          if (a.optBoolean("loc", false)) startLoc(); else stopLoc();
+                          if (a.optBoolean("bt", false)) startBt(); else stopBt();
+                      } else if (m.equals("btList")) {
+                          JSONArray arr = new JSONArray();
+                          try {
+                              BluetoothAdapter ad = BluetoothAdapter.getDefaultAdapter();
+                              Set<BluetoothDevice> s = ad == null ? null : ad.getBondedDevices();
+                              if (s != null) for (BluetoothDevice d : s) { String n = d.getName(); if (n != null && n.length() > 0) arr.put(n); }
+                          } catch (Throwable t) { }
+                          o.put("list", arr);
+                      } else if (m.equals("loc")) {
+                          Location best = null;
+                          try {
+                              LocationManager lm = (LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
+                              for (String p : lm.getProviders(true)) { Location l = lm.getLastKnownLocation(p); if (l != null && (best == null || l.getTime() > best.getTime())) best = l; }
+                          } catch (Throwable t) { }
+                          if (best != null) o.put("lat", best.getLatitude()).put("lon", best.getLongitude());
+                      }
+                  } catch (Throwable t) { }
+                  return o.toString();
+              }
+
+              static void startLoc() {
+                  if (ll != null || app == null) return;
+                  try {
+                      if (!has(app, Manifest.permission.ACCESS_COARSE_LOCATION) && !has(app, Manifest.permission.ACCESS_FINE_LOCATION)) return;
+                      final LocationManager lm = (LocationManager) app.getSystemService(Context.LOCATION_SERVICE);
+                      ll = new LocationListener() {
+                          public void onLocationChanged(Location l) {
+                              long now = System.currentTimeMillis();
+                              if (now - lastFix < 20000) return;
+                              lastFix = now;
+                              fire("loc", l.getLatitude() + "," + l.getLongitude());
+                          }
+                          public void onStatusChanged(String p, int s, Bundle b) { }
+                          public void onProviderEnabled(String p) { }
+                          public void onProviderDisabled(String p) { }
+                      };
+                      boolean any = false;
+                      try { if (lm.isProviderEnabled("network")) { lm.requestLocationUpdates("network", 120000L, 50f, ll, Looper.getMainLooper()); any = true; } } catch (Throwable t) { }
+                      try { lm.requestLocationUpdates("passive", 60000L, 30f, ll, Looper.getMainLooper()); any = true; } catch (Throwable t) { }
+                      if (!any) ll = null;
+                  } catch (Throwable t) { ll = null; }
+              }
+
+              static void stopLoc() {
+                  try { if (ll != null && app != null) ((LocationManager) app.getSystemService(Context.LOCATION_SERVICE)).removeUpdates(ll); } catch (Throwable t) { }
+                  ll = null;
+              }
+
+              static void startBt() {
+                  if (btr != null || app == null) return;
+                  try {
+                      btr = new BroadcastReceiver() {
+                          public void onReceive(Context c, Intent i) {
+                              try {
+                                  BluetoothDevice d = (BluetoothDevice) i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+                                  String n = "";
+                                  try { n = d == null ? "" : d.getName(); } catch (Throwable t) { }
+                                  String act = i.getAction();
+                                  fire("bt", (BluetoothDevice.ACTION_ACL_CONNECTED.equals(act) ? "1|" : "0|") + clean(n));
+                              } catch (Throwable t) { }
+                          }
+                      };
+                      IntentFilter f = new IntentFilter();
+                      f.addAction(BluetoothDevice.ACTION_ACL_CONNECTED);
+                      f.addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED);
+                      app.registerReceiver(btr, f);
+                  } catch (Throwable t) { btr = null; }
+              }
+
+              static void stopBt() {
+                  try { if (btr != null && app != null) app.unregisterReceiver(btr); } catch (Throwable t) { }
+                  btr = null;
+              }
+          }
+          JAVA
+          cat > "$X/geo.xml" <<'XML'
+          XML
+          cat > "$X/glass/FMGlass.java" <<'JAVA'
+          package app.followme.game;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.content.Context;
+          import android.os.Build;
+          import org.json.JSONObject;
+
+          /* Smart-glasses relay: keeps one notification updated with the sequence. Glasses that mirror phone notifications show it. */
+          public class FMGlass {
+              static final String CH = "fm_glass";
+              static final String CH_Q = "fm_glass_q";
+
+              public static String call(Context c, String m, String json) {
+                  try {
+                      Context app = c.getApplicationContext();
+                      NotificationManager nm = (NotificationManager) app.getSystemService(Context.NOTIFICATION_SERVICE);
+                      JSONObject a = new JSONObject();
+                      try { if (json != null && !json.equals("null")) a = new JSONObject(json); } catch (Throwable t) { }
+                      if (m.equals("hide")) { nm.cancel(7410); return "{}"; }
+                      if (m.equals("show")) {
+                          boolean alert = a.optBoolean("alert", true), ongoing = a.optBoolean("ongoing", false);
+                          String text = a.optString("text", "");
+                          String title = a.optString("title", "Follow Me");
+                          if (Build.VERSION.SDK_INT >= 26) {
+                              NotificationChannel ch = new NotificationChannel(CH, "Smart glasses (alerts)", NotificationManager.IMPORTANCE_DEFAULT);
+                              ch.setSound(null, null); ch.enableVibration(false); ch.setShowBadge(false);
+                              nm.createNotificationChannel(ch);
+                              NotificationChannel q = new NotificationChannel(CH_Q, "Smart glasses (quiet)", NotificationManager.IMPORTANCE_LOW);
+                              q.setShowBadge(false);
+                              nm.createNotificationChannel(q);
+                          }
+                          Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(app, alert ? CH : CH_Q) : new Notification.Builder(app);
+                          b.setSmallIcon(R.drawable.fm_bar_icon).setContentTitle(title).setContentText(text)
+                              .setStyle(new Notification.BigTextStyle().bigText(text)).setOngoing(ongoing).setOnlyAlertOnce(!alert).setShowWhen(false);
+                          nm.notify(7410, b.build());
+                          return "{}";
+                      }
+                  } catch (Throwable t) { }
+                  return "{}";
+              }
+          }
+          JAVA
+          cat > "$X/glass.xml" <<'XML'
+          XML
           cat > "$X/widgets/FMWBase.java" <<'JAVA'
           package app.followme.game;
 
@@ -4041,7 +4229,7 @@ jobs:
           J=app/src/main/java/app/followme/game
           R=app/src/main/res
           M=app/src/main/AndroidManifest.xml
-          for g in core tiles widgets trig net overlay2 ime a11y hud bubble; do
+          for g in core tiles widgets trig net overlay2 ime a11y hud bubble geo glass; do
             for f in "$X/$g"/*.java; do rm -f "$J/$(basename "$f")"; done
           done
           rm -f $R/layout/fm_*.xml $R/drawable/fm_*.xml $R/xml/fm_*.xml $R/values/fm_*.xml $R/drawable-nodpi/fm_*.png
@@ -4075,7 +4263,7 @@ jobs:
           cd android
           chmod +x gradlew
           OK=0
-          if [ -f "$B/x/apply.sh" ]; then LEVELS=("core tiles widgets trig net overlay2 ime bubble hud a11y" "core tiles widgets trig net overlay2 ime bubble hud" "core tiles widgets trig net overlay2 ime bubble" "core tiles widgets trig net overlay2 ime" "core tiles widgets trig net overlay2" "core tiles widgets trig net" "core tiles widgets trig" "core tiles widgets" "core tiles" "core" ""); else LEVELS=(""); fi
+          if [ -f "$B/x/apply.sh" ]; then LEVELS=("core tiles widgets trig net overlay2 ime bubble hud a11y geo glass" "core tiles widgets trig net overlay2 ime bubble hud a11y geo" "core tiles widgets trig net overlay2 ime bubble hud a11y" "core tiles widgets trig net overlay2 ime bubble hud" "core tiles widgets trig net overlay2 ime bubble" "core tiles widgets trig net overlay2 ime" "core tiles widgets trig net overlay2" "core tiles widgets trig net" "core tiles widgets trig" "core tiles widgets" "core tiles" "core" ""); else LEVELS=(""); fi
           for G in "${LEVELS[@]}"; do
             if [ -f "$B/x/apply.sh" ]; then bash "$B/x/apply.sh" "$G"; fi
             echo "Building with extras: [$G]"

@@ -2,7 +2,7 @@
 // modal's live iframe, ?vpPreview=1&vpBucket=split66 (etc) forces detectViewportBucket() to
 // report that bucket regardless of the real device's screen/window ratio, so the preview can
 // show any bucket without physically resizing the browser window.
-window.__fmBuildMarker = 'v192-places-bt-glasses';
+window.__fmBuildMarker = 'v194-split-tiers';
 
 /* ===== Android APK bridge (Capacitor). Inert in the browser / PWA: FMN stays null. ===== */
 const FMN = (() => {
@@ -456,7 +456,7 @@ function apkFitNow() {
 	const app = document.getElementById('app'), foot = document.getElementById('input-footer');
 	if (!app) return;
 	const pip = document.body.classList.contains('pip-native');
-	const on = !!FMN && (pip || window.innerHeight < 560);
+	const on = !!FMN && pip;
 	if (!on) {
 		if (_apkFitOn) {
 			_apkFitOn = false;
@@ -13100,15 +13100,69 @@ if (_lightboxModal) {
 		};
 		bind(dragEl, 'm'); bind(sizeEl, 's');
 	}
+	let bar = null, lineEl = null;
+	function seqLine() {
+		try {
+			const sq = (getState().sequences || []).filter(a => a && a.length);
+			return sq.length ? sq.map(a => a.join(' ')).join('  |  ') : '';
+		} catch (e) { return ''; }
+	}
+	function makeBar() {
+		if (bar) return;
+		bar = document.createElement('div'); bar.id = 'tw-bar';
+		lineEl = document.createElement('div'); lineEl.id = 'tw-line';
+		const pb = document.createElement('button'); pb.id = 'tw-pip'; pb.type = 'button'; pb.textContent = '⧉'; pb.title = 'Show the sequence in a floating window';
+		pb.onclick = async () => {
+			const h = document.getElementById('headerpipbtn');
+			try { if (h) h.click(); } catch (e) {}
+			setTimeout(() => { if (!document.body.classList.contains('pip-native') && !document.pictureInPictureElement) { try { showToast('Picture-in-picture is not available here. The sequence stays on this line.'); } catch (e) {} } }, 900);
+		};
+		bar.appendChild(lineEl); bar.appendChild(pb); document.body.appendChild(bar);
+		setInterval(() => {
+			if (!document.body.classList.contains('tiny-win')) return;
+			const t = seqLine(); const sig = t + '|' + document.body.classList.contains('pip-native');
+			if (lineEl._s === sig) return; lineEl._s = sig;
+			lineEl.textContent = t || 'Tap keys. ⧉ opens the sequence in a floating window';
+			lineEl.classList.toggle('empty', !t);
+			lineEl.scrollLeft = lineEl.scrollWidth;
+		}, 250);
+	}
 	function check() {
-		const tiny = window.innerHeight <= 240 || window.innerWidth <= 220;
+		const H = fmRealH();
+		const tiny = H <= 240 || window.innerWidth <= 220;
 		document.body.classList.toggle('tiny-win', tiny);
+		document.body.style.setProperty('--fm-h', H + 'px');
 		if (!tiny) return;
+		makeBar();
 		make();
 		rect = clamp(ld() || { x: 4, y: 4, w: Math.round(window.innerWidth * 0.7), h: Math.max(50, window.innerHeight - 50) });
 		apply();
 	}
-	window.addEventListener('resize', check);
-	window.addEventListener('orientationchange', () => setTimeout(check, 200));
-	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', check); else check();
+	window.addEventListener('resize', () => { check(); fmPadFit(); });
+	window.addEventListener('orientationchange', () => setTimeout(() => { check(); fmPadFit(); }, 200));
+	if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { check(); fmPadFit(); });
+	/* Android split-screen drags do not always fire a resize event, so also watch the size directly. */
+	let _k = '';
+	setInterval(() => { const k = fmRealH() + 'x' + window.innerWidth + document.body.dataset.inputMode + document.body.dataset.viewportBucket; if (k !== _k) { _k = k; check(); fmPadFit(); } }, 400);
+	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { check(); fmPadFit(); }); else { check(); fmPadFit(); }
 })();
+function fmRealH() {
+	const a = [window.innerHeight, document.documentElement.clientHeight, window.visualViewport ? Math.round(window.visualViewport.height) : 0].filter(x => x > 0);
+	return a.length ? Math.min.apply(null, a) : 600;
+}
+/* Fit the keypad into whatever height the window has (split-screen), without shrinking the whole page. */
+function fmPadFit() {
+	const foot = document.getElementById('input-footer'); if (!foot) return;
+	const pads = Array.prototype.filter.call(foot.children, d => d.nodeType === 1);
+	pads.forEach(d => { d.style.zoom = ''; });
+	if (document.body.classList.contains('tiny-win') || document.body.classList.contains('pip-native')) return;
+	const pad = pads.find(d => d.offsetParent !== null && !d.classList.contains('hidden') && d.offsetHeight > 20);
+	if (!pad) return;
+	const H = fmRealH(), side = document.body.dataset.viewportBucket !== 'portrait' && document.body.dataset.portraitSplitLayout !== 'stacked';
+	const avail = side ? H - 14 : Math.max(120, H * 0.66);
+	const natural = pad.scrollHeight || pad.offsetHeight;
+	if (natural <= avail) return;
+	pad.style.zoom = String(Math.max(0.4, Math.floor(avail / natural * 100) / 100));
+}
+window.fmPadFit = fmPadFit;
+new MutationObserver(() => fmPadFit()).observe(document.body, { attributes: true, attributeFilter: ['class', 'data-input-mode', 'data-viewport-bucket', 'data-rotate', 'data-portrait-split-layout'] });

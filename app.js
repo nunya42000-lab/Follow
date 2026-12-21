@@ -2,7 +2,7 @@
 // modal's live iframe, ?vpPreview=1&vpBucket=split66 (etc) forces detectViewportBucket() to
 // report that bucket regardless of the real device's screen/window ratio, so the preview can
 // show any bucket without physically resizing the browser window.
-window.__fmBuildMarker = 'v194-split-tiers';
+window.__fmBuildMarker = 'v195-split-crop';
 
 /* ===== Android APK bridge (Capacitor). Inert in the browser / PWA: FMN stays null. ===== */
 const FMN = (() => {
@@ -584,7 +584,7 @@ function apkBuildVolMap() {
 }
 /* Saved setups: whole-settings snapshots (not sequences), kept in their own storage key. */
 const FM_SETUP_KEY = 'fm_setups';
-const FM_SETUP_KEEP = ['apkChordOn', 'apkChord', 'apkTap', 'apkMedia', 'apkAuto', 'apkOvTilt', 'apkImeFmt', 'apkA11y', 'apkHud', 'apkCalc', 'apkSonar', 'apkWStyle', 'apkWNoAuto', 'apkPlaces', 'apkBt', 'apkGlass', 'apkOvLook', 'apkAltSetup', 'apkBar', 'apkVpFixed', 'apkVolMap', 'apkHapticAmp', 'apkLeaveMode'];
+const FM_SETUP_KEEP = ['apkChordOn', 'apkChord', 'apkTap', 'apkMedia', 'apkAuto', 'apkOvTilt', 'apkImeFmt', 'apkA11y', 'apkHud', 'apkCalc', 'apkSonar', 'apkWStyle', 'apkWNoAuto', 'apkTinyPop', 'apkPlaces', 'apkBt', 'apkGlass', 'apkOvLook', 'apkAltSetup', 'apkBar', 'apkVpFixed', 'apkVolMap', 'apkHapticAmp', 'apkLeaveMode'];
 function fmSetups() { try { const j = JSON.parse(localStorage.getItem(FM_SETUP_KEY) || '{}'); return { order: j.order || [], items: j.items || {} }; } catch (e) { return { order: [], items: {} }; } }
 function fmSetupsPut(s) { try { localStorage.setItem(FM_SETUP_KEY, JSON.stringify(s)); } catch (e) { showToast('Could not save (storage full?)'); } }
 function fmSetupSave(name, id) {
@@ -728,6 +728,7 @@ function apkWirePlaces() {
 	const setupOpts = el => { el.innerHTML = '<option value="none">Keep current setup</option>' + st.order.map(id => '<option value="' + id + '">Switch to: ' + (st.items[id].name || id).replace(/</g, '&lt;') + '</option>').join(''); };
 	const save = () => { saveState(); apkSyncTrig(); };
 	const perm = list => { if (FMN) fmn('permRequest', { perms: list }); };
+	const tpop = g('apk-tinypop'); if (tpop) { tpop.checked = appSettings.apkTinyPop !== false; tpop.onchange = () => { appSettings.apkTinyPop = tpop.checked; saveState(); }; }
 	/* places */
 	const pon = g('apk-pl-on');
 	if (pon) {
@@ -1878,6 +1879,7 @@ const DEFAULT_APP = {
 	apkSonar: { on: false, act: 'play' },
 	apkWStyle: {},
 	apkWNoAuto: false,
+	apkTinyPop: true,
 	apkPlaces: { on: false, list: [], away: { setup: 'none', act: 'none' } },
 	apkBt: { on: false, list: [] },
 	apkGlass: { on: false, n: 0, sep: ' ', alert: true, ongoing: false, blank: false },
@@ -13100,40 +13102,49 @@ if (_lightboxModal) {
 		};
 		bind(dragEl, 'm'); bind(sizeEl, 's');
 	}
-	let bar = null, lineEl = null;
-	function seqLine() {
-		try {
-			const sq = (getState().sequences || []).filter(a => a && a.length);
-			return sq.length ? sq.map(a => a.join(' ')).join('  |  ') : '';
-		} catch (e) { return ''; }
+	let pipKey = null, popOn = false;
+	function ensurePipKey() {
+		const foot = document.getElementById('input-footer'); if (!foot) return;
+		const pad = Array.prototype.find.call(foot.children, d => d.nodeType === 1 && !d.classList.contains('hidden') && d.offsetParent !== null);
+		if (!pad) return;
+		if (!pipKey) {
+			pipKey = document.createElement('button'); pipKey.id = 'tw-pip'; pipKey.type = 'button'; pipKey.textContent = '⧉'; pipKey.title = 'Floating sequence window';
+			pipKey.onclick = () => {
+				if (FMN) {
+					popOn = !popOn; fmn('extras', { m: 'ov.seqpop', args: { on: popOn } });
+					if (popOn) fmn('overlayPerm').then(r => { if (r && r.granted === false) { popOn = false; document.body.classList.add('tw-seq'); showToast('Allow "Display over other apps" for the floating sequence. Showing it here instead.'); } });
+				} else document.body.classList.toggle('tw-seq');
+			};
+		}
+		if (pipKey.parentNode !== pad) pad.appendChild(pipKey);
 	}
-	function makeBar() {
-		if (bar) return;
-		bar = document.createElement('div'); bar.id = 'tw-bar';
-		lineEl = document.createElement('div'); lineEl.id = 'tw-line';
-		const pb = document.createElement('button'); pb.id = 'tw-pip'; pb.type = 'button'; pb.textContent = '⧉'; pb.title = 'Show the sequence in a floating window';
-		pb.onclick = async () => {
-			const h = document.getElementById('headerpipbtn');
-			try { if (h) h.click(); } catch (e) {}
-			setTimeout(() => { if (!document.body.classList.contains('pip-native') && !document.pictureInPictureElement) { try { showToast('Picture-in-picture is not available here. The sequence stays on this line.'); } catch (e) {} } }, 900);
-		};
-		bar.appendChild(lineEl); bar.appendChild(pb); document.body.appendChild(bar);
-		setInterval(() => {
-			if (!document.body.classList.contains('tiny-win')) return;
-			const t = seqLine(); const sig = t + '|' + document.body.classList.contains('pip-native');
-			if (lineEl._s === sig) return; lineEl._s = sig;
-			lineEl.textContent = t || 'Tap keys. ⧉ opens the sequence in a floating window';
-			lineEl.classList.toggle('empty', !t);
-			lineEl.scrollLeft = lineEl.scrollWidth;
-		}, 250);
+	let wasTiny = false;
+	function tinyEnter() {
+		if (FMN) {
+			document.body.classList.remove('tw-seq');
+			if (appSettings.apkTinyPop !== false && !popOn) {
+				fmn('overlayPerm').then(r => {
+					if (r && r.granted) { popOn = true; fmn('extras', { m: 'ov.seqpop', args: { on: true } }); }
+					else document.body.classList.add('tw-seq');
+				});
+			}
+		} else document.body.classList.add('tw-seq');
+	}
+	function tinyLeave() {
+		document.body.classList.remove('tw-seq');
+		if (FMN && popOn) { popOn = false; fmn('extras', { m: 'ov.seqpop', args: { on: false } }); }
+		if (pipKey && pipKey.parentNode) pipKey.parentNode.removeChild(pipKey);
 	}
 	function check() {
 		const H = fmRealH();
 		const tiny = H <= 240 || window.innerWidth <= 220;
 		document.body.classList.toggle('tiny-win', tiny);
+		document.body.classList.toggle('tw-top', (window.__fmCutB || 0) > 2);
 		document.body.style.setProperty('--fm-h', H + 'px');
+		document.body.style.setProperty('--tw-rowh', Math.max(30, Math.min(56, H - 4, (window.innerWidth - 8) / 13)) + 'px');
+		if (tiny !== wasTiny) { wasTiny = tiny; if (tiny) tinyEnter(); else tinyLeave(); }
 		if (!tiny) return;
-		makeBar();
+		ensurePipKey();
 		make();
 		rect = clamp(ld() || { x: 4, y: 4, w: Math.round(window.innerWidth * 0.7), h: Math.max(50, window.innerHeight - 50) });
 		apply();
@@ -13143,13 +13154,21 @@ if (_lightboxModal) {
 	if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { check(); fmPadFit(); });
 	/* Android split-screen drags do not always fire a resize event, so also watch the size directly. */
 	let _k = '';
-	setInterval(() => { const k = fmRealH() + 'x' + window.innerWidth + document.body.dataset.inputMode + document.body.dataset.viewportBucket; if (k !== _k) { _k = k; check(); fmPadFit(); } }, 400);
+	setInterval(() => { const k = fmRealH() + 'x' + (window.__fmCutT || 0) + (window.__fmCutB || 0) + 'x' + window.innerWidth + document.body.dataset.inputMode + document.body.dataset.viewportBucket; if (k !== _k) { _k = k; check(); fmPadFit(); } }, 400);
 	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { check(); fmPadFit(); }); else { check(); fmPadFit(); }
 })();
 function fmRealH() {
 	const a = [window.innerHeight, document.documentElement.clientHeight, window.visualViewport ? Math.round(window.visualViewport.height) : 0].filter(x => x > 0);
-	return a.length ? Math.min.apply(null, a) : 600;
+	return (a.length ? Math.min.apply(null, a) : 600) - (window.__fmCutT || 0) - (window.__fmCutB || 0);
 }
+/* Android can keep a split-screen window taller than the pane you can see (it is cropped off-screen). Ask native how much. */
+setInterval(async () => {
+	if (!FMN || document.hidden || window.innerHeight > 760) { if (window.__fmCutT || window.__fmCutB) { window.__fmCutT = window.__fmCutB = 0; document.body.classList.remove('fm-cropped'); document.body.style.setProperty('--cut-t', '0px'); document.body.style.setProperty('--cut-b', '0px'); if (window.fmPadFit) window.fmPadFit(); } return; }
+	const w = await fmn('winInfo'); if (!w || !w.w) return;
+	const k = window.innerWidth / w.w, ct = Math.max(0, -w.y) * k, cb = Math.max(0, w.y + w.h - (w.dh - (w.nav || 0))) * k;
+	const rt = Math.round(ct), rb = Math.round(cb);
+	if (rt !== (window.__fmCutT || 0) || rb !== (window.__fmCutB || 0)) { window.__fmCutT = rt; window.__fmCutB = rb; document.body.style.setProperty('--cut-t', rt + 'px'); document.body.style.setProperty('--cut-b', rb + 'px'); if (window.fmPadFit) window.fmPadFit(); document.body.classList.toggle('fm-cropped', rt > 2 || rb > 2); document.dispatchEvent(new Event('fmcut')); }
+}, 700);
 /* Fit the keypad into whatever height the window has (split-screen), without shrinking the whole page. */
 function fmPadFit() {
 	const foot = document.getElementById('input-footer'); if (!foot) return;

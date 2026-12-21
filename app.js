@@ -548,6 +548,7 @@ function apkWireTrueToggles() {
 			}
 		};
 	}
+	const asm = document.getElementById('apk-autosmall'); if (asm) { asm.checked = !!appSettings.autoSmallModes; asm.onchange = () => { appSettings.autoSmallModes = asm.checked; saveState(); if (window.fmModes) window.fmModes.check(); }; }
 	const pip = document.getElementById('apk-true-pip');
 	if (pip) {
 		pip.checked = !!appSettings.apkTruePip;
@@ -584,7 +585,7 @@ function apkBuildVolMap() {
 }
 /* Saved setups: whole-settings snapshots (not sequences), kept in their own storage key. */
 const FM_SETUP_KEY = 'fm_setups';
-const FM_SETUP_KEEP = ['apkChordOn', 'apkChord', 'apkTap', 'apkMedia', 'apkAuto', 'apkOvTilt', 'apkImeFmt', 'apkA11y', 'apkHud', 'apkCalc', 'apkSonar', 'apkWStyle', 'apkWNoAuto', 'apkPlaces', 'apkBt', 'apkGlass', 'apkOvLook', 'apkAltSetup', 'apkBar', 'apkVpFixed', 'apkVolMap', 'apkHapticAmp', 'apkLeaveMode'];
+const FM_SETUP_KEEP = ['apkChordOn', 'apkChord', 'apkTap', 'apkMedia', 'apkAuto', 'apkOvTilt', 'apkImeFmt', 'apkA11y', 'apkHud', 'apkCalc', 'apkSonar', 'apkWStyle', 'apkWNoAuto', 'autoSmallModes', 'apkPlaces', 'apkBt', 'apkGlass', 'apkOvLook', 'apkAltSetup', 'apkBar', 'apkVpFixed', 'apkVolMap', 'apkHapticAmp', 'apkLeaveMode'];
 function fmSetups() { try { const j = JSON.parse(localStorage.getItem(FM_SETUP_KEY) || '{}'); return { order: j.order || [], items: j.items || {} }; } catch (e) { return { order: [], items: {} }; } }
 function fmSetupsPut(s) { try { localStorage.setItem(FM_SETUP_KEY, JSON.stringify(s)); } catch (e) { showToast('Could not save (storage full?)'); } }
 function fmSetupSave(name, id) {
@@ -1726,7 +1727,7 @@ const DEFAULT_GENERAL_TOGGLE_ORDER = [
 	'autoplay-toggle', 'flash-toggle', 'audio-toggle', 'haptic-morse-toggle',
 	'ecoToggle', 'wakelockToggle', 'inputRegulatorToggle', 'hapticsToggle',
 	'fullscreenToggle', 'portraitLockToggle', 'landscapeLockToggle', 'pinnedModeToggle',
-	'biggerToggle', 'positionSwapToggle', 'splitScreenToggle', 'pipToggle', 'seqPipToggle', 'hInputsToggle', 'autoSmallToggle',
+	'biggerToggle', 'positionSwapToggle', 'splitScreenToggle', 'pipToggle', 'seqPipToggle', 'hInputsToggle',
 	'dndToggle', 'upsidedownToggle', 'arcamToggle', 'arAutoCloseGeneralToggle',
 	'voiceToggle', 'voicecommandsToggle', 'toneToggle', 'visualToggle', 'hybridAVToggle', 'touchToggle',
 	'handToggle', 'handsignalsToggle', 'skeletonDebugToggle', 'handednessFlipToggle'
@@ -3349,7 +3350,7 @@ class SettingsManager {
 			handsignalsToggle: document.getElementById('handsignalsToggle'),
 			handednessFlipToggle: document.getElementById('handednessFlipToggle'),
 			voicecommandsToggle: document.getElementById('voicecommandsToggle'),
-			wakelockToggle: document.getElementById('wakelockToggle'), dndToggle: document.getElementById('dndToggle'), pipToggle: document.getElementById('pipToggle'), seqPipToggle: document.getElementById('seqPipToggle'), hInputsToggle: document.getElementById('hInputsToggle'), autoSmallToggle: document.getElementById('autoSmallToggle'), pinnedModeToggle: document.getElementById('pinnedModeToggle'), openWelcomeBtn: document.getElementById('open-welcome-btn'),
+			wakelockToggle: document.getElementById('wakelockToggle'), dndToggle: document.getElementById('dndToggle'), pipToggle: document.getElementById('pipToggle'), seqPipToggle: document.getElementById('seqPipToggle'), hInputsToggle: document.getElementById('hInputsToggle'), pinnedModeToggle: document.getElementById('pinnedModeToggle'), openWelcomeBtn: document.getElementById('open-welcome-btn'),
 			positionSwapToggle: document.getElementById('positionSwapToggle'), splitScreenToggle: document.getElementById('splitScreenToggle'),
 			landscapeInputResizeToggle: document.getElementById('landscapeInputResizeToggle'),
 			headerswapbtn: document.getElementById('headerswapbtn'), headersplitscreenbtn: document.getElementById('headersplitscreenbtn'),
@@ -4578,7 +4579,6 @@ class SettingsManager {
 		bindToggle(this.dom.pipToggle, 'showPipBtn', true);
 		bindToggle(this.dom.seqPipToggle, 'showSeqPipBtn', true);
 		bindToggle(this.dom.hInputsToggle, 'showHInputsBtn', true);
-		bindToggle(this.dom.autoSmallToggle, 'autoSmallModes');
 		bindToggle(this.dom.randomThemeToggle, 'isRandomThemeEnabled');
 		bindToggle(this.dom.autoHideHeaderToggle, 'isAutoHideHeaderEnabled', true);
 		if (this.dom.autoHideHeaderToggle) {
@@ -5360,7 +5360,6 @@ class SettingsManager {
 		if (this.dom.pipToggle) this.dom.pipToggle.checked = !!this.appSettings.showPipBtn;
 		if (this.dom.seqPipToggle) this.dom.seqPipToggle.checked = !!this.appSettings.showSeqPipBtn;
 		if (this.dom.hInputsToggle) this.dom.hInputsToggle.checked = !!this.appSettings.showHInputsBtn;
-		if (this.dom.autoSmallToggle) this.dom.autoSmallToggle.checked = !!this.appSettings.autoSmallModes;
 		if (this.dom.pinnedModeToggle) this.dom.pinnedModeToggle.checked = !!this.appSettings.showPinnedBtn;
 		if (this.dom.skeletonDebugToggle) this.dom.skeletonDebugToggle.checked = !!this.appSettings.isSkeletonDebugEnabled;
 		if (this.dom.fontSelect) this.dom.fontSelect.value = this.appSettings.activeFontFamily || "'Inter', sans-serif";

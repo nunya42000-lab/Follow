@@ -500,6 +500,30 @@ jobs:
               }
 
               @PluginMethod
+              public void winInfo(final PluginCall call) {
+                  getBridge().executeOnMainThread(new Runnable() {
+                      public void run() {
+                          JSObject o = new JSObject();
+                          try {
+                              android.webkit.WebView w = getBridge().getWebView();
+                              int[] l = new int[2];
+                              w.getLocationOnScreen(l);
+                              android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+                              getActivity().getWindowManager().getDefaultDisplay().getRealMetrics(dm);
+                              int nav = 0;
+                              try { android.view.WindowInsets wi = w.getRootWindowInsets(); if (wi != null) nav = wi.getSystemWindowInsetBottom(); } catch (Throwable t) { }
+                              o.put("y", l[1]);
+                              o.put("h", w.getHeight());
+                              o.put("w", w.getWidth());
+                              o.put("dh", dm.heightPixels);
+                              o.put("nav", nav);
+                          } catch (Throwable t) { }
+                          call.resolve(o);
+                      }
+                  });
+              }
+
+              @PluginMethod
               public void permRequest(PluginCall call) {
                   try {
                       com.getcapacitor.JSArray arr = call.getArray("perms");
@@ -2088,6 +2112,7 @@ jobs:
               static Root root;
               static View pie;
               static TextView seqView, titleView;
+              static boolean seqOnly = false;
               static PillView pill;
               static final Handler H = new Handler(Looper.getMainLooper());
               static boolean expanded = true, ghost = false, locked = false, tilt = false, stack = false;
@@ -2422,7 +2447,7 @@ jobs:
                   if (!compact) head.addView(chip(locked ? "🔒" : "🔓", locked ? 0xFF92400E : 0xFF374151, 13, new Runnable() { public void run() { locked = !locked; rebuild(); } }), cell(28));
                   if (!compact) head.addView(chip("👻", 0xFF374151, 13, new Runnable() { public void run() { ghost = true; applyFlags(); } }), cell(28));
                   head.addView(chip("–", 0xFF374151, 14, new Runnable() { public void run() { setExpanded(false); } }), cell(28));
-                  if (!compact) head.addView(chip("⤢", 0xFF374151, 14, new Runnable() { public void run() { openApp(); } }), cell(28));
+                  if (!compact && !seqOnly) head.addView(chip("⤢", 0xFF374151, 14, new Runnable() { public void run() { openApp(); } }), cell(28));
                   head.addView(chip("✕", 0xFF7F1D1D, 14, new Runnable() { public void run() { remove(); } }), cell(28));
                   head.setOnTouchListener(new View.OnTouchListener() {
                       int sx, sy; float tx, ty;
@@ -2450,6 +2475,15 @@ jobs:
                   seqView.setPadding(dp(6), dp(6), dp(6), dp(6));
                   seqView.setBackground(box(0xFF0F0F1A, dp(12)));
                   seqView.setText(disp());
+                  if (seqOnly) {
+                      seqView.setTextSize(24 * scale);
+                      LinearLayout.LayoutParams sq = new LinearLayout.LayoutParams(dp(190), dp(64));
+                      sq.setMargins(dp(2), dp(2), dp(2), dp(2));
+                      body.addView(seqView, sq);
+                      box.addView(body);
+                      root.addView(box, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                      return;
+                  }
                   LinearLayout.LayoutParams sp = stack ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)) : new LinearLayout.LayoutParams(dp(120), ViewGroup.LayoutParams.MATCH_PARENT);
                   sp.setMargins(dp(2), dp(2), dp(2), dp(2));
                   body.addView(seqView, sp);
@@ -2602,7 +2636,12 @@ jobs:
                               if (a.has("ghostAlpha")) ghostAlpha = (float) a.optDouble("ghostAlpha", 0.35);
                               tiltSync();
                           } else if (mm.equals("toggleGhost")) { ghost = !ghost; applyFlags(); }
-                          else if (mm.equals("launch")) { launchNow(app0); }
+                          else if (mm.equals("launch")) { seqOnly = false; launchNow(app0); }
+                          else if (mm.equals("seqpop")) {
+                              boolean on = a.optBoolean("on", true);
+                              if (on && root == null) { seqOnly = true; launchNow(app0); }
+                              else if (!on && root != null && seqOnly) { remove(); seqOnly = false; }
+                          }
                           else if (mm.equals("park")) {
                               boolean on = a.optBoolean("on", false);
                               if (on && !parked) { parked = true; preExp = expanded; if (root != null && expanded) setExpanded(false); }

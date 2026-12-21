@@ -1712,7 +1712,7 @@ const DEFAULT_HEADER_BTN_ORDER = [
     'headeruidownbtn', 'headersequpbtn', 'headerseqdownbtn',
     'headervolupbtn', 'headervoldownbtn', 'headerspeedupbtn',
     'headerspeeddownbtn', 'headercycleinputbtn',
-    'headernotepadbtn', 'headerpipbtn', 'headerseqpipbtn', 'headerhinputsbtn', 'headersplitscreenbtn'
+    'headernotepadbtn', 'headerpipbtn', 'headerhinputsbtn', 'headersplitscreenbtn'
 ];
 const DEFAULT_GENERAL_TOGGLE_ORDER = [
 	'autoBrightToggle', 'autoDarkToggle', 'randomThemeToggle', 'headerThemeCycleToggle',
@@ -1879,7 +1879,7 @@ const DEFAULT_APP = {
 	apkSonar: { on: false, act: 'play' },
 	apkWStyle: {},
 	apkWNoAuto: false,
-	showSeqPipBtn: false,
+	pipSeq1: false,
 	showHInputsBtn: false,
 	autoSmallModes: false,
 	apkPlaces: { on: false, list: [], away: { setup: 'none', act: 'none' } },
@@ -3314,7 +3314,7 @@ class SettingsManager {
 			headerhybridbtn: document.getElementById('headerhybridbtn'),
 			headertonebtn: document.getElementById('headertonebtn'),
 			headervisualbtn: document.getElementById('headervisualbtn'),
-			headerfullscreenbtn: document.getElementById('headerfullscreenbtn'), headerpinnedbtn: document.getElementById('headerpinnedbtn'), headerdndbtn: document.getElementById('headerdndbtn'), headerpipbtn: document.getElementById('headerpipbtn'), headerseqpipbtn: document.getElementById('headerseqpipbtn'), headerhinputsbtn: document.getElementById('headerhinputsbtn'),
+			headerfullscreenbtn: document.getElementById('headerfullscreenbtn'), headerpinnedbtn: document.getElementById('headerpinnedbtn'), headerdndbtn: document.getElementById('headerdndbtn'), headerpipbtn: document.getElementById('headerpipbtn'), headerhinputsbtn: document.getElementById('headerhinputsbtn'),
 			headerupsidedownbtn: document.getElementById('headerupsidedownbtn'),
 			headerportraitlockbtn: document.getElementById('headerportraitlockbtn'),
 			headerlandscapelockbtn: document.getElementById('headerlandscapelockbtn'),
@@ -4577,7 +4577,7 @@ class SettingsManager {
 		bindToggle(this.dom.pinnedModeToggle, 'showPinnedBtn', true);
 		bindToggle(this.dom.dndToggle, 'showDndBtn', true);
 		bindToggle(this.dom.pipToggle, 'showPipBtn', true);
-		bindToggle(this.dom.seqPipToggle, 'showSeqPipBtn', true);
+		bindToggle(this.dom.seqPipToggle, 'pipSeq1');
 		bindToggle(this.dom.hInputsToggle, 'showHInputsBtn', true);
 		bindToggle(this.dom.randomThemeToggle, 'isRandomThemeEnabled');
 		bindToggle(this.dom.autoHideHeaderToggle, 'isAutoHideHeaderEnabled', true);
@@ -5358,7 +5358,7 @@ class SettingsManager {
 		if (this.dom.autoDarkToggle) this.dom.autoDarkToggle.checked = !!this.appSettings.isAutoDarkEnabled;
 		if (this.dom.dndToggle) this.dom.dndToggle.checked = !!this.appSettings.showDndBtn;
 		if (this.dom.pipToggle) this.dom.pipToggle.checked = !!this.appSettings.showPipBtn;
-		if (this.dom.seqPipToggle) this.dom.seqPipToggle.checked = !!this.appSettings.showSeqPipBtn;
+		if (this.dom.seqPipToggle) this.dom.seqPipToggle.checked = !!this.appSettings.pipSeq1;
 		if (this.dom.hInputsToggle) this.dom.hInputsToggle.checked = !!this.appSettings.showHInputsBtn;
 		if (this.dom.pinnedModeToggle) this.dom.pinnedModeToggle.checked = !!this.appSettings.showPinnedBtn;
 		if (this.dom.skeletonDebugToggle) this.dom.skeletonDebugToggle.checked = !!this.appSettings.isSkeletonDebugEnabled;
@@ -5449,7 +5449,6 @@ class SettingsManager {
 		if (this.dom.headerpinnedbtn) this.dom.headerpinnedbtn.classList.toggle('hidden', !this.appSettings.showPinnedBtn);
 		if (this.dom.headerdndbtn) this.dom.headerdndbtn.classList.toggle('hidden', !this.appSettings.showDndBtn);
 		if (this.dom.headerpipbtn) this.dom.headerpipbtn.classList.toggle('hidden', !this.appSettings.showPipBtn);
-		if (this.dom.headerseqpipbtn) this.dom.headerseqpipbtn.classList.toggle('hidden', !this.appSettings.showSeqPipBtn);
 		if (this.dom.headerhinputsbtn) this.dom.headerhinputsbtn.classList.toggle('hidden', !this.appSettings.showHInputsBtn);
 		const showSwap = !!this.appSettings.isPositionSwapEnabled;
 		const showSplitScreen = !!this.appSettings.isSplitScreenButtonEnabled;
@@ -5491,7 +5490,7 @@ class SettingsManager {
 		}
 		if (this.dom.headervisualbtn) this.dom.headervisualbtn.classList.toggle('hidden', !this.appSettings.isVisualInputEnabled);
 		if (this.dom.headerhybridbtn) this.dom.headerhybridbtn.classList.toggle('hidden', !this.appSettings.isHybridAVEnabled);
-		const anyNewBtnShown = this.appSettings.showSeqPipBtn || this.appSettings.showHInputsBtn || this.appSettings.showHeaderPlayBtn || this.appSettings.showHeaderDeleteBtn || this.appSettings.showHeaderUndoBtn || this.appSettings.showHeaderSettingsBtn || this.appSettings.showHeaderRedeemBtn || this.appSettings.showHeaderShareBtn || this.appSettings.showHeaderThemeCycleBtn || this.appSettings.showHeaderAddMachineBtn || this.appSettings.showHeaderCycleLayoutBtn || this.appSettings.showHeaderAutoFitBtn || this.appSettings.showHeaderZoomBtn || this.appSettings.showHeaderShrinkBtn || this.appSettings.showHeaderUiSizeBtns || this.appSettings.showHeaderSeqSizeBtns || this.appSettings.showHeaderVolumeBtns || this.appSettings.showHeaderSpeedBtns || this.appSettings.showHeaderCycleInputBtn || this.appSettings.showHeaderNotepadBtn || this.appSettings.showHeaderHelpBtn || this.appSettings.showHeaderModeSwitchBtn || this.appSettings.showFullscreenBtn || this.appSettings.showUpsideDownBtn || this.appSettings.showPortraitLockBtn || this.appSettings.showHeaderLandscapeLockBtn || this.appSettings.showPinnedBtn || this.appSettings.showDndBtn || this.appSettings.showPipBtn;
+		const anyNewBtnShown = this.appSettings.showHInputsBtn || this.appSettings.showHeaderPlayBtn || this.appSettings.showHeaderDeleteBtn || this.appSettings.showHeaderUndoBtn || this.appSettings.showHeaderSettingsBtn || this.appSettings.showHeaderRedeemBtn || this.appSettings.showHeaderShareBtn || this.appSettings.showHeaderThemeCycleBtn || this.appSettings.showHeaderAddMachineBtn || this.appSettings.showHeaderCycleLayoutBtn || this.appSettings.showHeaderAutoFitBtn || this.appSettings.showHeaderZoomBtn || this.appSettings.showHeaderShrinkBtn || this.appSettings.showHeaderUiSizeBtns || this.appSettings.showHeaderSeqSizeBtns || this.appSettings.showHeaderVolumeBtns || this.appSettings.showHeaderSpeedBtns || this.appSettings.showHeaderCycleInputBtn || this.appSettings.showHeaderNotepadBtn || this.appSettings.showHeaderHelpBtn || this.appSettings.showHeaderModeSwitchBtn || this.appSettings.showFullscreenBtn || this.appSettings.showUpsideDownBtn || this.appSettings.showPortraitLockBtn || this.appSettings.showHeaderLandscapeLockBtn || this.appSettings.showPinnedBtn || this.appSettings.showDndBtn || this.appSettings.showPipBtn;
 		if (!showTimer && !showCounter && !showMic && !showCam && !showTouchGesture && !showBigger && !showHand && !showSwap && !showSplitScreen && !this.appSettings.isToneCadenceEnabled && !this.appSettings.isVisualInputEnabled && !this.appSettings.isHybridAVEnabled && !anyNewBtnShown) {
 			header.classList.add('header-hidden');
 		} else {
@@ -5520,7 +5519,7 @@ class SettingsManager {
 		return [...row.children].filter(el => el.id && !el.dataset.cloneId).map(el => el.id);
 	}
 	_headerBtnLabels() {
-		return { headertimerbtn: '⏱️ Timer', headercounterbtn: '# Counter', headervoicebtn: '🎤 Mic', headertonebtn: '🎵 Tone Cadence', headervisualbtn: '📷 Visual Input', headertouchbtn: '🗒️ Gesture Pad', headerhandbtn: '🖐️ Hand Tracking', headerarcambtn: '📷 AR Mode', headerbiggerbtn: '⌨️ Bigger Buttons', headerfullscreenbtn: '🔲 Full Screen', headerpinnedbtn: '📌 Pinned Mode', headerdndbtn: '🔕 Do Not Disturb', headerpipbtn: '🪟 Picture in Picture', headerseqpipbtn: '📺 Sequence 1 to pip', headerhinputsbtn: '↔️ Horizontal inputs', headerupsidedownbtn: '🙃 Upside Down', headerportraitlockbtn: '🔒 Portrait Lock', headerlandscapelockbtn: '🔐 Landscape Lock', headerswapbtn: '🔄 Position Swap', headersplitscreenbtn: '🖥️ Split Screen', headerplaybtn: '▶️ Play', headerdeletebtn: '⌫ Delete', headerundobtn: '↩️ Undo', headersettingsbtn: '⚙️ Settings', headerhelpbtn: '📚 Help', headermodeswitchbtn: '🎮 Mode Switch', headerredeembtn: '🆔 Redeem', headersharebtn: '📤 Share', headerthemecyclebtn: '🎨 Theme Cycle', headeraddmachinebtn: '➕ Add Machine', headerautofitbtn: '📐 Auto Fit', headerzoombtn: '🔬 Zoom', headershrinkbtn: '🤏 Shrink', headercyclelayoutbtn: '🔲 Cycle Layout', headeruiupbtn: '🔍+ UI Size Up', headeruidownbtn: '🔍- UI Size Down', headersequpbtn: '🔢+ Sequence Size Up', headerseqdownbtn: '🔢- Sequence Size Down', headervolupbtn: '🔊+ Volume Up', headervoldownbtn: '🔊- Volume Down', headerspeedupbtn: '🐇+ Speed Up', headerspeeddownbtn: '🐇- Speed Down', headercycleinputbtn: '🔀 Cycle Input', headernotepadbtn: '📝 Notepad' };
+		return { headertimerbtn: '⏱️ Timer', headercounterbtn: '# Counter', headervoicebtn: '🎤 Mic', headertonebtn: '🎵 Tone Cadence', headervisualbtn: '📷 Visual Input', headertouchbtn: '🗒️ Gesture Pad', headerhandbtn: '🖐️ Hand Tracking', headerarcambtn: '📷 AR Mode', headerbiggerbtn: '⌨️ Bigger Buttons', headerfullscreenbtn: '🔲 Full Screen', headerpinnedbtn: '📌 Pinned Mode', headerdndbtn: '🔕 Do Not Disturb', headerpipbtn: '🪟 Picture in Picture', headerhinputsbtn: '↔️ Horizontal inputs', headerupsidedownbtn: '🙃 Upside Down', headerportraitlockbtn: '🔒 Portrait Lock', headerlandscapelockbtn: '🔐 Landscape Lock', headerswapbtn: '🔄 Position Swap', headersplitscreenbtn: '🖥️ Split Screen', headerplaybtn: '▶️ Play', headerdeletebtn: '⌫ Delete', headerundobtn: '↩️ Undo', headersettingsbtn: '⚙️ Settings', headerhelpbtn: '📚 Help', headermodeswitchbtn: '🎮 Mode Switch', headerredeembtn: '🆔 Redeem', headersharebtn: '📤 Share', headerthemecyclebtn: '🎨 Theme Cycle', headeraddmachinebtn: '➕ Add Machine', headerautofitbtn: '📐 Auto Fit', headerzoombtn: '🔬 Zoom', headershrinkbtn: '🤏 Shrink', headercyclelayoutbtn: '🔲 Cycle Layout', headeruiupbtn: '🔍+ UI Size Up', headeruidownbtn: '🔍- UI Size Down', headersequpbtn: '🔢+ Sequence Size Up', headerseqdownbtn: '🔢- Sequence Size Down', headervolupbtn: '🔊+ Volume Up', headervoldownbtn: '🔊- Volume Down', headerspeedupbtn: '🐇+ Speed Up', headerspeeddownbtn: '🐇- Speed Down', headercycleinputbtn: '🔀 Cycle Input', headernotepadbtn: '📝 Notepad' };
 	}
 	_moveHeaderBtn(id, direction) {
 		const row = document.getElementById('header-btn-row');
@@ -11446,7 +11445,7 @@ function drawPipFrame() {
 	// Fixed behavior at 33%/50h/50v/66%: the popup always shows Machine 1 (index 0), full stop -
 	// not the configurable pipMachineIndex, which only still applies in Landscape/Portrait.
 	const restrictedBucket = isPipRestrictedBucket(document.body.dataset.viewportBucket);
-	const pipMachineToShow = restrictedBucket ? 0 : (typeof appSettings.pipMachineIndex === 'number' ? appSettings.pipMachineIndex : undefined);
+	const pipMachineToShow = (restrictedBucket || appSettings.pipSeq1 || window.__fmSeq1) ? 0 : (typeof appSettings.pipMachineIndex === 'number' ? appSettings.pipMachineIndex : undefined);
 	const vals = readVisibleSequence(pipMachineToShow);
 	ctx.textAlign = 'center';
 	ctx.textBaseline = 'middle';
@@ -13076,48 +13075,11 @@ if (_lightboxModal) {
   }
   global.HybridInputEngine = HybridInputEngine;
 })(window);
-/* Header-button modes: Sequence 1 to pip (movable floating sequence 1) and Horizontal inputs (one row of keys). Optional auto-activation at the smallest window sizes. */
+/* Header-button modes: Horizontal inputs (one row of keys). Optional auto-activation at the smallest window sizes: pip (showing sequence 1) + horizontal inputs. */
 (function fmModes() {
-	const KEY = 'fm_tiny_rect';
-	let rect = null, drag = null, sz = null, dragEl = null, sizeEl = null;
 	const B = () => document.body;
-	const ld = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
-	const clamp = r => {
-		const W = window.innerWidth, H = window.innerHeight;
-		r.w = Math.max(90, Math.min(W - 4, r.w)); r.h = Math.max(40, Math.min(H - 4, r.h));
-		r.x = Math.max(0, Math.min(W - 40, r.x)); r.y = Math.max(0, Math.min(H - 20, r.y));
-		return r;
-	};
-	function applyRect() {
-		const s = B().style;
-		s.setProperty('--tw-x', rect.x + 'px'); s.setProperty('--tw-y', rect.y + 'px'); s.setProperty('--tw-w', rect.w + 'px'); s.setProperty('--tw-h', rect.h + 'px');
-	}
-	function makeHandles() {
-		if (dragEl) return;
-		dragEl = document.createElement('div'); dragEl.id = 'tw-drag'; dragEl.textContent = '⠿ move';
-		sizeEl = document.createElement('div'); sizeEl.id = 'tw-size';
-		B().appendChild(dragEl); B().appendChild(sizeEl);
-		const bind = (el, kind) => {
-			el.addEventListener('pointerdown', e => { e.preventDefault(); el.setPointerCapture(e.pointerId); const o = { sx: e.clientX, sy: e.clientY, r: Object.assign({}, rect) }; if (kind === 'm') drag = o; else sz = o; });
-			el.addEventListener('pointermove', e => {
-				const o = kind === 'm' ? drag : sz; if (!o) return;
-				const dx = e.clientX - o.sx, dy = e.clientY - o.sy;
-				rect = clamp(kind === 'm' ? { x: o.r.x + dx, y: o.r.y + dy, w: o.r.w, h: o.r.h } : { x: o.r.x, y: o.r.y, w: o.r.w + dx, h: o.r.h + dy });
-				applyRect();
-			});
-			const end = () => { if (kind === 'm') drag = null; else sz = null; try { localStorage.setItem(KEY, JSON.stringify(rect)); } catch (e) {} };
-			el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
-		};
-		bind(dragEl, 'm'); bind(sizeEl, 's');
-	}
 	function ring(id, on) { const b = document.getElementById(id); if (b) { b.classList.toggle('ring-2', on); b.classList.toggle('ring-emerald-500', on); } }
 	function rowH() { B().style.setProperty('--tw-rowh', Math.max(30, Math.min(56, (window.innerWidth - 8) / 10.5)) + 'px'); }
-	function setSeq(on) {
-		on = !!on; if (B().classList.contains('seq-float') === on) { ring('headerseqpipbtn', on); return; }
-		B().classList.toggle('seq-float', on); ring('headerseqpipbtn', on);
-		if (on) { makeHandles(); rect = clamp(ld() || { x: 4, y: 64, w: Math.round(window.innerWidth * 0.7), h: Math.max(60, Math.min(140, window.innerHeight - 130)) }); applyRect(); }
-		setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
-	}
 	function setHor(on) {
 		on = !!on; B().classList.toggle('h-inputs', on); ring('headerhinputsbtn', on); rowH();
 		setTimeout(() => { window.dispatchEvent(new Event('resize')); if (window.fmPadFit) window.fmPadFit(); }, 50);
@@ -13126,8 +13088,8 @@ if (_lightboxModal) {
 	/* automatic small-size activation: remember what was off, switch it on, and undo only that when the window grows again */
 	let auto = null, pipWait = false;
 	function autoOn() {
-		auto = { seq: !B().classList.contains('seq-float'), hor: !B().classList.contains('h-inputs'), pip: !isPip() };
-		if (auto.seq) setSeq(true);
+		auto = { hor: !B().classList.contains('h-inputs'), pip: !isPip() };
+		window.__fmSeq1 = true;
 		if (auto.hor) setHor(true);
 		if (auto.pip && !pipWait && typeof pipSupported === 'function' && pipSupported()) {
 			pipWait = true; /* PiP needs a tap: start it on the next touch */
@@ -13136,8 +13098,7 @@ if (_lightboxModal) {
 		}
 	}
 	function autoOff() {
-		const a = auto; auto = null; if (!a) return;
-		if (a.seq) setSeq(false);
+		const a = auto; auto = null; window.__fmSeq1 = false; if (!a) return;
 		if (a.hor) setHor(false);
 		if (a.pip && isPip()) { try { exitPipMode(); } catch (e) {} ring('headerpipbtn', false); }
 	}
@@ -13147,13 +13108,11 @@ if (_lightboxModal) {
 		B().style.setProperty('--fm-h', H + 'px');
 		B().classList.toggle('small-win', small);
 		if (B().classList.contains('h-inputs')) rowH();
-		if (B().classList.contains('seq-float') && rect) { rect = clamp(rect); applyRect(); }
 		const want = small && !!appSettings.autoSmallModes;
 		if (want && !auto) autoOn(); else if (!want && auto) autoOff();
 	}
-	window.fmModes = { setSeq, setHor, check };
+	window.fmModes = { setHor, check };
 	const wire = () => {
-		const s = document.getElementById('headerseqpipbtn'); if (s) s.onclick = () => { auto = auto && Object.assign(auto, { seq: false }); setSeq(!B().classList.contains('seq-float')); };
 		const h = document.getElementById('headerhinputsbtn'); if (h) h.onclick = () => { auto = auto && Object.assign(auto, { hor: false }); setHor(!B().classList.contains('h-inputs')); };
 		check();
 	};

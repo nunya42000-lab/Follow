@@ -1147,12 +1147,6 @@ html body.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-input
 html body.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs #input-footer .btn-input { height: 34px !important; min-height: 0 !important; padding: 0 2px !important; font-size: 15px !important; flex: 1 1 0; min-width: 22px; }
 html body.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs #input-footer .btn-control { flex: 0 0 34px; }
 html body.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs #input-footer #piano-keys { height: 34px !important; margin: 0 !important; flex: 1 1 auto; }
-html body.seq-float.seq-float.seq-float.seq-float.seq-float.seq-float.seq-float.seq-float.seq-float #sequence-container { position: fixed !important; left: var(--tw-x, 4px) !important; top: var(--tw-y, 4px) !important; width: var(--tw-w, 70vw) !important; height: var(--tw-h, 100px) !important; max-width: none !important; margin: 0 !important; padding: 18px 4px 4px !important; gap: 4px !important; z-index: 50; background: rgba(15, 15, 26, 0.94); border: 1px solid #6366f1; border-radius: 10px; overflow: auto !important; box-sizing: border-box; }
-html body.seq-float.seq-float.seq-float.seq-float.seq-float.seq-float.seq-float.seq-float.seq-float #sequence-container > :not(:first-child) { display: none !important; }
-#tw-drag, #tw-size { display: none; position: fixed; z-index: 70; touch-action: none; }
-html body.seq-float.seq-float.seq-float.seq-float.seq-float.seq-float.seq-float.seq-float.seq-float #tw-drag, html body.seq-float.seq-float.seq-float.seq-float.seq-float.seq-float.seq-float.seq-float.seq-float #tw-size { display: block; }
-#tw-drag { left: var(--tw-x, 4px); top: var(--tw-y, 4px); width: var(--tw-w, 70vw); height: 16px; background: #4f46e5; border-radius: 10px 10px 0 0; color: #fff; font: 700 10px sans-serif; text-align: center; line-height: 16px; opacity: 0.9; }
-#tw-size { left: calc(var(--tw-x, 4px) + var(--tw-w, 70vw) - 24px); top: calc(var(--tw-y, 4px) + var(--tw-h, 100px) - 24px); width: 24px; height: 24px; background: linear-gradient(135deg, transparent 50%, #818cf8 50%); border-radius: 0 0 10px 0; }
 
 /* ===== v196: header-button modes. Horizontal inputs = one row of keys, no play/delete/settings. Sequence 1 to pip = movable floating sequence 1. ===== */
 html body.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs #input-footer { padding: 0 2px !important; }

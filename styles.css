@@ -1167,3 +1167,7 @@ html:not(.is-apk) #tab-android .apk-only { display: block !important; }
 html:not(.is-apk) #tab-android .apk-only.flex { display: flex !important; }
 html:not(.is-apk) #tab-android > :not(:first-child) { opacity: 0.55; }
 html:not(.is-apk) #tab-android .pwa-only { display: none !important; }
+/* let one-finger horizontal sweeps (delete) reach the app instead of the browser panning */
+#app, #app > .max-w-7xl, #sequence-container { touch-action: pan-y; }
+/* extremely small window with the horizontal row: the row is the whole UI, so top and bottom placement behave the same */
+html body.h-inputs.small-win header#aux-control-header { display: none !important; }

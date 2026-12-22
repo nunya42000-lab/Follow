@@ -556,6 +556,7 @@ function apkWireTrueToggles() {
 			}
 		};
 	}
+	const pst = document.getElementById('apk-pipstyle'); if (pst) { pst.value = appSettings.apkPipStyle || 'native'; pst.onchange = () => { appSettings.apkPipStyle = pst.value; saveState(); }; }
 	const aup = document.getElementById('apk-autoupdate'); if (aup) { aup.checked = !!appSettings.apkAutoUpdate; aup.onchange = () => { appSettings.apkAutoUpdate = aup.checked; saveState(); if (aup.checked) window.apkCheckUpdate(true); }; }
 	const asm = document.getElementById('apk-autosmall'); if (asm) { asm.checked = !!appSettings.autoSmallModes; asm.onchange = () => { appSettings.autoSmallModes = asm.checked; saveState(); if (window.fmModes) window.fmModes.check(); }; }
 	const pip = document.getElementById('apk-true-pip');
@@ -594,7 +595,7 @@ function apkBuildVolMap() {
 }
 /* Saved setups: whole-settings snapshots (not sequences), kept in their own storage key. */
 const FM_SETUP_KEY = 'fm_setups';
-const FM_SETUP_KEEP = ['apkChordOn', 'apkChord', 'apkTap', 'apkMedia', 'apkAuto', 'apkOvTilt', 'apkImeFmt', 'apkA11y', 'apkHud', 'apkCalc', 'apkSonar', 'apkWStyle', 'apkWNoAuto', 'autoSmallModes', 'apkAutoUpdate', 'apkPlaces', 'apkBt', 'apkGlass', 'apkOvLook', 'apkAltSetup', 'apkBar', 'apkVpFixed', 'apkVolMap', 'apkHapticAmp', 'apkLeaveMode'];
+const FM_SETUP_KEEP = ['apkChordOn', 'apkChord', 'apkTap', 'apkMedia', 'apkAuto', 'apkOvTilt', 'apkImeFmt', 'apkA11y', 'apkHud', 'apkCalc', 'apkSonar', 'apkWStyle', 'apkWNoAuto', 'autoSmallModes', 'apkAutoUpdate', 'apkPipStyle', 'apkPlaces', 'apkBt', 'apkGlass', 'apkOvLook', 'apkAltSetup', 'apkBar', 'apkVpFixed', 'apkVolMap', 'apkHapticAmp', 'apkLeaveMode'];
 function fmSetups() { try { const j = JSON.parse(localStorage.getItem(FM_SETUP_KEY) || '{}'); return { order: j.order || [], items: j.items || {} }; } catch (e) { return { order: [], items: {} }; } }
 function fmSetupsPut(s) { try { localStorage.setItem(FM_SETUP_KEY, JSON.stringify(s)); } catch (e) { showToast('Could not save (storage full?)'); } }
 function fmSetupSave(name, id) {
@@ -1184,6 +1185,7 @@ function fmWidgetPush() {
 		fmn('extras', { m: 'seq', args: { seq, seqs, useq, round, speed: +fmRS().playbackSpeed || 1 } });
 		if (appSettings.apkHud) fmn('extras', { m: 'hud.text', args: { t: seq.join(' ') } });
 		fmGlassPush(seq);
+		if (window.__fmSeqPopOn) fmn('extras', { m: 'ov.seqpop', args: { on: true, seq: fmSeqPopText() } });
 	}, 350);
 }
 window.fmWidgetPush = fmWidgetPush;
@@ -1892,6 +1894,7 @@ const DEFAULT_APP = {
 	showHInputsBtn: false,
 	autoSmallModes: false,
 	apkAutoUpdate: false,
+	apkPipStyle: 'native',
 	apkPlaces: { on: false, list: [], away: { setup: 'none', act: 'none' } },
 	apkBt: { on: false, list: [] },
 	apkGlass: { on: false, n: 0, sep: ' ', alert: true, ongoing: false, blank: false },
@@ -11533,9 +11536,24 @@ function pickReadableInk(bgColor) {
 }
 /* APK: the 🪟 button uses Android's own picture-in-picture (same as it always did), so the window stays up and split screen is kept. */
 window.__fmSeqPopOn = false;
+function fmSeqPopText() {
+	let q = []; try { q = (getState().sequences || []).slice(0, CONFIG.MAX_MACHINES).map(x => (x || []).map(String)); } catch (e) {}
+	if (appSettings.pipSeq1 || window.__fmSeq1) return (q[0] || []).join(' ') || '—';
+	const used = q.filter(x => x.length); return used.length ? used.map(x => x.join(' ')).join('  |  ') : '—';
+}
+/* APK style "popup": floating sequence window above other apps; the app keeps its split-screen spot */
+async function fmSeqPop(on) {
+	if (on) {
+		const p = await fmn('overlayPerm');
+		if (!p || !p.granted) { fmn('overlayRequest'); showToast('Turn on "Display over other apps" for Follow Me, then tap 🪟 again'); return false; }
+	}
+	window.__fmSeqPopOn = !!on;
+	await fmn('extras', { m: 'ov.seqpop', args: { on: !!on, seq: fmSeqPopText() } });
+	return !!on;
+}
 async function fmNativePip() { const r = Math.max(0.45, Math.min(2.3, window.innerWidth / Math.max(1, window.innerHeight))); const res = await fmn('pipEnter', { w: Math.round(r * 100), h: 100 }); return res !== null; }
 async function enterPipMode() {
-	if (FMN) return fmNativePip();
+	if (FMN) return appSettings.apkPipStyle === 'popup' ? fmSeqPop(true) : fmNativePip();
 	if (!pipSupported()) {
 		showToast('Picture-in-Picture not supported on this browser 🪟');
 		return false;
@@ -11584,6 +11602,7 @@ function stopPipLoop() {
 	if (pipTimer) { clearInterval(pipTimer); pipTimer = null; }
 }
 async function exitPipMode() {
+	if (FMN && window.__fmSeqPopOn) { await fmSeqPop(false); return; }
 	stopPipLoop();
 	try {
 		if (document.pictureInPictureElement) await document.exitPictureInPicture();
@@ -13131,7 +13150,7 @@ if (_lightboxModal) {
 		auto = { hor: !B().classList.contains('h-inputs'), pip: !isPip() };
 		window.__fmSeq1 = true;
 		if (auto.hor) setHor(true);
-		if (auto.pip && FMN) { fmNativePip().then(ok => ring('headerpipbtn', !!ok)); }
+		if (auto.pip && FMN) { enterPipMode().then(ok => ring('headerpipbtn', !!ok)); }
 		else if (auto.pip && !pipWait && typeof pipSupported === 'function' && pipSupported()) {
 			pipWait = true; /* PiP needs a tap: start it on the next touch */
 			const go = async () => { pipWait = false; if (auto && auto.pip && !isPip()) { try { const ok = await enterPipMode(); ring('headerpipbtn', !!ok); } catch (e) {} } };
@@ -13147,6 +13166,7 @@ if (_lightboxModal) {
 		const H = fmRealH();
 		const small = H <= 240 || window.innerWidth <= 220;
 		B().style.setProperty('--fm-h', H + 'px');
+		B().classList.toggle('small-win', small);
 		if (B().classList.contains('h-inputs')) rowH();
 		/* rule: at extremely small sizes on the APK the inputs are always one horizontal row (the only thing that fits) */
 		if (FMN) {

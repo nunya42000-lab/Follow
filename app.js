@@ -13202,8 +13202,10 @@ setInterval(async () => {
 	const k = window.innerWidth / w.w, ct = Math.max(0, -w.y) * k, cb = Math.max(0, w.y + w.h - (w.dh - (w.nav || 0))) * k;
 	const rt = Math.round(ct), rb = Math.round(cb);
 	if (appSettings.apkSplitDebug) {
-		const t = 'win y=' + w.y + ' h=' + w.h + ' w=' + w.w + ' dh=' + w.dh + ' nav=' + w.nav + ' | css innerH=' + window.innerHeight + ' cutT=' + rt + ' cutB=' + rb + ' realH=' + fmRealH() + ' | ' + document.body.className.replace(/\b(landscape-resize-enabled|min-h-screen)\b/g, '').trim().slice(0, 60);
-		['t', 'b'].forEach(p => { let d = document.getElementById('fm-dbg-' + p); if (!d) { d = document.createElement('div'); d.id = 'fm-dbg-' + p; d.style.cssText = 'position:fixed;left:0;right:0;z-index:2147483000;background:#000c;color:#0f0;font:10px monospace;padding:2px;pointer-events:none;' + (p === 't' ? 'top:var(--cut-t,0px)' : 'bottom:var(--cut-b,0px)'); document.body.appendChild(d); } d.textContent = t; });
+		const t = 'y' + w.y + ' h' + w.h + ' dh' + w.dh + ' nav' + w.nav + ' iH' + window.innerHeight + ' cT' + rt + ' cB' + rb + ' rH' + fmRealH();
+		document.querySelectorAll('#fm-dbg-b').forEach(d => d.remove());
+		let d = document.getElementById('fm-dbg-t'); if (!d) { d = document.createElement('div'); d.id = 'fm-dbg-t'; d.style.cssText = 'position:fixed;left:0;right:0;z-index:2147483000;background:#000a;color:#0f0;font:10px monospace;padding:1px 2px;pointer-events:none;white-space:nowrap;overflow:hidden'; document.body.appendChild(d); }
+		d.style.top = (rt > 0 ? rt + 48 : 0) + 'px'; d.textContent = t;
 	} else document.querySelectorAll('[id^="fm-dbg-"]').forEach(d => d.remove());
 	if (rt !== (window.__fmCutT || 0) || rb !== (window.__fmCutB || 0)) { window.__fmCutT = rt; window.__fmCutB = rb; document.body.style.setProperty('--cut-t', rt + 'px'); document.body.style.setProperty('--cut-b', rb + 'px'); if (window.fmPadFit) window.fmPadFit(); document.body.classList.toggle('fm-cropped', rt > 2 || rb > 2); document.dispatchEvent(new Event('fmcut')); }
 }, 700);

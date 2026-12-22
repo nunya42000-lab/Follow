@@ -1186,7 +1186,7 @@ function fmWidgetPush() {
 		fmn('extras', { m: 'seq', args: { seq, seqs, useq, round, speed: +fmRS().playbackSpeed || 1 } });
 		if (appSettings.apkHud) fmn('extras', { m: 'hud.text', args: { t: seq.join(' ') } });
 		fmGlassPush(seq);
-		if (window.__fmSeqPopOn) fmn('extras', { m: 'ov.seqpop', args: { on: true, seq: fmSeqPopText() } });
+		if (window.__fmSeqPopOn) fmn('extras', { m: window.__fmPopInputs ? 'ov.inpop' : 'ov.seqpop', args: { on: true, seq: fmSeqPopText() } });
 	}, 350);
 }
 window.fmWidgetPush = fmWidgetPush;
@@ -1255,7 +1255,7 @@ function apkInitFit() {
 	} catch (e) {}
 	window.addEventListener('resize', () => { apkApplyUiWidth(); apkFitLayout(); });
 	window.addEventListener('orientationchange', () => { apkApplyUiWidth(); apkFitLayout(); });
-	document.addEventListener('visibilitychange', () => { if (document.hidden) { apkOverlaySync(); fmWidgetPush(); } else { apkFitLayout(); window.fmPoll(); } });
+	document.addEventListener('visibilitychange', () => { if (document.hidden) { apkOverlaySync(); fmWidgetPush(); } else { if (window.__fmPopInputs) { window.__fmPopInputs = false; window.__fmSeqPopOn = false; } apkFitLayout(); window.fmPoll(); } });
 	apkFitLayout();
 }
 window.addEventListener('load', () => {
@@ -11550,7 +11550,9 @@ async function fmSeqPop(on) {
 		if (!p || !p.granted) { fmn('overlayRequest'); showToast('Turn on "Display over other apps" for Follow Me, then tap 🪟 again'); return false; }
 	}
 	window.__fmSeqPopOn = !!on;
-	await fmn('extras', { m: 'ov.seqpop', args: { on: !!on, seq: fmSeqPopText() } });
+	window.__fmPopInputs = !(appSettings.pipSeq1 || window.__fmSeq1);
+	if (window.__fmPopInputs) await fmn('extras', { m: 'ov.inpop', args: { on: !!on, seq: fmSeqPopText(), layout: appSettings.apkOverlayLayout || 'side', keys: document.body.dataset.inputMode === 'key12' ? 12 : 9, minimize: !!on } });
+	else await fmn('extras', { m: 'ov.seqpop', args: { on: !!on, seq: fmSeqPopText() } });
 	return !!on;
 }
 async function fmNativePip() { const r = Math.max(0.45, Math.min(2.3, window.innerWidth / Math.max(1, window.innerHeight))); const res = await fmn('pipEnter', { w: Math.round(r * 100), h: 100 }); return res !== null; }

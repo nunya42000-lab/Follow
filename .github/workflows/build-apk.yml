@@ -3947,8 +3947,8 @@ jobs:
                   if (armed) {
                       List<String> s = seq(c);
                       StringBuilder sb = new StringBuilder();
-                      int from = Math.max(0, s.size() - 16);
-                      for (int i = from; i < s.size(); i++) { if (i > from) sb.append((i - from) % 8 == 0 ? '\n' : ' '); sb.append(s.get(i)); }
+                      int from = Math.max(0, s.size() - 20);
+                      for (int i = from; i < s.size(); i++) { if (i > from) sb.append((i - from) % 10 == 0 ? '\n' : ' '); sb.append(s.get(i)); }
                       disp = sb.length() == 0 ? "0" : sb.toString();
                   } else disp = p.getString("calc_disp", "0");
                   v.setTextViewText(R.id.fm_cdisp, disp);

@@ -1160,13 +1160,6 @@ html body.fm-cropped:not(.h-inputs) #input-footer[style], html body.fm-cropped:n
 html body.fm-cropped:not(.h-inputs):not([data-viewport-bucket="portrait"]) #input-footer { height: calc(100vh - var(--cut-t, 0px) - var(--cut-b, 0px)) !important; max-height: calc(100vh - var(--cut-t, 0px) - var(--cut-b, 0px)) !important; min-height: 0 !important; }
 
 html body.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs #input-footer .control-row, html body.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs #input-footer .btn-control { display: none !important; }
-/* smallest sizes: the header buttons always stay visible (even with auto-hide) so the modes can be switched without resizing */
-body.small-win #aux-control-header.header-hidden { transform: none !important; }
-body.small-win header#aux-control-header.auto-hide-header-enabled.auto-hide-inactive #header-btn-row { transform: none !important; opacity: 1 !important; pointer-events: auto !important; }
-/* split-screen crop: keep the header inside the visible band, always visible */
-html body.fm-cropped #aux-control-header { top: var(--cut-t, 0px) !important; }
-body.fm-cropped #aux-control-header.header-hidden { transform: none !important; }
-body.fm-cropped header#aux-control-header.auto-hide-header-enabled.auto-hide-inactive #header-btn-row { transform: none !important; opacity: 1 !important; pointer-events: auto !important; }
 body.pip-native.pip-seq1 #sequence-container > :not(:first-child) { display: none !important; }
 /* PWA: show the Android tab and its settings (locked) so people can see what the APK adds */
 html:not(.is-apk) .tab-btn.apk-only[data-tab="android"] { display: block !important; }

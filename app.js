@@ -13119,7 +13119,6 @@ if (_lightboxModal) {
 		const H = fmRealH();
 		const small = H <= 240 || window.innerWidth <= 220;
 		B().style.setProperty('--fm-h', H + 'px');
-		B().classList.toggle('small-win', small);
 		if (B().classList.contains('h-inputs')) rowH();
 		const want = small && !!appSettings.autoSmallModes;
 		if (want && !auto) autoOn(); else if (!want && auto) autoOff();

@@ -506,7 +506,7 @@ function apkOverlaySync() {
 		const f = Math.min(1, len / Math.max(1, tgt));
 		fmn('extras', { m: 'ov.state', args: { ring: f, color: len === 0 ? '#64748B' : f >= 1 ? '#EF4444' : f > 0.7 ? '#F59E0B' : '#22C55E' } });
 	}
-	const payload = { on, keys, layout: appSettings.apkOverlayLayout || 'side', seq, title: 'Follow Me' };
+	const payload = { on, keys, layout: fmOvLayout(), seq, title: 'Follow Me' };
 	const k = JSON.stringify(payload);
 	if (k === _apkOvKey) return;
 	_apkOvKey = k;
@@ -596,7 +596,7 @@ function apkBuildVolMap() {
 }
 /* Saved setups: whole-settings snapshots (not sequences), kept in their own storage key. */
 const FM_SETUP_KEY = 'fm_setups';
-const FM_SETUP_KEEP = ['apkChordOn', 'apkChord', 'apkTap', 'apkMedia', 'apkAuto', 'apkOvTilt', 'apkImeFmt', 'apkA11y', 'apkHud', 'apkCalc', 'apkSonar', 'apkWStyle', 'apkWNoAuto', 'autoSmallModes', 'apkAutoUpdate', 'apkPipStyle', 'apkSplitDebug', 'apkPlaces', 'apkBt', 'apkGlass', 'apkOvLook', 'apkAltSetup', 'apkBar', 'apkVpFixed', 'apkVolMap', 'apkHapticAmp', 'apkLeaveMode'];
+const FM_SETUP_KEEP = ['apkChordOn', 'apkChord', 'apkTap', 'apkMedia', 'apkAuto', 'apkOvTilt', 'apkImeFmt', 'apkA11y', 'apkHud', 'apkCalc', 'apkSonar', 'apkWStyle', 'apkWNoAuto', 'autoSmallModes', 'apkAutoUpdate', 'apkPipStyle', 'apkHapticMap', 'apkSplitDebug', 'apkPlaces', 'apkBt', 'apkGlass', 'apkOvLook', 'apkAltSetup', 'apkBar', 'apkVpFixed', 'apkVolMap', 'apkHapticAmp', 'apkLeaveMode'];
 function fmSetups() { try { const j = JSON.parse(localStorage.getItem(FM_SETUP_KEY) || '{}'); return { order: j.order || [], items: j.items || {} }; } catch (e) { return { order: [], items: {} }; } }
 function fmSetupsPut(s) { try { localStorage.setItem(FM_SETUP_KEY, JSON.stringify(s)); } catch (e) { showToast('Could not save (storage full?)'); } }
 function fmSetupSave(name, id) {
@@ -622,7 +622,11 @@ function fmSetupApply(id) {
 }
 
 /* Triggers: back-tap, lock-screen buttons, earbuds / charger / orientation auto-profiles. Native side sends fmTrigger(kind, value). */
-window.fmOvEvt = o => { if (!o) return; if (o.run) fmRunAction(o.run); else apkOverlayKey(o); };
+window.fmOvEvt = o => { if (!o) return; if (o.run) { if (o.run === 'play') window.__fmPlayFromPop = true; fmRunAction(o.run); } else apkOverlayKey(o); fmPopPushNow(); };
+function fmOvLayout() { const v = appSettings.apkOverlayLayout; return v === 'stack' || v === 'row' ? 'stack' : 'side'; }
+function fmPopPushNow() { if (window.__fmSeqPopOn) setTimeout(() => fmn('extras', { m: window.__fmPopInputs ? 'ov.inpop' : 'ov.seqpop', args: { on: true, seq: fmSeqPopText() } }), 25); }
+window.fmOvLay = l => { appSettings.apkOverlayLayout = l === 'stack' ? 'stack' : 'side'; _apkOvKey = ''; saveState(); const sel = document.getElementById('apk-overlay-layout'); if (sel) sel.value = appSettings.apkOverlayLayout; };
+window.fmOvGone = () => { window.__fmSeqPopOn = false; window.__fmPopInputs = false; window.__fmPlayFromPop = false; document.body.classList.remove('seq1-popped'); };
 window.fmTrigger = function(k, v) {
 	try {
 		if (k === 'tap') { const t = appSettings.apkTap || {}; if (!t.on) return; const id = t['t' + v]; if (id && FM_ACT[id]) { fmTicks(1); fmRunAction(id); } return; }
@@ -1195,6 +1199,21 @@ function apkWireSettings() {
 	if (sig) { sig.checked = !!appSettings.isHapticSignatureEnabled; sig.onchange = () => { appSettings.isHapticSignatureEnabled = sig.checked; saveState(); }; }
 	const sigT = document.getElementById('apk-sig-test');
 	if (sigT) sigT.onclick = () => fmFeelTest();
+	{
+		const ks = document.getElementById('apk-hm-key');
+		if (ks) {
+			if (!ks.options.length) ks.innerHTML = '123456789CDEFGAB'.split('').map(k => '<option value="' + k + '">' + (/\d/.test(k) ? 'Key ' + k : 'Note ' + k) + '</option>').join('');
+			const F = { n: 'apk-hm-n', d: 'apk-hm-d', g: 'apk-hm-g', a: 'apk-hm-a' };
+			const load = () => { const c = fmHapticCfg(ks.value); Object.keys(F).forEach(k => { const e = document.getElementById(F[k]); if (e) { e.value = k === 'a' ? (c.a || (appSettings.apkHapticAmp ?? 255)) : c[k]; const o = document.getElementById(F[k] + '-v'); if (o) o.textContent = e.value; } }); };
+			const save = () => { const m = appSettings.apkHapticMap || (appSettings.apkHapticMap = {}); const o = {}; Object.keys(F).forEach(k => { o[k] = +document.getElementById(F[k]).value; const v = document.getElementById(F[k] + '-v'); if (v) v.textContent = o[k]; }); m[ks.value] = o; saveState(); };
+			ks.onchange = load;
+			Object.keys(F).forEach(k => { const e = document.getElementById(F[k]); if (e) e.oninput = save; });
+			const ft = document.getElementById('apk-hm-test'); if (ft) ft.onclick = () => { fmBuzz(ks.value); };
+			const r1 = document.getElementById('apk-hm-reset'); if (r1) r1.onclick = () => { if (appSettings.apkHapticMap) delete appSettings.apkHapticMap[ks.value]; saveState(); load(); };
+			const r2 = document.getElementById('apk-hm-resetall'); if (r2) r2.onclick = () => { appSettings.apkHapticMap = {}; saveState(); load(); };
+			load();
+		}
+	}
 	const fx = document.getElementById('apk-file-export'), fi = document.getElementById('apk-file-import'), fl = document.getElementById('apk-link-copy');
 	if (fx) fx.onclick = () => window.fmExportFile();
 	if (fi) fi.onchange = () => { const f = fi.files && fi.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { window.fmImportText(String(r.result)).catch(() => alert('That file is not a valid Follow Me settings file.')); fi.value = ''; }; r.readAsText(f); };
@@ -1216,14 +1235,15 @@ function apkWireSettings() {
 		};
 	}
 	const lay = document.getElementById('apk-overlay-layout');
-	if (lay) { lay.value = appSettings.apkOverlayLayout || 'side'; lay.onchange = () => { appSettings.apkOverlayLayout = lay.value; _apkOvKey = ''; apkOverlaySync(); saveState(); }; }
+	if (lay) { lay.value = fmOvLayout(); lay.onchange = () => { appSettings.apkOverlayLayout = lay.value; _apkOvKey = ''; apkOverlaySync(); saveState(); }; }
 	const wsel = document.getElementById('apk-width-select');
 	if (wsel) { wsel.value = String(appSettings.apkUiWidth ?? 450); wsel.onchange = () => { appSettings.apkUiWidth = +wsel.value; apkApplyUiWidth(); saveState(); }; }
 	const now = document.getElementById('apk-overlay-now-btn');
 	if (now) now.onclick = async () => {
-		_apkOvKey = ''; apkOverlaySync();
-		const r = await fmn('overlayNow');
-		if (r === null) showToast('Pop-up needs: "Floating pop-up" selected, Display over other apps allowed, and single machine mode');
+		const p = await fmn('overlayPerm');
+		if (!p || !p.granted) { fmn('overlayRequest'); showToast('Turn on "Display over other apps" for Follow Me, then tap again'); return; }
+		window.__fmSeqPopOn = true; window.__fmPopInputs = true;
+		await fmn('extras', { m: 'ov.inpop', args: { on: true, seq: fmSeqPopText(), layout: fmOvLayout(), keys: document.body.dataset.inputMode === 'key12' ? 12 : 9, minimize: true } });
 	};
 	const perm = document.getElementById('apk-overlay-perm-btn');
 	if (perm) perm.onclick = async () => {
@@ -1255,7 +1275,7 @@ function apkInitFit() {
 	} catch (e) {}
 	window.addEventListener('resize', () => { apkApplyUiWidth(); apkFitLayout(); });
 	window.addEventListener('orientationchange', () => { apkApplyUiWidth(); apkFitLayout(); });
-	document.addEventListener('visibilitychange', () => { if (document.hidden) { apkOverlaySync(); fmWidgetPush(); } else { if (window.__fmPopInputs) { window.__fmPopInputs = false; window.__fmSeqPopOn = false; } apkFitLayout(); window.fmPoll(); } });
+	document.addEventListener('visibilitychange', () => { if (document.hidden) { apkOverlaySync(); fmWidgetPush(); } else { if (window.__fmPopInputs) window.fmOvGone(); apkFitLayout(); window.fmPoll(); } });
 	apkFitLayout();
 }
 window.addEventListener('load', () => {
@@ -1906,6 +1926,7 @@ const DEFAULT_APP = {
 	apkTrueDnd: false,
 	apkTruePip: false,
 	apkHapticAmp: 255,
+	apkHapticMap: {},
 	apkVpFixed: false,
 	apkVolMap: { upPress: 'none', upHold: 'none', downPress: 'none', downHold: 'none' },
 	apkAltSetup: '',
@@ -7483,7 +7504,7 @@ window.voicePackStatus = () => ({
 window.speakWord = (t) => speak(t);
 function speak(text) {
 	if (appSettings.isDndEnabled) return;
-	if (!appSettings.runtimeSettings.isAudioEnabled) return;
+	if (!appSettings.runtimeSettings.isAudioEnabled && !window.__fmPlayFromPop) return;
 	const ecoOn = appSettings.isEcoModeEnabled && appSettings.ecoModeConfig;
 	const ecoMult = ecoOn ? Math.max(0.05, (appSettings.ecoModeConfig.volumePct || 100) / 100) : 1;
 	const vol = (appSettings.runtimeSettings.voiceVolume || 1.0) * ecoMult;
@@ -8668,25 +8689,32 @@ function renderPracticeUI(container) {
 }
 
 /* Haptic digit signatures: each value gets its own pulse count and pulse length, so 1-9 (and C-B) can be told apart by feel. */
+function fmSigBase(tok) { const t = String(tok), letters = 'CDEFGAB'; return /^[1-9]$/.test(t) ? +t : (letters.indexOf(t) >= 0 ? letters.indexOf(t) + 1 : 0); }
+/* Haptic map (Android): every key can have its own pulse count, pulse length, gap between pulses (tempo) and strength. */
+function fmHapticCfg(tok) {
+	const t = String(tok), n0 = fmSigBase(t), m = (FMN && appSettings.apkHapticMap && appSettings.apkHapticMap[t]) || {};
+	return { n: m.n || n0 || 1, d: m.d || [18, 34, 56][((n0 || 1) - 1) % 3], g: m.g || 30, a: m.a || 0 };
+}
 function fmSigPattern(tok) {
-	const t = String(tok), letters = 'CDEFGAB';
-	let n = /^[1-9]$/.test(t) ? +t : (letters.indexOf(t) >= 0 ? letters.indexOf(t) + 1 : 0);
-	if (!n) return [10];
-	const on = [18, 34, 56][(n - 1) % 3], pat = [];
-	for (let i = 0; i < n; i++) { pat.push(on); if (i < n - 1) pat.push(30); }
+	if (!fmSigBase(tok)) return [10];
+	const c = fmHapticCfg(tok), pat = [];
+	for (let i = 0; i < c.n; i++) { pat.push(c.d); if (i < c.n - 1) pat.push(c.g); }
 	return pat;
 }
+function fmBuzz(tok) { const c = fmHapticCfg(tok); if (FMN) fmn('buzz', { pattern: fmSigPattern(tok), amp: c.a || (appSettings.apkHapticAmp ?? 255) }); else navigator.vibrate(fmSigPattern(tok)); }
 function fmFeel(tok) {
 	if (!appSettings.isHapticSignatureEnabled || appSettings.isDndEnabled || !appSettings.isHapticsEnabled || !navigator.vibrate) return vibrate();
-	navigator.vibrate(fmSigPattern(tok));
+	fmBuzz(tok);
 }
 function fmFeelTest() {
 	let t = 0;
-	for (let d = 1; d <= 9; d++) setTimeout(() => navigator.vibrate(fmSigPattern(String(d))), t += 1400);
+	for (let d = 1; d <= 9; d++) setTimeout(() => fmBuzz(String(d)), t += 1400);
 }
 window.fmFeelTest = fmFeelTest;
 window.fmSigPattern = fmSigPattern;
 window.fmFeel = fmFeel;
+window.fmBuzz = fmBuzz;
+window.fmHapticCfg = fmHapticCfg;
 
 function addValue(value) {
 	fmFeel(value);
@@ -11551,7 +11579,9 @@ async function fmSeqPop(on) {
 	}
 	window.__fmSeqPopOn = !!on;
 	window.__fmPopInputs = !(appSettings.pipSeq1 || window.__fmSeq1);
-	if (window.__fmPopInputs) await fmn('extras', { m: 'ov.inpop', args: { on: !!on, seq: fmSeqPopText(), layout: appSettings.apkOverlayLayout || 'side', keys: document.body.dataset.inputMode === 'key12' ? 12 : 9, minimize: !!on } });
+	document.body.classList.toggle('seq1-popped', !!on && !window.__fmPopInputs);
+	if (!on) window.__fmPlayFromPop = false;
+	if (window.__fmPopInputs) await fmn('extras', { m: 'ov.inpop', args: { on: !!on, seq: fmSeqPopText(), layout: fmOvLayout(), keys: document.body.dataset.inputMode === 'key12' ? 12 : 9, minimize: !!on } });
 	else await fmn('extras', { m: 'ov.seqpop', args: { on: !!on, seq: fmSeqPopText() } });
 	return !!on;
 }

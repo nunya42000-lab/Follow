@@ -1171,3 +1171,6 @@ html:not(.is-apk) #tab-android .pwa-only { display: none !important; }
 #app, #app > .max-w-7xl, #sequence-container { touch-action: pan-y; }
 /* extremely small window with the horizontal row: the row is the whole UI, so top and bottom placement behave the same */
 html body.h-inputs.small-win header#aux-control-header { display: none !important; }
+
+/* Sequence 1 lives in the floating pop-up: hide it in the app */
+body.seq1-popped #sequence-container > :first-child { display: none !important; }

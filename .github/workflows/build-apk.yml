@@ -2476,8 +2476,10 @@ jobs:
                   seqView.setBackground(box(0xFF0F0F1A, dp(12)));
                   seqView.setText(disp());
                   if (seqOnly) {
-                      seqView.setTextSize(24 * scale);
-                      LinearLayout.LayoutParams sq = new LinearLayout.LayoutParams(dp(190), dp(64));
+                      seqView.setTextSize(20 * scale);
+                      seqView.setMaxLines(4);
+                      seqView.setMinHeight(dp(56));
+                      LinearLayout.LayoutParams sq = new LinearLayout.LayoutParams(dp(230), ViewGroup.LayoutParams.WRAP_CONTENT);
                       sq.setMargins(dp(2), dp(2), dp(2), dp(2));
                       body.addView(seqView, sq);
                       box.addView(body);
@@ -2639,7 +2641,9 @@ jobs:
                           else if (mm.equals("launch")) { seqOnly = false; launchNow(app0); }
                           else if (mm.equals("seqpop")) {
                               boolean on = a.optBoolean("on", true);
-                              if (on && root == null) { seqOnly = true; launchNow(app0); }
+                              if (a.has("seq")) seqText = a.optString("seq", "").replace(',', ' ');
+                              if (on && root == null) { seqOnly = true; launchNow(app0); if (a.has("seq")) { seqText = a.optString("seq", "").replace(',', ' '); refresh(); } }
+                              else if (on && root != null && seqOnly) refresh();
                               else if (!on && root != null && seqOnly) { remove(); seqOnly = false; }
                           }
                           else if (mm.equals("park")) {

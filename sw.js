@@ -1,4 +1,4 @@
-const CACHE_NAME = 'follow-me-v279';
+const CACHE_NAME = 'follow-me-v280';
 
 const CRITICAL_ASSETS = [
     './',
@@ -32,6 +32,17 @@ const OPTIONAL_ASSETS = [
   './screenshots/18.png',
   './screenshots/19.png',
   './screenshots/20.png',
+  './screenshots/21.png',
+  './screenshots/22.png',
+  './screenshots/23.png',
+  './screenshots/24.png',
+  './screenshots/25.png',
+  './screenshots/26.png',
+  './screenshots/27.png',
+  './screenshots/28.png',
+  './screenshots/29.png',
+  './screenshots/30.png',
+
     './qr.jpg',
     './redeem.png',
     './wasm/vision_bundle.js',

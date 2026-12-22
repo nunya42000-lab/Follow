@@ -1163,3 +1163,14 @@ html body.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-inputs.h-input
 /* smallest sizes: the header buttons always stay visible (even with auto-hide) so the modes can be switched without resizing */
 body.small-win #aux-control-header.header-hidden { transform: none !important; }
 body.small-win header#aux-control-header.auto-hide-header-enabled.auto-hide-inactive #header-btn-row { transform: none !important; opacity: 1 !important; pointer-events: auto !important; }
+/* split-screen crop: keep the header inside the visible band, always visible */
+html body.fm-cropped #aux-control-header { top: var(--cut-t, 0px) !important; }
+body.fm-cropped #aux-control-header.header-hidden { transform: none !important; }
+body.fm-cropped header#aux-control-header.auto-hide-header-enabled.auto-hide-inactive #header-btn-row { transform: none !important; opacity: 1 !important; pointer-events: auto !important; }
+body.pip-native.pip-seq1 #sequence-container > :not(:first-child) { display: none !important; }
+/* PWA: show the Android tab and its settings (locked) so people can see what the APK adds */
+html:not(.is-apk) .tab-btn.apk-only[data-tab="android"] { display: block !important; }
+html:not(.is-apk) #tab-android .apk-only { display: block !important; }
+html:not(.is-apk) #tab-android .apk-only.flex { display: flex !important; }
+html:not(.is-apk) #tab-android > :not(:first-child) { opacity: 0.55; }
+html:not(.is-apk) #tab-android .pwa-only { display: none !important; }

@@ -2,7 +2,7 @@
 // modal's live iframe, ?vpPreview=1&vpBucket=split66 (etc) forces detectViewportBucket() to
 // report that bucket regardless of the real device's screen/window ratio, so the preview can
 // show any bucket without physically resizing the browser window.
-window.__fmBuildMarker = 'v196-header-modes';
+window.__fmBuildMarker = 'v197-widgets-android-preview';
 
 /* ===== Android APK bridge (Capacitor). Inert in the browser / PWA: FMN stays null. ===== */
 const FMN = (() => {
@@ -17,6 +17,12 @@ const FMN = (() => {
 window.FMN = FMN;
 window.isApk = !!FMN;
 if (FMN) document.documentElement.classList.add('is-apk');
+else document.addEventListener('DOMContentLoaded', () => {
+	const t = document.getElementById('tab-android'); if (!t) return;
+	t.setAttribute('inert', ''); t.querySelectorAll('details').forEach(d => { d.open = true; });
+	t.querySelectorAll('input,select,button,textarea').forEach(e => { e.disabled = true; });
+	const b = document.createElement('div'); b.className = 'p-3 rounded-lg bg-emerald-900 border border-emerald-500 text-xs font-bold text-white'; b.textContent = '🔒 Android app only. Everything below is unlocked in the Follow Me APK.'; t.insertBefore(b, t.firstChild);
+});
 const fmn = (m, a) => {
 	if (!FMN) return Promise.resolve(null);
 	try { return Promise.resolve(FMN[m](a || {})).catch(e => { console.warn('[APK]', m, e && (e.message || e)); return null; }); }
@@ -364,14 +370,16 @@ window.apkCheckUpdate = async function(silent) {
 		const n = m ? +m[1] : 0;
 		const asset = (j.assets || []).find(x => /\.apk$/i.test(x.name));
 		if (!asset || n <= info.versionCode) { if (!silent) showToast(`Up to date ✅ (build ${info.versionCode})`); return; }
-		if (silent) { showToast(`Update available (build ${n}) ⬆️ Settings → UPDATE APP`); return; }
-		if (!confirm(`Update from build ${info.versionCode} to build ${n}? It downloads, then Android asks you to install. Your settings and saved data are kept.`)) return;
+		if (silent && !appSettings.apkAutoUpdate) { showToast(`Update available (build ${n}) ⬆️ Settings → UPDATE APP`); return; }
+		if (!silent && !confirm(`Update from build ${info.versionCode} to build ${n}? It downloads, then Android asks you to install. Your settings and saved data are kept.`)) return;
 		const res = await fmn('installApk', { url: asset.browser_download_url });
 		if (res && res.needsPermission) showToast('Allow installs from Follow Me, come back and tap UPDATE APP again');
 		else if (res === null) showToast('Download failed - try again');
 		else showToast('Downloading update… ⬇️ Android will ask to install');
 	} catch (e) { if (!silent) showToast('Could not check for updates (offline?)'); }
 };
+let _fmMaxLen = 0;
+setInterval(() => { if (!FMN) return; try { const n = +getProfileSettings().sequenceLength || 20; if (n !== _fmMaxLen) { _fmMaxLen = n; fmn('extras', { m: 'pref', args: { maxLen: n } }); } } catch (e) {} }, 3000);
 document.addEventListener('click', e => {
 	const b = e.target.closest && e.target.closest('[data-action="update-app"]');
 	if (b) window.apkCheckUpdate(false);
@@ -408,13 +416,13 @@ window.addEventListener('load', async () => {
 	apkBuildIconGrid();
 	try {
 		const last = +localStorage.getItem('fm_apk_upd') || 0;
-		if (Date.now() - last > 12 * 3600 * 1000) { localStorage.setItem('fm_apk_upd', String(Date.now())); setTimeout(() => window.apkCheckUpdate(true), 4000); }
+		if (Date.now() - last > (appSettings.apkAutoUpdate ? 2 : 12) * 3600 * 1000) { localStorage.setItem('fm_apk_upd', String(Date.now())); setTimeout(() => window.apkCheckUpdate(true), 4000); }
 	} catch (e) {}
 	/* Back key is handled natively: MainActivity.onBackPressed calls window.fmBackKey(). */
 });
 window.addEventListener('load', () => {
 	if (!FMN) return;
-	try { FMN.addListener('pip', d => { document.body.classList.toggle('pip-native', !!(d && d.on)); if (typeof triggerRotationRecompute === 'function') setTimeout(triggerRotationRecompute, 150); }); } catch (e) {}
+	try { FMN.addListener('pip', d => { document.body.classList.toggle('pip-native', !!(d && d.on)); document.body.classList.toggle('pip-seq1', !!(d && d.on && (appSettings.pipSeq1 || window.__fmSeq1))); if (typeof triggerRotationRecompute === 'function') setTimeout(triggerRotationRecompute, 150); }); } catch (e) {}
 	try { FMN.addListener('battery', d => apkAutoEco(d)); } catch (e) {}
 	fmn('pipAuto', { on: !!appSettings.apkTruePip });
 	fmn('battery').then(apkAutoEco);
@@ -548,6 +556,7 @@ function apkWireTrueToggles() {
 			}
 		};
 	}
+	const aup = document.getElementById('apk-autoupdate'); if (aup) { aup.checked = !!appSettings.apkAutoUpdate; aup.onchange = () => { appSettings.apkAutoUpdate = aup.checked; saveState(); if (aup.checked) window.apkCheckUpdate(true); }; }
 	const asm = document.getElementById('apk-autosmall'); if (asm) { asm.checked = !!appSettings.autoSmallModes; asm.onchange = () => { appSettings.autoSmallModes = asm.checked; saveState(); if (window.fmModes) window.fmModes.check(); }; }
 	const pip = document.getElementById('apk-true-pip');
 	if (pip) {
@@ -585,7 +594,7 @@ function apkBuildVolMap() {
 }
 /* Saved setups: whole-settings snapshots (not sequences), kept in their own storage key. */
 const FM_SETUP_KEY = 'fm_setups';
-const FM_SETUP_KEEP = ['apkChordOn', 'apkChord', 'apkTap', 'apkMedia', 'apkAuto', 'apkOvTilt', 'apkImeFmt', 'apkA11y', 'apkHud', 'apkCalc', 'apkSonar', 'apkWStyle', 'apkWNoAuto', 'autoSmallModes', 'apkPlaces', 'apkBt', 'apkGlass', 'apkOvLook', 'apkAltSetup', 'apkBar', 'apkVpFixed', 'apkVolMap', 'apkHapticAmp', 'apkLeaveMode'];
+const FM_SETUP_KEEP = ['apkChordOn', 'apkChord', 'apkTap', 'apkMedia', 'apkAuto', 'apkOvTilt', 'apkImeFmt', 'apkA11y', 'apkHud', 'apkCalc', 'apkSonar', 'apkWStyle', 'apkWNoAuto', 'autoSmallModes', 'apkAutoUpdate', 'apkPlaces', 'apkBt', 'apkGlass', 'apkOvLook', 'apkAltSetup', 'apkBar', 'apkVpFixed', 'apkVolMap', 'apkHapticAmp', 'apkLeaveMode'];
 function fmSetups() { try { const j = JSON.parse(localStorage.getItem(FM_SETUP_KEY) || '{}'); return { order: j.order || [], items: j.items || {} }; } catch (e) { return { order: [], items: {} }; } }
 function fmSetupsPut(s) { try { localStorage.setItem(FM_SETUP_KEY, JSON.stringify(s)); } catch (e) { showToast('Could not save (storage full?)'); } }
 function fmSetupSave(name, id) {
@@ -681,7 +690,7 @@ function apkSyncTrig() {
 	fmn('extras', { m: 'a11y.cfg', args: { btn: A.btn || 'overlay', up: A.up || '', dn: A.dn || '', ch: A.ch || '', keys: !!A.keys, ov: !!A.ov, park: A.park || '' } });
 	fmn('extras', { m: 'hud.cfg', args: { on: !!appSettings.apkHud } });
 	fmn('extras', { m: 'geo.cfg', args: { loc: !!((appSettings.apkPlaces || {}).on && ((appSettings.apkPlaces || {}).list || []).length), bt: !!(appSettings.apkBt || {}).on } });
-	fmn('extras', { m: 'pref', args: { calcTrig: C.trig || 'pm', calcStyle: C.style || 'swap', wstyle: JSON.stringify(appSettings.apkWStyle || {}), wAuto: !appSettings.apkWNoAuto } });
+	fmn('extras', { m: 'pref', args: { calcTrig: C.trig || 'pm', calcStyle: C.style || 'swap', wstyle: JSON.stringify(appSettings.apkWStyle || {}), wAuto: !appSettings.apkWNoAuto, maxLen: (() => { try { return +getProfileSettings().sequenceLength || 20; } catch (e) { return 20; } })() } });
 	const L = appSettings.apkOvLook || {};
 	fmn('extras', { m: 'ov.look', args: { theme: L.theme || 'midnight', idle: +L.idle || 0, round: !!L.round, snap: !!L.snap, haptic: !!L.haptic, mask: !!L.mask, clear: !!L.clear, compact: !!L.compact } });
 	fmVolSync();
@@ -1882,6 +1891,7 @@ const DEFAULT_APP = {
 	pipSeq1: false,
 	showHInputsBtn: false,
 	autoSmallModes: false,
+	apkAutoUpdate: false,
 	apkPlaces: { on: false, list: [], away: { setup: 'none', act: 'none' } },
 	apkBt: { on: false, list: [] },
 	apkGlass: { on: false, n: 0, sep: ' ', alert: true, ongoing: false, blank: false },
@@ -5691,7 +5701,7 @@ class SettingsManager {
 		}).filter(Boolean);
 	}
 	_generalToggleLabels() {
-		return { 'autoplay-toggle': 'Autoplay', 'flash-toggle': 'Flash 👀', 'audio-toggle': 'Audio 👂', 'haptic-morse-toggle': 'Morse ✋', autoBrightToggle: 'Auto Bright ☀️', autoDarkToggle: 'Auto Dark 🌙', randomThemeToggle: 'Random Theme 🎲', headerThemeCycleToggle: 'Theme Cycle 🎨', headerCycleInputToggle: 'Cycle Input 🔀', headerModeSwitchToggle: 'Mode Switch 🎮', headerAddMachineToggle: 'Add Machine ➕', bossToggle: 'Boss Mode 🌑', headerAutoFitToggle: 'Auto Fit 📐', headerZoomToggle: 'Zoom 🔬', headerShrinkToggle: 'Shrink 🤏', headerCycleLayoutToggle: 'Cycle Layout 🔲', headerUiSizeToggle: 'UI Size 🔍±', headerSeqSizeToggle: 'Sequence Size 🔢±', headerVolumeToggle: 'Volume 🔊±', headerSpeedToggle: 'Speed 🐇±', autoHideHeaderToggle: 'Auto Hide Header 👻', headerInfiniteScrollToggle: 'Infinite Header Scroll ♾️',flickHeaderToggle: 'Flick Header Buttons 💨', restoreHeaderToggle: 'Restore Header Gesture 🪄', headerPlayToggle: 'Play ▶️', headerDeleteToggle: 'Delete ⌫', headerSettingsToggle: 'Settings ⚙️', headerHelpToggle: 'Help 📚', headerRedeemToggle: 'Redeem 🆔', headerShareToggle: 'Share 📤', hideIntroToggle: 'Hide Intro', headerUndoToggle: 'Undo ↩️', timerToggle: 'Timer ⏱️', autotimerToggle: 'Auto Timer 🚀', counterToggle: 'Counter #', autocounterToggle: 'Auto Counter ➕', headerNotepadToggle: 'Notepad 📝', inputRegulatorToggle: 'Input Regulator 🚦', hapticsToggle: 'Haptics 📳', upsidedownToggle: 'Upside Down 🙃', portraitLockToggle: 'Portrait Lock 🔒', landscapeLockToggle: 'Landscape Lock 🔐', fullscreenToggle: 'Full Screen 🔲', biggerToggle: 'Bigger Buttons', ecoToggle: 'Eco Mode 🔋', wakelockToggle: 'Wake Lock 💡', positionSwapToggle: 'Position Swap 🔄', splitScreenToggle: 'Split Screen 🖥️', landscapeInputResizeToggle: 'Adjust Input Area ↔️', pipToggle: 'Picture in Picture 🪟', dndToggle: 'Do Not Disturb 🔕', pinnedModeToggle: 'Pinned Mode 📌', arcamToggle: 'AR Mode 📸', arAutoCloseGeneralToggle: 'AR Auto Close 🚪', voiceToggle: 'Voice Input 🎤', voicecommandsToggle: 'Voice Commands', toneToggle: 'Tone Cadence Mode 🎵', visualToggle: 'Visual Input 📷', touchToggle: 'Touch Gesture', handToggle: 'Hand Gestures 🖐️', skeletonDebugToggle: 'Hand Skeleton Overlay 🦴', handsignalsToggle: 'Hand Signals 🖐️', handednessFlipToggle: 'Swap Left/Right Hands 🔄', volgesToggle: 'Vol. Gesture 🔊', speedToggle: 'Speed Gesture ⚡', };
+		return { 'autoplay-toggle': 'Autoplay', 'flash-toggle': 'Flash 👀', 'audio-toggle': 'Audio 👂', 'haptic-morse-toggle': 'Morse ✋', autoBrightToggle: 'Auto Bright ☀️', autoDarkToggle: 'Auto Dark 🌙', randomThemeToggle: 'Random Theme 🎲', headerThemeCycleToggle: 'Theme Cycle 🎨', headerCycleInputToggle: 'Cycle Input 🔀', headerModeSwitchToggle: 'Mode Switch 🎮', headerAddMachineToggle: 'Add Machine ➕', bossToggle: 'Boss Mode 🌑', headerAutoFitToggle: 'Auto Fit 📐', headerZoomToggle: 'Zoom 🔬', headerShrinkToggle: 'Shrink 🤏', headerCycleLayoutToggle: 'Cycle Layout 🔲', headerUiSizeToggle: 'UI Size 🔍±', headerSeqSizeToggle: 'Sequence Size 🔢±', headerVolumeToggle: 'Volume 🔊±', headerSpeedToggle: 'Speed 🐇±', autoHideHeaderToggle: 'Auto Hide Header 👻', headerInfiniteScrollToggle: 'Infinite Header Scroll ♾️',flickHeaderToggle: 'Flick Header Buttons 💨', restoreHeaderToggle: 'Restore Header Gesture 🪄', headerPlayToggle: 'Play ▶️', headerDeleteToggle: 'Delete ⌫', headerSettingsToggle: 'Settings ⚙️', headerHelpToggle: 'Help 📚', headerRedeemToggle: 'Redeem 🆔', headerShareToggle: 'Share 📤', hideIntroToggle: 'Hide Intro', headerUndoToggle: 'Undo ↩️', timerToggle: 'Timer ⏱️', autotimerToggle: 'Auto Timer 🚀', counterToggle: 'Counter #', autocounterToggle: 'Auto Counter ➕', headerNotepadToggle: 'Notepad 📝', inputRegulatorToggle: 'Input Regulator 🚦', hapticsToggle: 'Haptics 📳', upsidedownToggle: 'Upside Down 🙃', portraitLockToggle: 'Portrait Lock 🔒', landscapeLockToggle: 'Landscape Lock 🔐', fullscreenToggle: 'Full Screen 🔲', biggerToggle: 'Bigger Buttons', ecoToggle: 'Eco Mode 🔋', wakelockToggle: 'Wake Lock 💡', positionSwapToggle: 'Position Swap 🔄', splitScreenToggle: 'Split Screen 🖥️', landscapeInputResizeToggle: 'Adjust Input Area ↔️', pipToggle: 'Picture in Picture 🪟', seqPipToggle: 'Sequence 1 to pip 📺', hInputsToggle: 'Horizontal inputs ↔️', dndToggle: 'Do Not Disturb 🔕', pinnedModeToggle: 'Pinned Mode 📌', arcamToggle: 'AR Mode 📸', arAutoCloseGeneralToggle: 'AR Auto Close 🚪', voiceToggle: 'Voice Input 🎤', voicecommandsToggle: 'Voice Commands', toneToggle: 'Tone Cadence Mode 🎵', visualToggle: 'Visual Input 📷', touchToggle: 'Touch Gesture', handToggle: 'Hand Gestures 🖐️', skeletonDebugToggle: 'Hand Skeleton Overlay 🦴', handsignalsToggle: 'Hand Signals 🖐️', handednessFlipToggle: 'Swap Left/Right Hands 🔄', volgesToggle: 'Vol. Gesture 🔊', speedToggle: 'Speed Gesture ⚡', };
 	}
 	_moveGeneralToggle(id, direction) {
 		const grid = document.getElementById('general-toggle-grid');
@@ -11495,7 +11505,9 @@ function pickReadableInk(bgColor) {
 	const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
 	return lum > 0.6 ? '#111111' : '#ffffff';
 }
+async function fmNativePip() { const r = Math.max(0.45, Math.min(2.3, window.innerWidth / Math.max(1, window.innerHeight))); const res = await fmn('pipEnter', { w: Math.round(r * 100), h: 100 }); return res !== null; }
 async function enterPipMode() {
+	if (FMN && !document.pictureInPictureEnabled) return fmNativePip();
 	if (!pipSupported()) {
 		showToast('Picture-in-Picture not supported on this browser 🪟');
 		return false;
@@ -11535,8 +11547,9 @@ async function enterPipMode() {
 		return true;
 	} catch (err) {
 		console.warn('[PiP] could not open Picture-in-Picture:', err);
-		showToast('Could not open Picture-in-Picture 🪟');
 		stopPipLoop();
+		if (FMN) return fmNativePip();
+		showToast('Could not open Picture-in-Picture 🪟');
 		return false;
 	}
 }

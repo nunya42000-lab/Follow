@@ -1184,6 +1184,7 @@ function fmWidgetPush() {
 		fmn('extras', { m: 'seq', args: { seq, seqs, useq, round, speed: +fmRS().playbackSpeed || 1 } });
 		if (appSettings.apkHud) fmn('extras', { m: 'hud.text', args: { t: seq.join(' ') } });
 		fmGlassPush(seq);
+		if (window.__fmSeqPopOn) fmn('extras', { m: 'ov.seqpop', args: { on: true, seq: fmSeqPopText() } });
 	}, 350);
 }
 window.fmWidgetPush = fmWidgetPush;
@@ -11505,9 +11506,25 @@ function pickReadableInk(bgColor) {
 	const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
 	return lum > 0.6 ? '#111111' : '#ffffff';
 }
-async function fmNativePip() { const r = Math.max(0.45, Math.min(2.3, window.innerWidth / Math.max(1, window.innerHeight))); const res = await fmn('pipEnter', { w: Math.round(r * 100), h: 100 }); return res !== null; }
+/* APK: the 🪟 button shows the sequence in the floating pop-up (stays above other apps), so the app keeps its split-screen spot. Real Android PiP is only used by "Real Picture-in-Picture when I leave". */
+window.__fmSeqPopOn = false;
+function fmSeqPopText() {
+	let q = []; try { q = (getState().sequences || []).slice(0, CONFIG.MAX_MACHINES).map(x => (x || []).map(String)); } catch (e) {}
+	if (appSettings.pipSeq1 || window.__fmSeq1) return (q[0] || []).join(' ') || '—';
+	const used = q.filter(x => x.length); return used.length ? used.map(x => x.join(' ')).join('  |  ') : '—';
+}
+async function fmSeqPop(on) {
+	if (on) {
+		const p = await fmn('overlayPerm');
+		if (!p || !p.granted) { fmn('overlayRequest'); showToast('Turn on "Display over other apps" for Follow Me, then tap 🪟 again'); return false; }
+	}
+	window.__fmSeqPopOn = !!on;
+	if (on && window.fmWidgetPush) window.fmWidgetPush();
+	await fmn('extras', { m: 'ov.seqpop', args: { on: !!on, seq: fmSeqPopText() } });
+	return !!on;
+}
 async function enterPipMode() {
-	if (FMN && !document.pictureInPictureEnabled) return fmNativePip();
+	if (FMN) return fmSeqPop(true);
 	if (!pipSupported()) {
 		showToast('Picture-in-Picture not supported on this browser 🪟');
 		return false;
@@ -11548,7 +11565,6 @@ async function enterPipMode() {
 	} catch (err) {
 		console.warn('[PiP] could not open Picture-in-Picture:', err);
 		stopPipLoop();
-		if (FMN) return fmNativePip();
 		showToast('Could not open Picture-in-Picture 🪟');
 		return false;
 	}
@@ -11557,6 +11573,7 @@ function stopPipLoop() {
 	if (pipTimer) { clearInterval(pipTimer); pipTimer = null; }
 }
 async function exitPipMode() {
+	if (FMN) { await fmSeqPop(false); return; }
 	stopPipLoop();
 	try {
 		if (document.pictureInPictureElement) await document.exitPictureInPicture();
@@ -12272,7 +12289,7 @@ const startApp = async () => {
 	const headerpipbtn = document.getElementById('headerpipbtn');
 	if (headerpipbtn) {
 		headerpipbtn.onclick = async () => {
-			if (document.pictureInPictureElement) {
+			if (document.pictureInPictureElement || window.__fmSeqPopOn) {
 				await exitPipMode();
 				headerpipbtn.classList.remove('ring-2', 'ring-emerald-500');
 			} else {
@@ -13097,14 +13114,15 @@ if (_lightboxModal) {
 		on = !!on; B().classList.toggle('h-inputs', on); ring('headerhinputsbtn', on); rowH();
 		setTimeout(() => { window.dispatchEvent(new Event('resize')); if (window.fmPadFit) window.fmPadFit(); }, 50);
 	}
-	const isPip = () => !!document.pictureInPictureElement;
+	const isPip = () => !!document.pictureInPictureElement || !!window.__fmSeqPopOn;
 	/* automatic small-size activation: remember what was off, switch it on, and undo only that when the window grows again */
-	let auto = null, pipWait = false;
+	let auto = null, pipWait = false, ruleRow = false;
 	function autoOn() {
 		auto = { hor: !B().classList.contains('h-inputs'), pip: !isPip() };
 		window.__fmSeq1 = true;
 		if (auto.hor) setHor(true);
-		if (auto.pip && !pipWait && typeof pipSupported === 'function' && pipSupported()) {
+		if (auto.pip && FMN) { fmSeqPop(true).then(ok => ring('headerpipbtn', !!ok)); }
+		else if (auto.pip && !pipWait && typeof pipSupported === 'function' && pipSupported()) {
 			pipWait = true; /* PiP needs a tap: start it on the next touch */
 			const go = async () => { pipWait = false; if (auto && auto.pip && !isPip()) { try { const ok = await enterPipMode(); ring('headerpipbtn', !!ok); } catch (e) {} } };
 			document.addEventListener('pointerup', go, { once: true, capture: true });
@@ -13120,6 +13138,11 @@ if (_lightboxModal) {
 		const small = H <= 240 || window.innerWidth <= 220;
 		B().style.setProperty('--fm-h', H + 'px');
 		if (B().classList.contains('h-inputs')) rowH();
+		/* rule: at extremely small sizes on the APK the inputs are always one horizontal row (the only thing that fits) */
+		if (FMN) {
+			if (small && !B().classList.contains('h-inputs') && !ruleRow) { ruleRow = true; setHor(true); }
+			else if (!small && ruleRow) { ruleRow = false; setHor(false); }
+		}
 		const want = small && !!appSettings.autoSmallModes;
 		if (want && !auto) autoOn(); else if (!want && auto) autoOff();
 	}

@@ -2440,10 +2440,7 @@ class TouchGestureEngine {
 				}
 				this.contState.squiggle.direction = newDir;
 				this.contState.squiggle.lastX = x;
-				if (this.contState.squiggle.flips >= 4) {
-					this.contState.squiggle.hasTriggered = true;
-					this.callbacks.onContinuous({ type: 'squiggle', fingers: 1 });
-				}
+				/* one-finger sweep-to-delete is handled by fmSquiggleDelete (works from any spot, including over the keys) */
 			}
 		}
 		if (count === 2 && this.contState.squiggle2F.isTracking && !this.contState.squiggle2F.hasTriggered) {
@@ -9802,6 +9799,35 @@ function initTouchGestureEngine() {
 	});
 	modules.touchGestureEngine = engine;
 	updateEngineConstraints();
+	/* One finger sweeping left-right-left-right deletes the last input. Works anywhere, including starting on the keys. */
+	if (!window.__fmSqInit) {
+		window.__fmSqInit = true;
+		let sq = null, supp = 0;
+		const skip = t => !!(t && t.closest && t.closest('input, textarea, select, #header-btn-row, [id$="-modal"], .modal, #gesture-pad-wrapper'));
+		window.addEventListener('pointerdown', e => {
+			if (!e.isPrimary) { sq = null; return; }
+			if (sq || skip(e.target)) { sq = null; return; }
+			sq = { id: e.pointerId, lastX: e.clientX, lastY: e.clientY, dir: 0, flips: 0, done: false };
+		}, true);
+		window.addEventListener('pointermove', e => {
+			if (!sq || sq.done || e.pointerId !== sq.id) return;
+			const dx = e.clientX - sq.lastX;
+			if (Math.abs(dx) < 12) return;
+			if (Math.abs(e.clientY - sq.lastY) > 90) { sq = null; return; } /* mostly vertical: not a sweep */
+			const d = dx > 0 ? 1 : -1;
+			if (sq.dir && d !== sq.dir) sq.flips++;
+			sq.dir = d; sq.lastX = e.clientX;
+			if (sq.flips >= 3) {
+				sq.done = true; supp = Date.now() + 700;
+				try { engine.contState.squiggle.hasTriggered = true; } catch (err) {}
+				engine.callbacks.onContinuous({ type: 'squiggle', fingers: 1 });
+			}
+		}, true);
+		const end = e => { if (sq && e.pointerId === sq.id) { if (sq.done) supp = Date.now() + 500; sq = null; } };
+		window.addEventListener('pointerup', end, true);
+		window.addEventListener('pointercancel', end, true);
+		window.addEventListener('click', e => { if (Date.now() < supp) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+	}
 	const originalRender = renderUI;
 	renderUI = function() {
 		originalRender();

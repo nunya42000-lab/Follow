@@ -517,7 +517,8 @@ jobs:
                               o.put("w", w.getWidth());
                               o.put("dh", dm.heightPixels);
                               int nav2 = 0;
-                              try { android.util.DisplayMetrics d2 = new android.util.DisplayMetrics(); getActivity().getWindowManager().getDefaultDisplay().getMetrics(d2); nav2 = Math.max(0, dm.heightPixels - d2.heightPixels); } catch (Throwable t) { }
+                              try { if (android.os.Build.VERSION.SDK_INT >= 30) { android.view.WindowMetrics wm = getActivity().getWindowManager().getMaximumWindowMetrics(); nav2 = wm.getWindowInsets().getInsetsIgnoringVisibility(android.view.WindowInsets.Type.navigationBars()).bottom; } } catch (Throwable t) { }
+                              if (nav2 <= 0 && nav <= 0) { try { int rid = getActivity().getResources().getIdentifier("navigation_bar_height", "dimen", "android"); if (rid > 0) nav2 = getActivity().getResources().getDimensionPixelSize(rid); } catch (Throwable t) { } }
                               o.put("nav", Math.max(nav, nav2));
                           } catch (Throwable t) { }
                           call.resolve(o);

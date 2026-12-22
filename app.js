@@ -1184,7 +1184,6 @@ function fmWidgetPush() {
 		fmn('extras', { m: 'seq', args: { seq, seqs, useq, round, speed: +fmRS().playbackSpeed || 1 } });
 		if (appSettings.apkHud) fmn('extras', { m: 'hud.text', args: { t: seq.join(' ') } });
 		fmGlassPush(seq);
-		if (window.__fmSeqPopOn) fmn('extras', { m: 'ov.seqpop', args: { on: true, seq: fmSeqPopText() } });
 	}, 350);
 }
 window.fmWidgetPush = fmWidgetPush;
@@ -11532,25 +11531,11 @@ function pickReadableInk(bgColor) {
 	const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
 	return lum > 0.6 ? '#111111' : '#ffffff';
 }
-/* APK: the 🪟 button shows the sequence in the floating pop-up (stays above other apps), so the app keeps its split-screen spot. Real Android PiP is only used by "Real Picture-in-Picture when I leave". */
+/* APK: the 🪟 button uses Android's own picture-in-picture (same as it always did), so the window stays up and split screen is kept. */
 window.__fmSeqPopOn = false;
-function fmSeqPopText() {
-	let q = []; try { q = (getState().sequences || []).slice(0, CONFIG.MAX_MACHINES).map(x => (x || []).map(String)); } catch (e) {}
-	if (appSettings.pipSeq1 || window.__fmSeq1) return (q[0] || []).join(' ') || '—';
-	const used = q.filter(x => x.length); return used.length ? used.map(x => x.join(' ')).join('  |  ') : '—';
-}
-async function fmSeqPop(on) {
-	if (on) {
-		const p = await fmn('overlayPerm');
-		if (!p || !p.granted) { fmn('overlayRequest'); showToast('Turn on "Display over other apps" for Follow Me, then tap 🪟 again'); return false; }
-	}
-	window.__fmSeqPopOn = !!on;
-	if (on && window.fmWidgetPush) window.fmWidgetPush();
-	await fmn('extras', { m: 'ov.seqpop', args: { on: !!on, seq: fmSeqPopText() } });
-	return !!on;
-}
+async function fmNativePip() { const r = Math.max(0.45, Math.min(2.3, window.innerWidth / Math.max(1, window.innerHeight))); const res = await fmn('pipEnter', { w: Math.round(r * 100), h: 100 }); return res !== null; }
 async function enterPipMode() {
-	if (FMN) return fmSeqPop(true);
+	if (FMN) return fmNativePip();
 	if (!pipSupported()) {
 		showToast('Picture-in-Picture not supported on this browser 🪟');
 		return false;
@@ -11599,7 +11584,6 @@ function stopPipLoop() {
 	if (pipTimer) { clearInterval(pipTimer); pipTimer = null; }
 }
 async function exitPipMode() {
-	if (FMN) { await fmSeqPop(false); return; }
 	stopPipLoop();
 	try {
 		if (document.pictureInPictureElement) await document.exitPictureInPicture();
@@ -13147,7 +13131,7 @@ if (_lightboxModal) {
 		auto = { hor: !B().classList.contains('h-inputs'), pip: !isPip() };
 		window.__fmSeq1 = true;
 		if (auto.hor) setHor(true);
-		if (auto.pip && FMN) { fmSeqPop(true).then(ok => ring('headerpipbtn', !!ok)); }
+		if (auto.pip && FMN) { fmNativePip().then(ok => ring('headerpipbtn', !!ok)); }
 		else if (auto.pip && !pipWait && typeof pipSupported === 'function' && pipSupported()) {
 			pipWait = true; /* PiP needs a tap: start it on the next touch */
 			const go = async () => { pipWait = false; if (auto && auto.pip && !isPip()) { try { const ok = await enterPipMode(); ring('headerpipbtn', !!ok); } catch (e) {} } };

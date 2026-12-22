@@ -2117,6 +2117,7 @@ jobs:
               static TextView seqView, titleView;
               static boolean seqOnly = false;
               static String lay = "side", builtLay = "side";
+              static String normLay(String v) { return "stack".equals(v) || "row".equals(v) ? "stack" : "side"; }
               static PillView pill;
               static final Handler H = new Handler(Looper.getMainLooper());
               static boolean expanded = true, ghost = false, locked = false, tilt = false, stack = false;
@@ -2152,7 +2153,17 @@ jobs:
               }
               static String disp() {
                   if (seqText.length() == 0 || seqText.equals("—")) return "—";
-                  if (!maskSeq) return seqText;
+                  if (!maskSeq) {
+                      if (lay.equals("stack") && !seqOnly) {
+                          java.util.ArrayList<String> tk = new java.util.ArrayList<String>();
+                          for (String x : seqText.trim().split("\\s+")) if (x.length() > 0 && !x.equals("|")) tk.add(x);
+                          int from = Math.max(0, tk.size() - 20);
+                          StringBuilder sb = new StringBuilder();
+                          for (int i = from; i < tk.size(); i++) { if (i > from) sb.append((i - from) % 10 == 0 ? "\n" : " "); sb.append(tk.get(i)); }
+                          return sb.toString();
+                      }
+                      return seqText;
+                  }
                   int n = seqText.trim().split("\\s+").length;
                   return n + (n == 1 ? " entry" : " entries");
               }
@@ -2203,9 +2214,13 @@ jobs:
                   } }).start();
               }
               static void sendKey(int n) {
+                  seqText = (seqText.length() == 0 || seqText.equals("—")) ? String.valueOf(n) : seqText + " " + n;
+                  refresh();
                   if (jsLive()) js("(typeof window.fmOvEvt==='function')?window.fmOvEvt({value:" + n + "}):0"); else localOp(String.valueOf(n));
               }
               static void sendAct(String a) {
+                  if (a.equals("delete") || a.equals("undo")) { int i = seqText.lastIndexOf(' '); seqText = i < 0 ? "—" : seqText.substring(0, i); refresh(); }
+                  else if (a.equals("clear")) { seqText = "—"; refresh(); }
                   if (jsLive()) { js("(typeof window.fmOvEvt==='function')?window.fmOvEvt({run:'" + a + "'}):0"); return; }
                   if (a.equals("delete") || a.equals("undo")) localOp("DEL");
                   else if (a.equals("clear")) localOp("CLR");
@@ -2218,8 +2233,8 @@ jobs:
                   try { if (!ok && android.os.Build.VERSION.SDK_INT >= 23) ok = android.provider.Settings.canDrawOverlays(ctx); } catch (Throwable t) { }
                   if (!ok) { android.widget.Toast.makeText(ctx, "Allow Follow Me to display over other apps first", android.widget.Toast.LENGTH_LONG).show(); return; }
                   SharedPreferences p = P();
-                  lay = p.getString("ov_lay", lay);
-                  show(ctx, p.getInt("ov_k", 9), "stack".equals(lay), p.getString("seq", "").replace(',', ' '));
+                  lay = normLay(p.getString("ov_lay", lay));
+                  show(ctx, p.getInt("ov_k", 9), false, p.getString("seq", "").replace(',', ' '));
               }
 
               static TextView chip(String label, int bg, int sp, final Runnable r) {
@@ -2356,8 +2371,8 @@ jobs:
                       ctx = a.getApplicationContext();
                       seqText = seq == null ? "" : seq;
                       title = ttl == null ? "Follow Me" : ttl;
-                      String nl = layout == null ? "side" : layout;
-                      boolean st = "stack".equals(nl);
+                      String nl = normLay(layout);
+                      boolean st = false;
                       boolean sameLay = nl.equals(lay);
                       lay = nl;
                       try { P().edit().putString("ov_lay", nl).apply(); } catch (Throwable t) { }
@@ -2455,9 +2470,15 @@ jobs:
                   head.addView(titleView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
                   if (!compact) head.addView(chip(locked ? "🔒" : "🔓", locked ? 0xFF92400E : 0xFF374151, 13, new Runnable() { public void run() { locked = !locked; rebuild(); } }), cell(28));
                   if (!compact) head.addView(chip("👻", 0xFF374151, 13, new Runnable() { public void run() { ghost = true; applyFlags(); } }), cell(28));
+                  if (!seqOnly) head.addView(chip(lay.equals("stack") ? "▤" : "▥", 0xFF374151, 14, new Runnable() { public void run() {
+                      lay = lay.equals("stack") ? "side" : "stack";
+                      P().edit().putString("ov_lay", lay).apply();
+                      js("(typeof window.fmOvLay==='function')?window.fmOvLay('" + lay + "'):0");
+                      rebuild();
+                  } }), cell(28));
                   head.addView(chip("–", 0xFF374151, 14, new Runnable() { public void run() { setExpanded(false); } }), cell(28));
                   if (!compact && !seqOnly) head.addView(chip("⤢", 0xFF374151, 14, new Runnable() { public void run() { openApp(); } }), cell(28));
-                  head.addView(chip("✕", 0xFF7F1D1D, 14, new Runnable() { public void run() { remove(); } }), cell(28));
+                  head.addView(chip("✕", 0xFF7F1D1D, 14, new Runnable() { public void run() { closeByUser(); } }), cell(28));
                   head.setOnTouchListener(new View.OnTouchListener() {
                       int sx, sy; float tx, ty;
                       @Override public boolean onTouch(View v, MotionEvent e) {
@@ -2474,7 +2495,7 @@ jobs:
                   });
                   box.addView(head);
                   LinearLayout body = new LinearLayout(ctx);
-                  body.setOrientation(stack ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+                  body.setOrientation(LinearLayout.HORIZONTAL);
                   body.setGravity(Gravity.CENTER);
                   seqView = new TextView(ctx);
                   seqView.setTextColor(0xFFFFFFFF);
@@ -2495,8 +2516,8 @@ jobs:
                       root.addView(box, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                       return;
                   }
-                  if (lay.equals("row") || lay.equals("pad")) { buildRowPad(box, body); return; }
-                  LinearLayout.LayoutParams sp = stack ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)) : new LinearLayout.LayoutParams(dp(120), ViewGroup.LayoutParams.MATCH_PARENT);
+                  if (lay.equals("stack")) { buildStacked(box, body); return; }
+                  LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(120), ViewGroup.LayoutParams.MATCH_PARENT);
                   sp.setMargins(dp(2), dp(2), dp(2), dp(2));
                   body.addView(seqView, sp);
                   LinearLayout pad = new LinearLayout(ctx);
@@ -2521,63 +2542,32 @@ jobs:
               }
 
 
-              /* bottom-row and touchpad layouts: the sequence on top, the keys underneath */
-              static void buildRowPad(LinearLayout box, LinearLayout body) {
-                  final boolean padMode = lay.equals("pad");
+              /* stacked layout: two rows of 10 numbers on top, only the 1-9 keys underneath */
+              static void buildStacked(LinearLayout box, LinearLayout body) {
                   body.setOrientation(LinearLayout.VERTICAL);
-                  LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(padMode ? dp(190) : ViewGroup.LayoutParams.MATCH_PARENT, dp(padMode ? 44 : 52));
+                  seqView.setTextSize(17 * scale);
+                  seqView.setMaxLines(2);
+                  seqView.setMinHeight(dp(72));
+                  LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                   sp.setMargins(dp(2), dp(2), dp(2), dp(2));
                   body.addView(seqView, sp);
-                  if (padMode) {
-                      int cols = keys == 12 ? 4 : 3, rows = 3, cw = keys == 12 ? 47 : 62, ch = 52;
-                      LinearLayout grid = new LinearLayout(ctx);
-                      grid.setOrientation(LinearLayout.VERTICAL);
-                      grid.setBackground(box(keyBg & 0x66FFFFFF, dp(14)));
-                      grid.setPadding(dp(2), dp(2), dp(2), dp(2));
-                      for (int r = 0; r < rows; r++) {
-                          LinearLayout row = new LinearLayout(ctx);
-                          for (int q = 0; q < cols; q++) {
-                              final int n = r * cols + q + 1;
-                              TextView t = chip(String.valueOf(n), (keyBg & 0x00FFFFFF) | 0xB3000000, 15, new Runnable() { public void run() { sendKey(n); } });
-                              t.setTextColor(0x88FFFFFF);
-                              LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(dp(cw), dp(ch));
-                              l.setMargins(dp(1), dp(1), dp(1), dp(1));
-                              row.addView(t, l);
-                          }
-                          grid.addView(row);
-                      }
-                      LinearLayout ctl = new LinearLayout(ctx);
-                      int cc = showClear ? 3 : 2, cwid = (cols * cw) / cc;
-                      TextView d = chip("←", 0xFF374151, 14, new Runnable() { public void run() { sendAct("delete"); } });
-                      TextView pl = chip("▶", 0xFF047857, 14, new Runnable() { public void run() { sendAct("play"); } });
-                      LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(dp(cwid), dp(34)); l1.setMargins(dp(1), dp(1), dp(1), dp(1));
-                      ctl.addView(d, l1);
-                      LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(dp(cwid), dp(34)); l2.setMargins(dp(1), dp(1), dp(1), dp(1));
-                      ctl.addView(pl, l2);
-                      if (showClear) { LinearLayout.LayoutParams l3 = new LinearLayout.LayoutParams(dp(cwid), dp(34)); l3.setMargins(dp(1), dp(1), dp(1), dp(1)); ctl.addView(chip("✕", 0xFF7F1D1D, 14, new Runnable() { public void run() { sendAct("clear"); } }), l3); }
-                      grid.addView(ctl);
-                      body.addView(grid);
-                  } else {
-                      int per = keys == 12 ? 6 : 9, size = keys == 12 ? 40 : 34;
-                      int total = keys + 2 + (showClear ? 1 : 0);
-                      int made = 0;
-                      LinearLayout row = new LinearLayout(ctx);
-                      for (int n = 1; n <= keys; n++) {
-                          final int v = n;
-                          row.addView(chip(String.valueOf(n), keyBg, 15, new Runnable() { public void run() { sendKey(v); } }), cell(size));
-                          made++;
-                          if (made % per == 0 && n < keys) { body.addView(row); row = new LinearLayout(ctx); }
-                      }
-                      body.addView(row);
-                      LinearLayout ctl = new LinearLayout(ctx);
-                      ctl.setGravity(Gravity.CENTER);
-                      ctl.addView(chip("←", 0xFF374151, 15, new Runnable() { public void run() { sendAct("delete"); } }), cell(size));
-                      ctl.addView(chip("▶", 0xFF047857, 15, new Runnable() { public void run() { sendAct("play"); } }), cell(size));
-                      if (showClear) ctl.addView(chip("✕", 0xFF7F1D1D, 15, new Runnable() { public void run() { sendAct("clear"); } }), cell(size));
-                      if (keys == 12) body.addView(ctl); else row.addView(ctl);
+                  int per = keys == 12 ? 6 : 9, size = keys == 12 ? 40 : 34;
+                  LinearLayout row = new LinearLayout(ctx);
+                  row.setGravity(Gravity.CENTER);
+                  for (int n = 1; n <= keys; n++) {
+                      final int v = n;
+                      row.addView(chip(String.valueOf(n), keyBg, 15, new Runnable() { public void run() { sendKey(v); } }), cell(size));
+                      if (n % per == 0 && n < keys) { body.addView(row); row = new LinearLayout(ctx); row.setGravity(Gravity.CENTER); }
                   }
+                  body.addView(row);
                   box.addView(body);
                   root.addView(box, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+              }
+
+              static void closeByUser() {
+                  remove();
+                  seqOnly = false;
+                  try { if (jsLive()) js("(typeof window.fmOvGone==='function')?window.fmOvGone():0"); } catch (Throwable t) { }
               }
 
               static void openApp() {
@@ -2723,7 +2713,7 @@ jobs:
                                   if (root != null && seqOnly) { remove(); seqOnly = false; }
                                   if (root == null) {
                                       seqOnly = false;
-                                      if (a.has("layout")) { lay = a.optString("layout", "side"); P().edit().putString("ov_lay", lay).apply(); }
+                                      if (a.has("layout")) { lay = normLay(a.optString("layout", "side")); P().edit().putString("ov_lay", lay).apply(); }
                                       if (a.has("keys")) P().edit().putInt("ov_k", a.optInt("keys", 9)).apply();
                                       launchNow(app0);
                                       if (root != null && a.has("seq")) { seqText = a.optString("seq", "").replace(',', ' '); refresh(); }

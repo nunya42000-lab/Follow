@@ -1413,7 +1413,7 @@ jobs:
                       if (m.equals("seq")) { seq(c, a); return "{}"; }
                       if (m.equals("pull")) return pull(c);
                       if (m.equals("refresh")) { refreshWidgets(c); return "{}"; }
-                      if (m.equals("pref")) { if (a.has("wstyle")) xp(c).edit().putString("wstyle", a.optString("wstyle", "")).apply(); xp(c).edit().putBoolean("w_auto", a.optBoolean("wAuto", true)).putString("calc_trig", a.optString("calcTrig", "pm")).putString("calc_style", a.optString("calcStyle", "swap")).apply(); refreshWidgets(c); return "{}"; }
+                      if (m.equals("pref")) { android.content.SharedPreferences.Editor ed = xp(c).edit(); if (a.has("wstyle")) ed.putString("wstyle", a.optString("wstyle", "")); if (a.has("wAuto")) ed.putBoolean("w_auto", a.optBoolean("wAuto", true)); if (a.has("calcTrig")) ed.putString("calc_trig", a.optString("calcTrig", "pm")); if (a.has("calcStyle")) ed.putString("calc_style", a.optString("calcStyle", "swap")); if (a.has("maxLen")) ed.putInt("maxlen", Math.max(1, Math.min(99, a.optInt("maxLen", 20)))); ed.apply(); refreshWidgets(c); return "{}"; }
                       int dot = m.indexOf('.');
                       if (dot > 0) return dyn(c, m.substring(0, dot), m.substring(dot + 1), json);
                   } catch (Throwable t) { }
@@ -3612,22 +3612,27 @@ jobs:
               static boolean applyU(Context c, String t) {
                   SharedPreferences p = FMExtras.xp(c);
                   List<String> s = seqU(c);
-                  int round = Math.max(1, p.getInt("round", 1));
+                  int maxLen = Math.max(1, p.getInt("maxlen", 20));
+                  int round = Math.min(maxLen, Math.max(1, p.getInt("round", 1)));
                   String op = null;
                   boolean play = false;
+                  String pre = null;
                   if (t.equals("PLAY")) play = true;
                   else if (t.equals("DEL")) { if (!s.isEmpty()) s.remove(s.size() - 1); op = "d"; }
                   else if (t.equals("CLR")) { s.clear(); op = "c"; }
-                  else if (t.equals("NEXT")) { round = Math.min(99, round + 1); s.clear(); op = "c"; }
+                  else if (t.equals("NEXT")) { round = 1; s.clear(); op = "c"; } /* global reset */
                   else {
-                      if (s.size() >= round) return false;
+                      if (s.size() >= round) {
+                          if (round >= maxLen) return false;
+                          round++; s.clear(); pre = "u:" + round + ",c"; /* previous round was full: start the next one */
+                      }
                       s.add(t);
                       op = "a:" + t;
                       play = autoOn(c) && s.size() >= round;
                   }
                   if (op != null) {
                       String ops = p.getString("ops", "");
-                      String add = "u:" + round + "," + op;
+                      String add = (pre != null ? pre + "," : "") + "u:" + round + "," + op;
                       p.edit().putString("sequ", join(s)).putInt("round", round).putString("ops", ops.length() == 0 ? add : ops + "," + add).apply();
                       FMExtras.refreshWidgets(c);
                   }
@@ -3772,7 +3777,7 @@ jobs:
                           int w = "CDEFGAB".indexOf(t);
                           int d = digit(t);
                           if (t != null && t.length() == 1 && w >= 0) rv.setInt(SW[w], "setBackgroundResource", on ? R.drawable.fm_key_wh : R.drawable.fm_key_w);
-                          else if (d >= 0 && d < 5) rv.setInt(SB[d], "setBackgroundResource", on ? R.drawable.fm_key_bh : R.drawable.fm_key_b);
+                          else if (d >= 0 && d < 5) rv.setInt(SB[d], "setBackgroundResource", on ? R.drawable.fm_key_bhts : R.drawable.fm_key_bts);
                           else return false;
                       } else if ("dots".equals(kind)) {
                           int d = digit(t);
@@ -3784,7 +3789,7 @@ jobs:
                           int w = "CDEFGAB".indexOf(t);
                           int d = digit(t);
                           if (t != null && t.length() == 1 && w >= 0) rv.setInt(PW[w], "setBackgroundResource", on ? R.drawable.fm_key_wh : R.drawable.fm_key_w);
-                          else if (d >= 0 && d < 5) rv.setInt(PB[d], "setBackgroundResource", on ? R.drawable.fm_key_bh : R.drawable.fm_key_b);
+                          else if (d >= 0 && d < 5) rv.setInt(PB[d], "setBackgroundResource", on ? R.drawable.fm_key_bht : R.drawable.fm_key_bt);
                           else return false;
                       }
                       wm.partiallyUpdateAppWidget(ids, rv);
@@ -3942,7 +3947,8 @@ jobs:
                   if (armed) {
                       List<String> s = seq(c);
                       StringBuilder sb = new StringBuilder();
-                      for (int i = Math.max(0, s.size() - 14); i < s.size(); i++) sb.append(s.get(i));
+                      int from = Math.max(0, s.size() - 16);
+                      for (int i = from; i < s.size(); i++) { if (i > from) sb.append((i - from) % 8 == 0 ? '\n' : ' '); sb.append(s.get(i)); }
                       disp = sb.length() == 0 ? "0" : sb.toString();
                   } else disp = p.getString("calc_disp", "0");
                   v.setTextViewText(R.id.fm_cdisp, disp);
@@ -4073,14 +4079,15 @@ jobs:
           import android.content.Context;
           import android.widget.RemoteViews;
 
-          /* 12 keys, unique rounds: round N takes N keys, auto-plays when full; the next-round key moves on. */
+          /* 12 keys, unique rounds: round N takes N keys, auto-plays when full; rounds advance by themselves up to the max sequence length; the last key is a global reset. */
           public class FMWKeys12 extends FMWBase {
               @Override
               RemoteViews build(Context c) {
                   RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.fm_w_keys12);
                   java.util.List<String> s = seqU(c);
-                  int round = Math.max(1, FMExtras.xp(c).getInt("round", 1));
-                  StringBuilder sb = new StringBuilder("R" + round + "  " + s.size() + "/" + round + "\n");
+                  int maxLen = Math.max(1, FMExtras.xp(c).getInt("maxlen", 20));
+                  int round = Math.min(maxLen, Math.max(1, FMExtras.xp(c).getInt("round", 1)));
+                  StringBuilder sb = new StringBuilder("R" + round + "/" + maxLen + "  " + s.size() + "/" + round + "\n");
                   for (int i = 0; i < s.size(); i++) { if (i > 0) sb.append(' '); sb.append(s.get(i)); }
                   v.setTextViewText(R.id.fm_seq, sb.toString());
                   for (int i = 0; i < 12; i++) v.setOnClickPendingIntent(FMWFlash.U[i], keyPi(c, "keys12", String.valueOf(i + 1)));
@@ -4181,6 +4188,18 @@ jobs:
               w('drawable/fm_key_wh.xml', shape('#FFFDE68A', 6, '#FFF59E0B'))
               w('drawable/fm_key_b.xml', shape('#FF111111', 6, '#FF6B7280'))
               w('drawable/fm_key_bh.xml', shape('#FFF59E0B', 6, '#FFFDE68A'))
+              def tipkey(color, stroke, vertical):
+                  base = shape(color, 6, stroke).replace(' ' + NS, '')
+                  tip = '<shape android:shape="rectangle"><solid android:color="#FFFFFFFF"/><corners android:radius="2dp"/></shape>'
+                  if vertical:  # regular piano: white tip along the bottom edge
+                      it = '<item android:gravity="bottom|center_horizontal" android:height="4dp" android:left="5dp" android:right="5dp" android:bottom="3dp">%s</item>' % tip
+                  else:  # sideways piano: white tip along the right edge
+                      it = '<item android:gravity="end|center_vertical" android:width="4dp" android:top="5dp" android:bottom="5dp" android:end="3dp">%s</item>' % tip
+                  return '<layer-list %s><item>%s</item>%s</layer-list>' % (NS, base, it)
+              w('drawable/fm_key_bt.xml', tipkey('#FF111111', '#FF6B7280', True))
+              w('drawable/fm_key_bht.xml', tipkey('#FFF59E0B', '#FFFDE68A', True))
+              w('drawable/fm_key_bts.xml', tipkey('#FF111111', '#FF6B7280', False))
+              w('drawable/fm_key_bhts.xml', tipkey('#FFF59E0B', '#FFFDE68A', False))
               def circ(r):
                   return 'M50,50m-%d,0a%d,%d 0 1,0 %d,0a%d,%d 0 1,0 -%d,0' % (r, r, r, 2 * r, r, r, 2 * r)
               def vec(paths):
@@ -4202,9 +4221,9 @@ jobs:
               # piano: white keys full height, black keys overlay the top 60% centered on the white-key boundaries
               def kv(i, bg, wt, txt='', color='#111111', size='13sp', m='1dp'):
                   return tv(i, txt, bg, wt=wt, size=size, color=color, m=m)
-              wh = ''.join(kv('fm_pw%d' % i, 'fm_key_w', '1', 'CDEFGAB'[i]) for i in range(7))
+              wh = ''.join(kv('fm_pw%d' % i, 'fm_key_w', '1', 'CDEFGAB'[i]).replace('android:gravity="center"', 'android:gravity="center_horizontal|bottom" android:paddingBottom="6dp"') for i in range(7))
               sp = lambda x: '<TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="%s"/>' % x
-              blk = lambda i: tv('fm_pb%d' % i, '', 'fm_key_b', wt='0.6', m='0dp')
+              blk = lambda i: tv('fm_pb%d' % i, '', 'fm_key_bt', wt='0.6', m='0dp')
               bl = sp('0.7') + blk(0) + sp('0.4') + blk(1) + sp('1.4') + blk(2) + sp('0.4') + blk(3) + sp('0.4') + blk(4) + sp('0.7')
               piano_in = '<FrameLayout android:layout_width="match_parent" android:layout_height="match_parent"><LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal">%s</LinearLayout><LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"><LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="6" android:orientation="horizontal">%s</LinearLayout><TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="4"/></LinearLayout></FrameLayout>' % (wh, bl)
               w('layout/fm_w_piano.xml', '<FrameLayout %s android:layout_width="match_parent" android:layout_height="match_parent" android:padding="6dp" android:background="@drawable/fm_w_bg">%s</FrameLayout>' % (NS, piano_in))
@@ -4223,7 +4242,7 @@ jobs:
               ck = lambda i, t, bg='fm_ck', sz='18sp': tv(i, t, bg, size=sz, m='3dp')
               lcd = ('<FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.25" android:layout_margin="3dp" android:background="@drawable/fm_lcd">'
                      '<TextView android:id="@+id/fm_cdisp" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="end|bottom" android:padding="10dp" android:text="0" android:textColor="#D1D5DB" '
-                     'android:fontFamily="monospace" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="14sp" android:autoSizeMaxTextSize="40sp" android:autoSizeStepGranularity="1sp"/>'
+                     'android:fontFamily="monospace" android:maxLines="2" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="12sp" android:autoSizeMaxTextSize="40sp" android:autoSizeStepGranularity="1sp"/>'
                      '<TextView android:id="@+id/fm_cdot" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="top|start" android:layout_margin="7dp" android:text="●" android:textColor="#3B82F6" android:textSize="7sp" android:visibility="invisible"/>'
                      '</FrameLayout>')
               r1 = row([ck('fm_cac', 'AC', 'fm_ckg'), ck('fm_cpm', '±'), ck('fm_cdel', 'del', sz='15sp'), ck('fm_cdiv', '÷', 'fm_cko')])
@@ -4233,17 +4252,18 @@ jobs:
               r5 = row([ck('fm_c0', '0'), ck('fm_cdot_k', '.'), ck('fm_cback', '◀'), ck('fm_ceq', '=', 'fm_ckeq')])
               w('layout/fm_w_calc.xml', root([lcd, r1, r2, r3, r4, r5]))
               # sideways piano (2x5): white keys are rows, black keys are short bars on the left
-              swh = ''.join('<TextView android:id="@+id/fm_sw%d" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_margin="1dp" android:gravity="center|end" android:paddingEnd="10dp" android:text="%s" android:textColor="#111111" android:textSize="13sp" android:textStyle="bold" android:background="@drawable/fm_key_w"/>' % (i, 'CDEFGAB'[i]) for i in range(6, -1, -1))
+              swh = ''.join('<TextView android:id="@+id/fm_sw%d" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_margin="1dp" android:gravity="center|end" android:paddingEnd="10dp" android:text="%s" android:textColor="#111111" android:textSize="13sp" android:textStyle="bold" android:background="@drawable/fm_key_w"/>' % (i, '') for i in range(6, -1, -1))
+              lbl = '<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">' + ''.join('<FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_margin="1dp"><TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_gravity="center_vertical|end" android:layout_marginEnd="6dp" android:gravity="center" android:rotation="-90" android:text="%s" android:textColor="#111111" android:textSize="15sp" android:textStyle="bold"/></FrameLayout>' % 'CDEFGAB'[i] for i in range(6, -1, -1)) + '</LinearLayout>'
               vsp = lambda x: '<TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="%s"/>' % x
-              vblk = lambda i: '<TextView android:id="@+id/fm_sb%d" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.6" android:background="@drawable/fm_key_b"/>' % i
+              vblk = lambda i: '<TextView android:id="@+id/fm_sb%d" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.6" android:background="@drawable/fm_key_bts"/>' % i
               vbl = vsp('0.7') + vblk(4) + vsp('0.4') + vblk(3) + vsp('0.4') + vblk(2) + vsp('1.4') + vblk(1) + vsp('0.4') + vblk(0) + vsp('0.7')
               ps_in = ('<FrameLayout android:layout_width="match_parent" android:layout_height="match_parent"><LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">%s</LinearLayout>'
-                       '<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal"><LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="5.5" android:orientation="vertical">%s</LinearLayout><TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="4.5"/></LinearLayout></FrameLayout>') % (swh, vbl)
+                       '<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal"><LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="5.5" android:orientation="vertical">%s</LinearLayout><TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="4.5"/></LinearLayout>%s</FrameLayout>') % (swh, vbl, lbl)
               w('layout/fm_w_pianos.xml', '<FrameLayout %s android:layout_width="match_parent" android:layout_height="match_parent" android:padding="6dp" android:background="@drawable/fm_w_bg">%s</FrameLayout>' % (NS, ps_in))
               # 12 keys, unique rounds (4x5)
               ukeys = [row([tv('fm_u%d' % (r * 4 + j + 1), str(r * 4 + j + 1), 'fm_ck', size='18sp', m='3dp') for j in range(4)]) for r in range(3)]
               useq = SEQ_T % ('1', 'center', 'R1  0/1')
-              uctl = row([tv('fm_up', '\u25B6', 'fm_ckeq', size='20sp', m='3dp'), tv('fm_ub', '\u232B', 'fm_ckg', size='20sp', m='3dp'), tv('fm_uc', '\u2715', 'fm_ckg', size='20sp', m='3dp'), tv('fm_un', '\u23ED', 'fm_cko', size='20sp', m='3dp')])
+              uctl = row([tv('fm_up', '\u25B6', 'fm_ckeq', size='20sp', m='3dp'), tv('fm_ub', '\u232B', 'fm_ckg', size='20sp', m='3dp'), tv('fm_uc', '\u2715', 'fm_ckg', size='20sp', m='3dp'), tv('fm_un', '\u21BA', 'fm_cko', size='20sp', m='3dp')])
               w('layout/fm_w_keys12.xml', root([useq.replace('android:layout_height="0dp" android:layout_weight="1"', 'android:layout_height="0dp" android:layout_weight="1.1"')] + ukeys + [uctl]))
               vb = lambda i, t: '<TextView android:id="@+id/%s" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_margin="3dp" android:gravity="center" android:text="%s" android:textColor="#FFFFFF" android:textSize="22sp" android:textStyle="bold" android:background="@drawable/fm_btn"/>' % (i, t)
               w('layout/fm_w_barh.xml', root([row([tv('fm_hp', '▶', 'fm_btn', size='22sp', m='3dp'), tv('fm_hb', '⌫', 'fm_btn', size='22sp', m='3dp'), tv('fm_hc', '✕', 'fm_btn', size='22sp', m='3dp')])]))

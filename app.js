@@ -557,6 +557,7 @@ function apkWireTrueToggles() {
 		};
 	}
 	const pst = document.getElementById('apk-pipstyle'); if (pst) { pst.value = appSettings.apkPipStyle || 'native'; pst.onchange = () => { appSettings.apkPipStyle = pst.value; saveState(); }; }
+	const sdb = document.getElementById('apk-splitdebug'); if (sdb) { sdb.checked = !!appSettings.apkSplitDebug; sdb.onchange = () => { appSettings.apkSplitDebug = sdb.checked; saveState(); }; }
 	const aup = document.getElementById('apk-autoupdate'); if (aup) { aup.checked = !!appSettings.apkAutoUpdate; aup.onchange = () => { appSettings.apkAutoUpdate = aup.checked; saveState(); if (aup.checked) window.apkCheckUpdate(true); }; }
 	const asm = document.getElementById('apk-autosmall'); if (asm) { asm.checked = !!appSettings.autoSmallModes; asm.onchange = () => { appSettings.autoSmallModes = asm.checked; saveState(); if (window.fmModes) window.fmModes.check(); }; }
 	const pip = document.getElementById('apk-true-pip');
@@ -595,7 +596,7 @@ function apkBuildVolMap() {
 }
 /* Saved setups: whole-settings snapshots (not sequences), kept in their own storage key. */
 const FM_SETUP_KEY = 'fm_setups';
-const FM_SETUP_KEEP = ['apkChordOn', 'apkChord', 'apkTap', 'apkMedia', 'apkAuto', 'apkOvTilt', 'apkImeFmt', 'apkA11y', 'apkHud', 'apkCalc', 'apkSonar', 'apkWStyle', 'apkWNoAuto', 'autoSmallModes', 'apkAutoUpdate', 'apkPipStyle', 'apkPlaces', 'apkBt', 'apkGlass', 'apkOvLook', 'apkAltSetup', 'apkBar', 'apkVpFixed', 'apkVolMap', 'apkHapticAmp', 'apkLeaveMode'];
+const FM_SETUP_KEEP = ['apkChordOn', 'apkChord', 'apkTap', 'apkMedia', 'apkAuto', 'apkOvTilt', 'apkImeFmt', 'apkA11y', 'apkHud', 'apkCalc', 'apkSonar', 'apkWStyle', 'apkWNoAuto', 'autoSmallModes', 'apkAutoUpdate', 'apkPipStyle', 'apkSplitDebug', 'apkPlaces', 'apkBt', 'apkGlass', 'apkOvLook', 'apkAltSetup', 'apkBar', 'apkVpFixed', 'apkVolMap', 'apkHapticAmp', 'apkLeaveMode'];
 function fmSetups() { try { const j = JSON.parse(localStorage.getItem(FM_SETUP_KEY) || '{}'); return { order: j.order || [], items: j.items || {} }; } catch (e) { return { order: [], items: {} }; } }
 function fmSetupsPut(s) { try { localStorage.setItem(FM_SETUP_KEY, JSON.stringify(s)); } catch (e) { showToast('Could not save (storage full?)'); } }
 function fmSetupSave(name, id) {
@@ -1894,6 +1895,7 @@ const DEFAULT_APP = {
 	showHInputsBtn: false,
 	autoSmallModes: false,
 	apkAutoUpdate: false,
+	apkSplitDebug: false,
 	apkPipStyle: 'native',
 	apkPlaces: { on: false, list: [], away: { setup: 'none', act: 'none' } },
 	apkBt: { on: false, list: [] },
@@ -13195,10 +13197,14 @@ function fmRealH() {
 }
 /* Android can keep a split-screen window taller than the pane you can see (it is cropped off-screen). Ask native how much. */
 setInterval(async () => {
-	if (!FMN || document.hidden || window.innerHeight > 760) { if (window.__fmCutT || window.__fmCutB) { window.__fmCutT = window.__fmCutB = 0; document.body.classList.remove('fm-cropped'); document.body.style.setProperty('--cut-t', '0px'); document.body.style.setProperty('--cut-b', '0px'); if (window.fmPadFit) window.fmPadFit(); } return; }
+	if (!FMN || document.hidden || window.innerHeight > 1600) { if (window.__fmCutT || window.__fmCutB) { window.__fmCutT = window.__fmCutB = 0; document.body.classList.remove('fm-cropped'); document.body.style.setProperty('--cut-t', '0px'); document.body.style.setProperty('--cut-b', '0px'); if (window.fmPadFit) window.fmPadFit(); } return; }
 	const w = await fmn('winInfo'); if (!w || !w.w) return;
 	const k = window.innerWidth / w.w, ct = Math.max(0, -w.y) * k, cb = Math.max(0, w.y + w.h - (w.dh - (w.nav || 0))) * k;
 	const rt = Math.round(ct), rb = Math.round(cb);
+	if (appSettings.apkSplitDebug) {
+		const t = 'win y=' + w.y + ' h=' + w.h + ' w=' + w.w + ' dh=' + w.dh + ' nav=' + w.nav + ' | css innerH=' + window.innerHeight + ' cutT=' + rt + ' cutB=' + rb + ' realH=' + fmRealH() + ' | ' + document.body.className.replace(/\b(landscape-resize-enabled|min-h-screen)\b/g, '').trim().slice(0, 60);
+		['t', 'b'].forEach(p => { let d = document.getElementById('fm-dbg-' + p); if (!d) { d = document.createElement('div'); d.id = 'fm-dbg-' + p; d.style.cssText = 'position:fixed;left:0;right:0;z-index:2147483000;background:#000c;color:#0f0;font:10px monospace;padding:2px;pointer-events:none;' + (p === 't' ? 'top:var(--cut-t,0px)' : 'bottom:var(--cut-b,0px)'); document.body.appendChild(d); } d.textContent = t; });
+	} else document.querySelectorAll('[id^="fm-dbg-"]').forEach(d => d.remove());
 	if (rt !== (window.__fmCutT || 0) || rb !== (window.__fmCutB || 0)) { window.__fmCutT = rt; window.__fmCutB = rb; document.body.style.setProperty('--cut-t', rt + 'px'); document.body.style.setProperty('--cut-b', rb + 'px'); if (window.fmPadFit) window.fmPadFit(); document.body.classList.toggle('fm-cropped', rt > 2 || rb > 2); document.dispatchEvent(new Event('fmcut')); }
 }, 700);
 /* Fit the keypad into whatever height the window has (split-screen), without shrinking the whole page. */
